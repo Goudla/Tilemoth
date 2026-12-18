@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.TM_SW = "sw.js"; window.TM_VERSION = "d9ddc0420b";</script>
+<script>window.TM_SW = "sw.js"; window.TM_VERSION = "77ccec0cd4";</script>
 <style>
 :root{
   color-scheme:light dark;
@@ -232,7 +232,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 <input type="file" id="photo" accept="image/*" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
 <div class="veil" id="veil"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
-<div class="upd" id="upd" role="status" aria-live="polite"><span>A new version of Tilemoth is ready</span><button id="upd-go">Update</button></div>
+<div class="upd" id="upd" role="status" aria-live="polite" aria-hidden="true"><span>A new version of Tilemoth is ready</span><button id="upd-go">Update</button></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -1822,7 +1822,7 @@ addEventListener('hashchange', route);
 // before swapping, and only on the pictures screen, so nobody loses a stroke.
 function standalone() { return !!(matchMedia('(display-mode: standalone)').matches || navigator.standalone); }
 const upd = { reg: null, ready: false, going: false };
-function updShow() { $('upd').classList.toggle('on', upd.ready && $('home').classList.contains('on') && !$('veil').classList.contains('on')); }
+function updShow() { const on = upd.ready && $('home').classList.contains('on') && !$('veil').classList.contains('on'); $('upd').classList.toggle('on', on); $('upd').setAttribute('aria-hidden', !on); }
 function updOffer() { upd.ready = true; updShow(); }
 function updApply() {
   if (upd.going) return; upd.going = true;

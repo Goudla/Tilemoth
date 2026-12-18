@@ -54,7 +54,7 @@ ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholder
   // ---------- update banner logic, pulled from src/app.js
   const app = fs.readFileSync(path.join(ROOT, 'src', 'app.js'), 'utf8');
   const block = app.slice(app.indexOf('function standalone()'), app.indexOf('// ============================================================ boot'));
-  const el = (on) => { const s = new Set(on ? ['on'] : []); const l = {}; return { classList: { contains: (c) => s.has(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) }, addEventListener: (t, f) => (l[t] = f), l }; };
+  const el = (on) => { const s = new Set(on ? ['on'] : []); const l = {}; return { setAttribute() {}, classList: { contains: (c) => s.has(c), toggle: (c, v) => (v ? s.add(c) : s.delete(c)) }, addEventListener: (t, f) => (l[t] = f), l }; };
   const els = { upd: el(), 'upd-go': el(), home: el(true), veil: el() };
   const swl = {}; let reloads = 0, saved = 0, posted = null, intervals = 0;
   const waiting = { postMessage: (m) => (posted = m) };

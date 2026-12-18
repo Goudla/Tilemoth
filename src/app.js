@@ -1096,7 +1096,7 @@ addEventListener('hashchange', route);
 // before swapping, and only on the pictures screen, so nobody loses a stroke.
 function standalone() { return !!(matchMedia('(display-mode: standalone)').matches || navigator.standalone); }
 const upd = { reg: null, ready: false, going: false };
-function updShow() { $('upd').classList.toggle('on', upd.ready && $('home').classList.contains('on') && !$('veil').classList.contains('on')); }
+function updShow() { const on = upd.ready && $('home').classList.contains('on') && !$('veil').classList.contains('on'); $('upd').classList.toggle('on', on); $('upd').setAttribute('aria-hidden', !on); }
 function updOffer() { upd.ready = true; updShow(); }
 function updApply() {
   if (upd.going) return; upd.going = true;
