@@ -136,12 +136,12 @@ let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
 let sheetClose = null;
 function openSheet(html, onBind, opts = {}) {
-  $('sheet').innerHTML = html; $('veil').classList.add('on'); sheetClose = opts.onClose || null;
+  $('sheet').innerHTML = html; $('veil').classList.add('on'); updShow(); sheetClose = opts.onClose || null;
   $('veil').dataset.lock = opts.lock ? '1' : '';
   onBind && onBind($('sheet'));
   const f = $('sheet').querySelector('[autofocus]'); if (f && opts.focus) f.focus();
 }
-function closeSheet() { $('veil').classList.remove('on'); $('sheet').innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
+function closeSheet() { $('veil').classList.remove('on'); updShow(); $('sheet').innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
 $('veil').addEventListener('click', (e) => { if (e.target === $('veil') && !$('veil').dataset.lock) closeSheet(); });
 // two-step confirm on a button: first tap arms, second tap acts
 function armed(btn, label, act) {
@@ -194,7 +194,9 @@ function settingsSheet() {
     ${tog('s-big', settings.big, 'Big numbers', 'Easier to read')}
     ${tog('s-calm', settings.calm, 'Calm mode', 'No confetti or moving camera')}
     <div class="sect">For grown-ups</div>
-    <p style="text-align:left;margin:6px 0 0">${store.ok ? 'Progress is saved on this device only. Adding Tilemoth to the Home Screen helps keep it safe, since Safari can clear website data that isn’t used for a while.' : 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'}</p>
+    <p style="text-align:left;margin:6px 0 0">${!store.ok ? 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'
+      : standalone() ? 'Progress is saved on this device only. Use Back up to keep a copy or move it to another device.'
+      : 'Progress is saved on this device only. To add Tilemoth to the Home Screen, tap Share in Safari, then Add to Home Screen. It then opens full screen and works offline. The Home Screen app keeps its own progress, so use Back up here and Restore there to bring pictures across.'}</p>
     <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
     <div id="s-box"></div>
     ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
@@ -202,6 +204,7 @@ function settingsSheet() {
     ${players.length > 1 ? '<button class="btn warn" id="s-remove">Remove this player</button>' : ''}` : ''}
     ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
     <button class="btn pri" id="s-close">Done</button>
+    ${window.TM_VERSION ? `<p class="hint" style="margin:12px 0 0;font-size:12px">Version ${esc(window.TM_VERSION)}</p>` : ''}
   `, (s) => {
     const dp = s.querySelector('#s-delpic');
     if (dp) armed(dp, 'Tap again to delete', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
@@ -1071,7 +1074,7 @@ $('photo').addEventListener('change', () => {
 });
 
 // ============================================================ routing
-function show(id) { ['home', 'play'].forEach((s) => $(s).classList.toggle('on', s === id)); }
+function show(id) { ['home', 'play'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }
 let navDepth = 0;
 function go(id) {
   if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
@@ -1087,8 +1090,41 @@ function route() {
 }
 addEventListener('hashchange', route);
 
+// ============================================================ home screen app and updates
+// Only the Cloudflare site sets TM_SW. The service worker caches the app for
+// offline play and waits when a new version arrives; the banner below asks
+// before swapping, and only on the pictures screen, so nobody loses a stroke.
+function standalone() { return !!(matchMedia('(display-mode: standalone)').matches || navigator.standalone); }
+const upd = { reg: null, ready: false, going: false };
+function updShow() { $('upd').classList.toggle('on', upd.ready && $('home').classList.contains('on') && !$('veil').classList.contains('on')); }
+function updOffer() { upd.ready = true; updShow(); }
+function updApply() {
+  if (upd.going) return; upd.going = true;
+  if (G) flushSave();
+  const reload = () => location.reload();
+  navigator.serviceWorker.addEventListener('controllerchange', reload, { once: true });
+  const w = upd.reg && upd.reg.waiting;
+  if (w) w.postMessage({ type: 'SKIP_WAITING' });
+  setTimeout(reload, 2000); // in case the new version never takes over
+}
+function pwaInit() {
+  $('upd-go').addEventListener('click', updApply);
+  if (!window.TM_SW || !('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.register(window.TM_SW).then((r) => {
+    upd.reg = r;
+    const watch = (w) => w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) updOffer(); });
+    if (r.waiting && navigator.serviceWorker.controller) updOffer();
+    watch(r.installing);
+    r.addEventListener('updatefound', () => watch(r.installing));
+    const check = () => r.update().catch(() => {});
+    setInterval(check, 2 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+  }).catch(() => {});
+}
+
 // ============================================================ boot
 function boot() {
+  pwaInit();
   document.documentElement.classList.toggle('calm', !!settings.calm);
   const logo = spriteURL('moth', 6); $('logo').src = logo;
   // home-screen icon generated from the moth sprite

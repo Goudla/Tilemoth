@@ -1,12 +1,51 @@
-const fs = require('fs'), path = require('path');
-const R = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+// node tools/build.js        -> out/index.html (single file, used for the Claude artifact)
+// node tools/build.js site   -> site/index.html, site/sw.js, site/_headers (Cloudflare Pages)
+// site/manifest.webmanifest and site/icon-*.png are kept as committed files.
+const fs = require('fs'), path = require('path'), crypto = require('crypto');
+const ROOT = path.join(__dirname, '..');
+const R = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
+const SITE = process.argv[2] === 'site';
 const css = R('app.css');
 const js = [R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('app.js')].join('\n;\n');
-let html = R('index.template.html');
-const head = process.argv[2] === 'site' ? '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icon-180.png">\n<link rel="icon" href="icon-192.png">' : '';
-html = html.replace('<!--HEADLINKS-->', head).split('/*CSS*/').join(css).replace('/*JS*/', () => js);
 if (js.includes('</script')) throw new Error('script close tag in js');
-const out = path.join(__dirname, '..', 'out', process.argv[2] === 'site' ? 'site' : '.');
-fs.mkdirSync(out, { recursive: true });
-fs.writeFileSync(path.join(out, 'index.html'), html);
-console.log('wrote', path.join(out, 'index.html'), html.length);
+const head = SITE ? [
+  '<link rel="manifest" href="manifest.webmanifest">',
+  '<link rel="apple-touch-icon" href="icon-180.png">',
+  '<link rel="icon" href="icon-192.png">',
+  '<script>window.TM_SW = "sw.js"; window.TM_VERSION = "__VERSION__";</script>',
+].join('\n') : '';
+let html = R('index.template.html');
+html = html.replace('<!--HEADLINKS-->', head).split('/*CSS*/').join(css).replace('/*JS*/', () => js);
+
+if (!SITE) {
+  const out = path.join(ROOT, 'out');
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(path.join(out, 'index.html'), html);
+  console.log('wrote', path.join(out, 'index.html'), html.length);
+  return;
+}
+
+const site = path.join(ROOT, 'site');
+const statics = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+// The version is a hash of everything the app ships, so any change makes a new
+// sw.js, which is what tells installed copies that an update is waiting.
+const h = crypto.createHash('sha256').update(html);
+statics.forEach((f) => h.update(fs.readFileSync(path.join(site, f))));
+const version = h.digest('hex').slice(0, 10);
+fs.writeFileSync(path.join(site, 'index.html'), html.split('__VERSION__').join(version));
+const sw = fs.readFileSync(path.join(__dirname, 'sw.template.js'), 'utf8')
+  .replace('__VERSION__', version)
+  .replace('__ASSETS__', JSON.stringify(['./', ...statics]));
+fs.writeFileSync(path.join(site, 'sw.js'), sw);
+fs.writeFileSync(path.join(site, '_headers'), [
+  '/',
+  '  Cache-Control: no-cache',
+  '/index.html',
+  '  Cache-Control: no-cache',
+  '/sw.js',
+  '  Cache-Control: no-cache',
+  '/manifest.webmanifest',
+  '  Cache-Control: no-cache',
+  '',
+].join('\n'));
+console.log('wrote site/ version', version, html.length);
