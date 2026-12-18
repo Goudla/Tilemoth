@@ -1,0 +1,1107 @@
+{
+'use strict';
+// ============================================================ utilities
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (h) => { const c = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const inkOn = (h) => (contrast(h, '#2a2433') >= contrast(h, '#ffffff') ? '#2a2433' : '#ffffff');
+const mix = (h, t, a) => { const p = rgb(h), q = rgb(t); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.865 + 0.125 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+const now = () => (performance && performance.now ? performance.now() : Date.now());
+const calm = () => settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
+
+// ============================================================ storage (survives a blocked or missing localStorage)
+const store = (() => {
+  let ls = null; const mem = {};
+  try { ls = window.localStorage; ls.setItem('tm:probe', '1'); ls.removeItem('tm:probe'); } catch (e) { ls = null; }
+  return {
+    ok: !!ls,
+    get(k) { try { if (ls) return ls.getItem(k); } catch (e) {} return k in mem ? mem[k] : null; },
+    set(k, v) { mem[k] = v; try { if (ls) ls.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) {} },
+    keys() { const out = new Set(Object.keys(mem)); try { if (ls) for (let i = 0; i < ls.length; i++) out.add(ls.key(i)); } catch (e) {} return [...out].filter((k) => k && k.startsWith('tm:')); },
+  };
+})();
+const jget = (k, d) => { try { const v = store.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const jset = (k, v) => store.set(k, JSON.stringify(v));
+
+// ============================================================ pictures
+// detailed painted scenes: one base36 char per cell, own named palette
+// TM_IMAGES: pictures converted from reference images by tools/convert.js (carry their own tier)
+const IMAGES = typeof TM_IMAGES !== 'undefined' ? TM_IMAGES : [];
+const SCENES = IMAGES.concat(typeof TM_SCENES !== 'undefined' ? TM_SCENES : []).map((sc) => {
+  const cells = new Int8Array(sc.w * sc.h), counts = sc.pal.map(() => 0);
+  let hash = 0;
+  for (let i = 0; i < cells.length; i++) { const v = parseInt(sc.d[i], 36); cells[i] = v; counts[v]++; hash = (hash * 31 + v + 2) >>> 0; }
+  return { id: sc.id, name: sc.name, tier: sc.tier ?? 3, w: sc.w, h: sc.h, cells, colors: sc.pal.map((p) => p[0]), names: sc.pal.map((p) => p[1]), counts, hash: hash.toString(36) };
+});
+// converted pictures lead their section; the rest keep their order
+const BASE = SCENES.filter((p) => p.tier !== 3).concat(TM_PICTURES.map(tmRaster), SCENES.filter((p) => p.tier === 3));
+let PICS = BASE.slice();
+const TIERS = [
+  { name: 'Warm-up', sub: 'Quick and easy', c: 'var(--mint)', dot: 1 },
+  { name: 'Getting good', sub: 'More detail', c: 'var(--gold)', dot: 2 },
+  { name: 'Big ones', sub: 'Lots to colour', c: 'var(--coral)', dot: 3 },
+  { name: 'Masterpieces', sub: 'Shaded scenes, thousands of tiles', c: 'var(--plum)', dot: 4 },
+  { name: 'Your pictures', sub: 'Made from photos', c: 'var(--accent)', dot: 0 },
+];
+const picById = (id) => { syncUser(); return PICS.find((p) => p.id === id); };
+
+// ============================================================ pixel sprites (logo, avatars)
+const SPRITES = {
+  moth: { pal: { k: '#2a2433', p: '#7b5cff', y: '#ffc23d', r: '#ff6b57', c: '#41c9b4' }, rows: [
+    '..k......k..', '...k....k...', '.ppp.kk.ppp.', 'pppyykkyyppp', 'ppyyrkkryypp', '.ppyykkyypp.', '..cc.kk.cc..', '.ccc.kk.ccc.', '..c..kk..c..'] },
+  fox: { pal: { o: '#ff8f2b', w: '#fff6e8', d: '#2a2433', n: '#2a2433' }, rows: [
+    'o......o', 'oo....oo', 'oooooooo', 'odoooodo', 'oooooooo', 'wwwnnwww', '.wwwwww.', '..wwww..'] },
+  frog: { pal: { g: '#47bd68', w: '#ffffff', d: '#2a2433', p: '#ff8fb0' }, rows: [
+    '.ww..ww.', 'wddwwddw', 'gwwggwwg', 'gggggggg', 'gpggggpg', 'gdddddddg'.slice(0, 8), '.gggggg.', '........'] },
+  bunny: { pal: { w: '#f3eefe', p: '#ffb6c9', d: '#2a2433', n: '#ff7aa2' }, rows: [
+    '.w....w.', '.wp..pw.', '.wp..pw.', 'wwwwwwww', 'wdwwwwdw', 'wwwnnwww', 'wwpwwpww', '.wwwwww.'] },
+  bear: { pal: { b: '#9a6a3a', l: '#d9a774', d: '#2a2433' }, rows: [
+    'bb....bb', 'blbbbblb', 'bbbbbbbb', 'bdbbbbdb', 'bbllllbb', 'bblddlbb', '.bllllb.', '..bbbb..'] },
+  penguin: { pal: { k: '#2f3550', w: '#ffffff', o: '#ffb23d', d: '#2a2433' }, rows: [
+    '..kkkk..', '.kkkkkk.', 'kkwwwwkk', 'kwdwwdwk', 'kwwoowwk', 'kwwwwwwk', '.kwwwwk.', '.oo..oo.'] },
+  owl: { pal: { b: '#7b5cff', w: '#ffffff', d: '#2a2433', y: '#ffc23d', l: '#b9a8ff' }, rows: [
+    'b......b', 'bb....bb', 'bwwbbwwb', 'wddwwddw', 'bwwyywwb', 'bblllbbb', 'bbllllbb', '.yy..yy.'] },
+};
+const spriteURL = (name, scale = 8, bg = null, pad = 0) => {
+  const s = SPRITES[name], h = s.rows.length, w = Math.max(...s.rows.map((r) => r.length));
+  const c = document.createElement('canvas'); c.width = (w + pad * 2) * scale; c.height = (h + pad * 2) * scale;
+  const x = c.getContext('2d'); if (!x) return '';
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+  s.rows.forEach((row, j) => [...row].forEach((ch, i) => { if (s.pal[ch]) { x.fillStyle = s.pal[ch]; x.fillRect((i + pad) * scale, (j + pad) * scale, scale, scale); } }));
+  try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+};
+const AVATARS = ['fox', 'frog', 'bunny', 'bear', 'penguin', 'owl'];
+
+// ============================================================ settings, players, progress
+const settings = Object.assign({ sound: true, big: false, calm: false }, jget('tm:settings', {}));
+const saveSettings = () => jset('tm:settings', settings);
+let players = jget('tm:players', []);
+let curId = store.get('tm:cur');
+const player = () => players.find((p) => p.id === curId) || players[0];
+const savePlayers = () => { jset('tm:players', players); store.set('tm:cur', curId || ''); };
+const pkey = (picId, pid = player() && player().id) => `tm:p:${pid}:${picId}`;
+function loadProgress(pic, pid) {
+  const d = jget(pkey(pic.id, pid), null);
+  if (!d || d.h !== pic.hash) return { order: [], done: false, t: 0 };
+  const order = d.o ? d.o.split('.').map((s) => parseInt(s, 36)).filter((n) => n >= 0 && n < pic.cells.length && pic.cells[n] >= 0) : [];
+  return { order, done: !!d.d, t: d.t || 0 };
+}
+function saveProgress(pic, order, done) {
+  return jset(pkey(pic.id), { h: pic.hash, o: order.map((n) => n.toString(36)).join('.'), d: done ? 1 : 0, t: Date.now() });
+}
+const paintable = (pic) => pic.counts.reduce((a, b) => a + b, 0);
+
+// ============================================================ sound (WebAudio synth, unlocked on a finished touch)
+const sound = (() => {
+  let ctx = null, last = 0;
+  const unlock = () => {
+    if (!settings.sound) return;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+        ctx = new AC();
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    } catch (e) { ctx = null; }
+  };
+  const tone = (f, t0, dur, vol, type = 'triangle') => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  };
+  const ready = () => settings.sound && ctx && ctx.state === 'running';
+  return {
+    unlock,
+    tick(step) { if (!ready()) return; const t = now(); if (t - last < 40) return; last = t; tone(620 * 2 ** (Math.min(step, 24) / 24), ctx.currentTime, 0.07, 0.05); },
+    chord() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99].forEach((f, i) => tone(f, t + i * 0.06, 0.35, 0.06)); },
+    fanfare() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 0.06, 'sine')); },
+    nope() { if (!ready()) return; tone(196, ctx.currentTime, 0.12, 0.04, 'sine'); },
+  };
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); else G && flushSave(); });
+addEventListener('pagehide', () => G && flushSave());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+// ============================================================ toast and sheets
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+let sheetClose = null;
+function openSheet(html, onBind, opts = {}) {
+  $('sheet').innerHTML = html; $('veil').classList.add('on'); sheetClose = opts.onClose || null;
+  $('veil').dataset.lock = opts.lock ? '1' : '';
+  onBind && onBind($('sheet'));
+  const f = $('sheet').querySelector('[autofocus]'); if (f && opts.focus) f.focus();
+}
+function closeSheet() { $('veil').classList.remove('on'); $('sheet').innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
+$('veil').addEventListener('click', (e) => { if (e.target === $('veil') && !$('veil').dataset.lock) closeSheet(); });
+// two-step confirm on a button: first tap arms, second tap acts
+function armed(btn, label, act) {
+  let armedAt = -1e9; const orig = btn.innerHTML;
+  btn.addEventListener('click', () => {
+    if (now() - armedAt < 4000) { act(); return; }
+    armedAt = now(); btn.innerHTML = label;
+    setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; armedAt = -1e9; }, 4000);
+  });
+}
+
+// ============================================================ players
+function avatarPicker(sel) {
+  return `<div class="avs">${AVATARS.map((a) => `<button class="av" data-av="${a}" aria-pressed="${a === sel}" aria-label="${a}"><img src="${spriteURL(a, 8)}" alt=""></button>`).join('')}</div>`;
+}
+function playerSheet(first) {
+  const list = players.map((p) => `<button class="pl ${p.id === curId ? 'cur' : ''}" data-pid="${p.id}"><img src="${spriteURL(p.av, 8)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
+  const canAdd = players.length < 4;
+  openSheet(`
+    ${first ? `<img class="moth" src="${spriteURL('moth', 8)}" alt="">` : ''}
+    <h3>${first ? 'Who’s colouring?' : 'Switch player'}</h3>
+    <p>${first ? 'Each player gets their own pictures and progress.' : 'Pick who is colouring now.'}</p>
+    ${list ? `<div class="players">${list}</div>` : ''}
+    ${canAdd ? `<div class="sect">${players.length ? 'Add a player' : 'Your name'}</div>
+      <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
+      ${avatarPicker(AVATARS[players.length % AVATARS.length])}
+      <button class="btn pri" id="padd">${ICON('plus')}${players.length ? 'Add player' : 'Start colouring'}</button>` : ''}
+    ${first && !players.length ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
+  `, (s) => {
+    s.querySelectorAll('.pl').forEach((b) => b.addEventListener('click', () => { curId = b.dataset.pid; savePlayers(); closeSheet(); renderHome(); }));
+    s.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+    const add = (name) => {
+      const av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || 'fox';
+      const p = { id: Math.random().toString(36).slice(2, 8), name: (name || '').trim().slice(0, 16) || `Player ${players.length + 1}`, av };
+      players.push(p); curId = p.id; savePlayers(); closeSheet(); renderHome();
+    };
+    const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
+    const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
+    const k = s.querySelector('#pskip'); if (k) k.addEventListener('click', () => add(''));
+  }, { lock: first && !players.length });
+}
+
+// ============================================================ settings sheet
+function settingsSheet() {
+  const p = player();
+  const tog = (id, on, label, sub) => `<div class="set"><div>${label}<small>${sub}</small></div><button class="tog" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}"></button></div>`;
+  openSheet(`
+    <h3>Settings</h3>
+    ${tog('s-sound', settings.sound, 'Sounds', 'Little pops while you colour')}
+    ${tog('s-big', settings.big, 'Big numbers', 'Easier to read')}
+    ${tog('s-calm', settings.calm, 'Calm mode', 'No confetti or moving camera')}
+    <div class="sect">For grown-ups</div>
+    <p style="text-align:left;margin:6px 0 0">${store.ok ? 'Progress is saved on this device only. Adding Tilemoth to the Home Screen helps keep it safe, since Safari can clear website data that isn’t used for a while.' : 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'}</p>
+    <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
+    <div id="s-box"></div>
+    ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
+    <div class="row2"><button class="btn" id="s-rename">Rename</button><button class="btn warn" id="s-reset">Clear progress</button></div>
+    ${players.length > 1 ? '<button class="btn warn" id="s-remove">Remove this player</button>' : ''}` : ''}
+    ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
+    <button class="btn pri" id="s-close">Done</button>
+  `, (s) => {
+    const dp = s.querySelector('#s-delpic');
+    if (dp) armed(dp, 'Tap again to delete', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
+    const bindTog = (id, key, after) => s.querySelector('#' + id).addEventListener('click', (e) => {
+      settings[key] = !settings[key]; e.currentTarget.setAttribute('aria-checked', settings[key]); saveSettings(); after && after();
+    });
+    bindTog('s-sound', 'sound', () => { muteUI(); settings.sound && sound.unlock(); });
+    bindTog('s-big', 'big', () => G && requestDraw());
+    bindTog('s-calm', 'calm', () => document.documentElement.classList.toggle('calm', settings.calm));
+    s.querySelector('#s-close').addEventListener('click', closeSheet);
+    s.querySelector('#s-backup').addEventListener('click', () => {
+      G && flushSave();
+      const data = {}; store.keys().forEach((k) => (data[k] = store.get(k)));
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Copy this code and keep it somewhere safe. Paste it into Restore on any device.</p><textarea id="s-code" readonly aria-label="Backup code">${code}</textarea><button class="btn" id="s-copy">Copy code</button>`;
+      s.querySelector('#s-copy').addEventListener('click', async () => {
+        const ta = s.querySelector('#s-code');
+        try { await navigator.clipboard.writeText(ta.value); toast('Backup code copied'); } catch (e) { ta.select(); toast('Select the code and copy it'); }
+      });
+    });
+    s.querySelector('#s-restore').addEventListener('click', () => {
+      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Paste a backup code. This replaces the progress on this device.</p><textarea id="s-in" aria-label="Paste backup code"></textarea><button class="btn pri" id="s-go">Restore progress</button>`;
+      s.querySelector('#s-go').addEventListener('click', () => {
+        try {
+          const data = JSON.parse(decodeURIComponent(escape(atob(s.querySelector('#s-in').value.trim()))));
+          if (!data || typeof data !== 'object' || !data['tm:players']) throw 0;
+          store.keys().forEach((k) => store.del(k));
+          Object.keys(data).forEach((k) => { if (k.startsWith('tm:') && typeof data[k] === 'string') store.set(k, data[k]); });
+          players = jget('tm:players', []); curId = store.get('tm:cur');
+          Object.assign(settings, jget('tm:settings', {}));
+          closeSheet(); go(''); renderHome(); toast('Progress restored');
+        } catch (e) { toast('That code didn’t work. Check it was copied in full.'); }
+      });
+    });
+    const rn = s.querySelector('#s-rename');
+    if (rn) rn.addEventListener('click', () => {
+      s.querySelector('#s-box').innerHTML = `<div class="sect">New name</div><input type="text" id="s-nm" maxlength="16" value="${esc(p.name)}" aria-label="New name">${avatarPicker(p.av)}<button class="btn pri" id="s-save">Save</button>`;
+      const box = s.querySelector('#s-box');
+      box.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => box.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+      box.querySelector('#s-save').addEventListener('click', () => {
+        p.name = box.querySelector('#s-nm').value.trim().slice(0, 16) || p.name;
+        p.av = box.querySelector('.av[aria-pressed=true]').dataset.av; savePlayers(); renderHome(); closeSheet();
+      });
+    });
+    const rs = s.querySelector('#s-reset');
+    if (rs) armed(rs, 'Tap again to clear', () => {
+      PICS.forEach((pic) => store.del(pkey(pic.id))); if (G) openPicture(G.pic.id, true); closeSheet(); renderHome(); toast('Progress cleared for ' + p.name);
+    });
+    const rm = s.querySelector('#s-remove');
+    if (rm) armed(rm, 'Tap again to remove', () => {
+      PICS.forEach((pic) => store.del(pkey(pic.id)));
+      store.del('tm:u:' + p.id);
+      players = players.filter((x) => x.id !== p.id); curId = players[0].id; savePlayers(); closeSheet(); go(''); renderHome();
+    });
+  });
+}
+
+// ============================================================ home / gallery
+function thumb(pic, order, w = pic.w, h = pic.h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); if (!x) return c;
+  const img = x.createImageData(w, h), filled = new Uint8Array(pic.cells.length);
+  order.forEach((i) => (filled[i] = 1));
+  const tints = pic.colors.map((col) => rgb(mix(col, '#ffffff', 0.68))), full = pic.colors.map(rgb);
+  for (let i = 0; i < pic.cells.length; i++) {
+    const k = pic.cells[i]; if (k < 0) continue;
+    const v = filled[i] ? full[k] : tints[k];
+    img.data.set([v[0], v[1], v[2], 255], i * 4);
+  }
+  x.putImageData(img, 0, 0); return c;
+}
+const dominant = (pic) => pic.colors[0];
+function renderHome() {
+  syncUser();
+  const p = player();
+  const who = $('who');
+  who.style.display = p ? '' : 'none';
+  if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.querySelector('span').textContent = p.name; }
+  // continue card
+  let best = null;
+  const prog = {};
+  PICS.forEach((pic) => { prog[pic.id] = loadProgress(pic); const g = prog[pic.id]; if (!g.done && g.order.length && (!best || g.t > prog[best.id].t)) best = pic; });
+  const cont = $('cont'); cont.innerHTML = '';
+  if (best) {
+    const g = prog[best.id], pct = Math.floor((g.order.length / paintable(best)) * 100);
+    cont.innerHTML = `<button class="continue" data-id="${best.id}"><div class="th" style="background:${mix(dominant(best), '#ffffff', 0.78)}"></div><div style="flex:1"><small>Keep going</small><b>${esc(best.name)}</b><div class="bar"><i style="width:${pct}%"></i></div></div><span class="go">${pct}%</span></button>`;
+    cont.querySelector('.th').appendChild(thumb(best, g.order));
+  }
+  // gallery
+  const gal = $('gal'); gal.innerHTML = '';
+  TIERS.forEach((t, ti) => {
+    const pics = PICS.filter((p) => p.tier === ti);
+    const sec = document.createElement('section');
+    sec.style.setProperty('--tc', t.c);
+    sec.innerHTML = `<div class="tier"><h2>${t.name}</h2><span>${t.sub}</span></div><div class="grid"></div>`;
+    const grid = sec.querySelector('.grid');
+    if (ti === 4) grid.insertAdjacentHTML('beforeend', `<button class="card make" id="mk" aria-label="Make a picture from a photo"><div class="th">${ICON('photo')}</div><div class="meta"><b>From a photo</b><small>Turn any photo into a picture</small></div></button>`);
+    pics.forEach((pic) => {
+      const g = prog[pic.id], n = g.order.length, tot = paintable(pic);
+      const b = document.createElement('button');
+      b.className = 'card'; b.dataset.id = pic.id; b.style.setProperty('--tc', t.c);
+      const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
+      b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
+      b.innerHTML = `<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
+      b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
+      grid.appendChild(b);
+    });
+    gal.appendChild(sec);
+  });
+}
+$('home').addEventListener('click', (e) => { if (e.target.closest('#mk')) { $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); go(b.dataset.id); } });
+$('who').addEventListener('click', () => playerSheet(false));
+$('gear').addEventListener('click', settingsSheet);
+$('gear2').addEventListener('click', settingsSheet);
+
+// header mosaic strip from every picture's palette
+(() => { const cols = BASE.flatMap((p) => p.colors.slice(0, 3)); $('mosaic').innerHTML = cols.map((c) => `<i style="background:${c}"></i>`).join(''); })();
+
+// ============================================================ play state
+let G = null; // current game
+const cv = $('cv'), stage = $('stage');
+let ctx = null, dpr = 1, VW = 0, VH = 0;
+const view = { s: 20, ox: 0, oy: 0 };
+let saveTimer = 0;
+
+function openPicture(id, fresh) {
+  const pic = picById(id); if (!pic) return go('');
+  if (G && G.pic.id !== id) flushSave();
+  const prog = fresh ? { order: [], done: false } : loadProgress(pic);
+  const n = pic.cells.length;
+  const filled = new Uint8Array(n);
+  prog.order.forEach((i) => (filled[i] = 1));
+  const remain = pic.counts.slice();
+  prog.order.forEach((i) => remain[pic.cells[i]]--);
+  G = {
+    pic, filled, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
+    sel: 0, greys: pic.colors.map(grey), anims: [], ring: null, hold: null, gridA: 1, replay: null, brush: null, sparks: [], stroke: [],
+    art: document.createElement('canvas'), dirty: true, lastFind: -1,
+  };
+  if (G.left === 0) G.done = true;
+  G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
+  G.sel = Math.max(0, remain.findIndex((r) => r > 0));
+  rebuildArt();
+  $('ptitle').textContent = pic.name;
+  buildSwatches(); updateProgressUI();
+  $('saved').style.opacity = 0;
+  show('play');
+  resize();
+  if (G.done) { G.gridA = 0; fitView(); requestDraw(); finishSheet(false); }
+  else openView();
+}
+function rebuildArt() {
+  const { pic, actx } = G; if (!actx) return;
+  const img = actx.createImageData(pic.w, pic.h);
+  const full = pic.colors.map(rgb), gr = G.greys.map(rgb);
+  for (let i = 0; i < pic.cells.length; i++) {
+    const k = pic.cells[i]; if (k < 0) continue;
+    const v = G.filled[i] ? full[k] : gr[k];
+    img.data.set([v[0], v[1], v[2], 255], i * 4);
+  }
+  actx.putImageData(img, 0, 0);
+}
+function paintArtCell(i, filled) {
+  const { pic, actx } = G; if (!actx) return;
+  actx.fillStyle = filled ? pic.colors[pic.cells[i]] : G.greys[pic.cells[i]];
+  actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
+}
+
+// ============================================================ swatches
+function buildSwatches() {
+  const { pic } = G;
+  $('sw').classList.toggle('many', pic.colors.length > 16);
+  $('sw').innerHTML = pic.colors.map((c, k) => `<button class="s" data-k="${k}" style="background:${c};color:${inkOn(c)}" aria-label="${k + 1}, ${esc(pic.names[k])}"></button>`).join('');
+  updateSwatches(true);
+}
+function updateSwatches(scroll) {
+  const { pic } = G;
+  $('sw').querySelectorAll('.s').forEach((b) => {
+    const k = +b.dataset.k, r = G.remain[k], done = r === 0;
+    const was = b.classList.contains('done');
+    b.classList.toggle('done', done); b.classList.toggle('sel', k === G.sel && !done);
+    // a finished colour shows its tick for a moment, then leaves the palette so the rest are easy to reach
+    if (!done) b.classList.remove('gone');
+    else if (!was && G.left > 0 && !calm()) setTimeout(() => b.classList.contains('done') && b.classList.add('gone'), 700);
+    else b.classList.add('gone');
+    b.disabled = done; b.setAttribute('aria-pressed', k === G.sel);
+    const pct = 100 - (r / pic.counts[k]) * 100;
+    b.innerHTML = done ? ICON('check') : `${k + 1}<span class="p"><i style="width:${pct}%"></i></span>${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
+  });
+  const c = pic.colors[G.sel], r = G.remain[G.sel];
+  $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `<i style="background:${c}"></i>${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
+  if (scroll) { const s = $('sw').querySelector(`[data-k="${G.sel}"]`); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
+}
+$('sw').addEventListener('click', (e) => {
+  const b = e.target.closest('.s'); if (!b || b.disabled) return;
+  sound.unlock(); G.sel = +b.dataset.k; updateSwatches(true); requestDraw();
+});
+function wiggle(k) {
+  const b = $('sw').querySelector(`[data-k="${k}"]`); if (!b) return;
+  b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+}
+function updateProgressUI() {
+  const tot = paintable(G.pic), pct = Math.floor(((tot - G.left) / tot) * 100);
+  $('pbar').style.width = pct + '%'; $('ppct').textContent = pct + '%';
+}
+
+// ============================================================ filling
+let strokeN = 0;
+let bucketOn = false;
+$('bucket').addEventListener('click', () => { bucketOn = !bucketOn; $('bucket').setAttribute('aria-pressed', bucketOn); toast(bucketOn ? 'Bucket on: one tap fills a whole patch' : 'Bucket off'); });
+function fillCell(i, animate = true) {
+  if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
+  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--;
+  paintArtCell(i, true);
+  if (animate && !calm()) G.anims.push({ i, t: now() });
+  G.stroke.push(i);
+  sound.tick(strokeN++);
+  return true;
+}
+function afterFill() {
+  updateProgressUI(); scheduleSave();
+  // a few sparkles twinkle over what was just painted
+  if (!calm() && G.stroke.length) {
+    const st = G.stroke, n = Math.min(st.length > 3 ? 5 : 2, st.length), t = now();
+    for (let k = 0; k < n; k++) G.sparks.push({ i: st[(Math.random() * st.length) | 0], t: t + k * 90, r: 0.3 + Math.random() * 0.25 });
+  }
+  G.stroke = [];
+  if (G.remain[G.sel] === 0) {
+    if (G.left === 0) return complete();
+    sound.chord();
+    // auto-advance to the next unfinished colour
+    const n = G.pic.colors.length;
+    for (let d = 1; d <= n; d++) { const k = (G.sel + d) % n; if (G.remain[k] > 0) { G.sel = k; break; } }
+    updateSwatches(true);
+  } else updateSwatches(false);
+  requestDraw();
+}
+function floodFrom(i, cap = 60) {
+  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length), q = [i]; seen[i] = 1;
+  let n = 0, qi = 0;
+  while (qi < q.length && n < cap) {
+    const c = q[qi++];
+    if (!G.filled[c] && fillCell(c, false)) n++;
+    const x = c % W, y = (c / W) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
+      const j = ny * W + nx; if (seen[j] || pic.cells[j] !== G.sel) continue;
+      seen[j] = 1; q.push(j);
+    }
+  }
+  if (!calm()) G.anims.push({ flood: i, t: now() });
+  return n;
+}
+
+// ============================================================ save
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 500); }
+function flushSave() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (!G || !player()) return;
+  const ok = saveProgress(G.pic, G.order, G.done);
+  const s = $('saved');
+  if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
+}
+
+// ============================================================ view
+function resize() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const big = Math.min(innerWidth, innerHeight) >= 700;
+  dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 3);
+  const cx = G ? (VW / 2 - view.ox) / view.s : 0, cy = G ? (VH / 2 - view.oy) / view.s : 0, had = VW > 0;
+  VW = r.width; VH = r.height;
+  cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+  ctx = cv.getContext('2d');
+  if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
+  requestDraw();
+}
+const fitScale = () => Math.min((VW - 40) / G.pic.w, (VH - 40) / G.pic.h);
+const minScale = () => Math.min(fitScale() * 0.85, 6);
+const maxScale = () => Math.max(64, fitScale());
+function fitView() { const s = fitScale(); view.s = s; view.ox = (VW - G.pic.w * s) / 2; view.oy = (VH - G.pic.h * s) / 2; }
+function clampView() {
+  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 80;
+  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - m, m);
+  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, VH - H - m, m);
+}
+function zoomAt(s, px, py) {
+  s = clamp(s, minScale(), maxScale());
+  const wx = (px - view.ox) / view.s, wy = (py - view.oy) / view.s;
+  view.s = s; view.ox = px - wx * s; view.oy = py - wy * s; clampView(); requestDraw();
+}
+function centreOn(cx, cy, s, animate) {
+  const tgt = { s, ox: VW / 2 - (cx + 0.5) * s, oy: VH / 2 - (cy + 0.5) * s };
+  if (!animate || calm()) { Object.assign(view, tgt); clampView(); requestDraw(); return; }
+  G.cam = { from: { ...view }, to: tgt, t: now(), dur: 320 };
+  requestDraw();
+}
+function largestPatch(k) {
+  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length);
+  let best = null, bestN = 0;
+  for (let i = 0; i < pic.cells.length; i++) {
+    if (seen[i] || pic.cells[i] !== k || G.filled[i]) continue;
+    const q = [i]; seen[i] = 1; let n = 0, sx = 0, sy = 0;
+    while (q.length) {
+      const c = q.pop(); n++; sx += c % W; sy += (c / W) | 0;
+      const x = c % W, y = (c / W) | 0;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
+        const j = ny * W + nx; if (seen[j] || pic.cells[j] !== k || G.filled[j]) continue; seen[j] = 1; q.push(j);
+      }
+    }
+    if (n > bestN) { bestN = n; best = [sx / n, sy / n]; }
+  }
+  return best;
+}
+function openView() {
+  const f = fitScale();
+  if (f >= 16) { fitView(); requestDraw(); return; }
+  const p = largestPatch(G.sel) || [G.pic.w / 2, G.pic.h / 2];
+  centreOn(p[0], p[1], Math.max(20, f), false);
+}
+
+// ============================================================ find
+function findNext() {
+  if (!G || G.left === 0) return;
+  sound.unlock();
+  const all = G.left <= 5;
+  const cand = [];
+  for (let i = 0; i < G.pic.cells.length; i++) if (!G.filled[i] && G.pic.cells[i] >= 0 && (all || G.pic.cells[i] === G.sel)) cand.push(i);
+  if (!cand.length) return;
+  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s;
+  const vis = (i) => { const x = (i % W) * view.s + view.ox, y = ((i / W) | 0) * view.s + view.oy; return x > 0 && y > 0 && x + view.s < VW && y + view.s < VH && view.s >= 14; };
+  let pool = cand.filter((i) => !vis(i) && i !== G.lastFind);
+  if (!pool.length) pool = cand.filter((i) => i !== G.lastFind);
+  if (!pool.length) pool = cand;
+  pool.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+  const i = pool[0]; G.lastFind = i;
+  if (G.pic.cells[i] !== G.sel) { G.sel = G.pic.cells[i]; updateSwatches(true); }
+  centreOn(i % W, (i / W) | 0, Math.max(view.s, 28), true);
+  G.ring = { i, t: now() + (calm() ? 0 : 320) };
+  requestDraw();
+}
+$('find').addEventListener('click', findNext);
+$('fit').addEventListener('click', () => { if (!G) return; const s = fitScale(); centreOn(G.pic.w / 2 - 0.5, G.pic.h / 2 - 0.5, s, true); });
+$('back').addEventListener('click', () => { flushSave(); go(''); });
+// quick sound switch beside settings, so a parent can hush it mid-picture
+function muteUI() { const b = $('mute'); b.innerHTML = ICON(settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', !settings.sound); b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }
+$('mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); muteUI(); if (settings.sound) sound.unlock(); toast(settings.sound ? 'Sound on' : 'Sound off'); });
+muteUI();
+
+// ============================================================ drawing
+let rafId = 0;
+function requestDraw() { if (!rafId) rafId = requestAnimationFrame(draw); }
+const glyphCache = new Map();
+let glyphFont = '';
+function glyph(num, px, style) {
+  const key = `${num}|${px}|${style}`;
+  let g = glyphCache.get(key); if (g) return g;
+  if (glyphCache.size > 400) glyphCache.clear();
+  g = document.createElement('canvas');
+  const size = Math.ceil(px * 1.6); g.width = g.height = size;
+  const x = g.getContext('2d'); if (!x) return g;
+  if (!glyphFont) { const f = getComputedStyle(document.body).fontFamily || ''; glyphFont = f && !f.includes('var(') ? f : 'ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif'; }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  // like the popular apps: the chosen number bold and near black, the rest light and mid grey
+  if (style === 'hl') { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#141218'; }
+  else { x.font = `500 ${px}px ${glyphFont}`; x.fillStyle = '#807d86'; }
+  x.fillText(String(num), size / 2, size / 2 + px * 0.04);
+  glyphCache.set(key, g); return g;
+}
+function draw() {
+  rafId = 0;
+  if (!G || !ctx) return;
+  const t = now(); let more = false;
+  if (G.cam) {
+    const k = clamp((t - G.cam.t) / G.cam.dur, 0, 1), e = 1 - (1 - k) ** 3;
+    ['s', 'ox', 'oy'].forEach((p) => (view[p] = G.cam.from[p] + (G.cam.to[p] - G.cam.from[p]) * e));
+    if (k >= 1) { G.cam = null; clampView(); } else more = true;
+  }
+  if (G.replay) more = stepReplay(t) || more;
+  const { pic } = G, s = view.s, W = pic.w, H = pic.h;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da';
+  ctx.fillRect(0, 0, VW, VH);
+  const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
+  const pw = W * s, ph = H * s;
+  // paper card
+  ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#ffffff'; roundRect(ox - 8, oy - 8, pw + 16, ph + 16, 12); ctx.fill(); ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(G.art, ox, oy, pw, ph);
+  // visible range
+  const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
+  const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
+  // pop animation for freshly filled cells
+  if (G.anims.length) {
+    G.anims = G.anims.filter((a) => t - a.t < 220);
+    for (const a of G.anims) {
+      if (a.flood !== undefined) continue;
+      const k = clamp((t - a.t) / 160, 0, 1), sc = 0.55 + 0.45 * (1 - (1 - k) ** 2) + Math.sin(k * Math.PI) * 0.12;
+      const cx = a.i % W, cy = (a.i / W) | 0;
+      ctx.fillStyle = G.greys[pic.cells[a.i]]; ctx.fillRect(ox + cx * s, oy + cy * s, s, s);
+      ctx.fillStyle = pic.colors[pic.cells[a.i]];
+      const d = (s * sc); ctx.fillRect(ox + cx * s + (s - d) / 2, oy + cy * s + (s - d) / 2, d, d);
+    }
+    if (G.anims.length) more = true;
+  }
+  // grid lines
+  if (s >= 7 && G.gridA > 0) {
+    ctx.globalAlpha = G.gridA;
+    // hairlines only round unpainted tiles; painted colour reads as one flat area, as in the popular apps
+    ctx.strokeStyle = 'rgba(40,36,48,.11)'; ctx.lineWidth = 1 / dpr; ctx.beginPath();
+    const snap = (v) => Math.round(v * dpr) / dpr + 0.5 / dpr, un = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !G.filled[y * W + x] && pic.cells[y * W + x] >= 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const a = un(x, y), l = un(x - 1, y), u = un(x, y - 1);
+      if (a || l) { const X = snap(ox + x * s); ctx.moveTo(X, oy + y * s); ctx.lineTo(X, oy + (y + 1) * s); }
+      if (a || u) { const Y = snap(oy + y * s); ctx.moveTo(ox + x * s, Y); ctx.lineTo(ox + (x + 1) * s, Y); }
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (G.left > 0 && !G.replay) {
+    // highlight cells of the selected number
+    const hl = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) hl.push(i); }
+    // soft shade on the cells of the selected number, like most pixel colour-by-number apps
+    ctx.fillStyle = 'rgba(16,12,24,.22)';
+    for (const i of hl) ctx.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s);
+    // numbers
+    const minS = settings.big ? 12 : 14;
+    if (s >= minS) {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
+        const two = k >= 9, f = settings.big ? (two ? 0.64 : 0.78) : (two ? 0.52 : 0.64);
+        const px = Math.round(Math.min(s * f, 30) * dpr) / dpr;
+        const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
+        const sz = g.width / dpr;
+        ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
+      }
+    }
+  }
+  // sparkles over freshly painted cells
+  if (G.sparks.length) {
+    G.sparks = G.sparks.filter((p) => t - p.t < 650);
+    for (const p of G.sparks) {
+      const k = (t - p.t) / 650; if (k < 0) continue;
+      const a = Math.sin(k * Math.PI), r = s * p.r * (0.6 + 0.8 * a) + 2;
+      const cx = ox + (p.i % W + 0.62) * s, cy = oy + (((p.i / W) | 0) + 0.38) * s;
+      ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath();
+      ctx.moveTo(cx, cy - r); ctx.quadraticCurveTo(cx, cy, cx + r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy + r); ctx.quadraticCurveTo(cx, cy, cx - r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy - r); ctx.fill();
+    }
+    ctx.globalAlpha = 1; if (G.sparks.length) more = true;
+  }
+  // brush ring: follows the finger while painting, in the colour being painted
+  if (G.brush) {
+    const b = G.brush, k = b.up ? clamp((t - b.up) / 300, 0, 1) : 0;
+    if (k < 1) {
+      const r = clamp(s * 0.9, 22, 34) * (1 + k * 0.35);
+      ctx.globalAlpha = 1 - k; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(42,36,51,.35)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = pic.colors[b.k]; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y, r - 3.5, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, 7); ctx.fillStyle = pic.colors[b.k]; ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1; if (b.up) more = true;
+    } else G.brush = null;
+  }
+  // hold-to-fill ring
+  if (G.hold && G.hold.show) {
+    const k = clamp((t - G.hold.t - 150) / 300, 0, 1);
+    ctx.strokeStyle = '#2f6bff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(G.hold.x, G.hold.y, 34, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+    if (k < 1) more = true;
+  }
+  // find ring
+  if (G.ring) {
+    const k = (t - G.ring.t) / 1100;
+    if (k < 1) {
+      if (k >= 0) {
+        const cx = ox + (G.ring.i % W + 0.5) * s, cy = oy + (((G.ring.i / W) | 0) + 0.5) * s;
+        const r = s * 0.7 + 26 * (1 - ((k * 2) % 1));
+        ctx.strokeStyle = 'rgba(47,107,255,' + (0.9 - 0.5 * ((k * 2) % 1)) + ')'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+      }
+      more = true;
+    } else G.ring = null;
+  }
+  // wrong-tap nudge
+  if (G.nope) {
+    const k = (t - G.nope.t) / 260;
+    if (k < 1) {
+      const dx = Math.sin(k * Math.PI * 4) * 3 * (1 - k);
+      ctx.strokeStyle = 'rgba(42,36,51,.55)'; ctx.lineWidth = 2;
+      ctx.strokeRect(ox + (G.nope.i % W) * s + dx + 1, oy + ((G.nope.i / W) | 0) * s + 1, s - 2, s - 2);
+      more = true;
+    } else G.nope = null;
+  }
+  if (G.gridFade) {
+    const k = clamp((t - G.gridFade) / 600, 0, 1); G.gridA = 1 - k;
+    if (k < 1) more = true; else G.gridFade = 0;
+  }
+  if (more) requestDraw();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+// ============================================================ input
+const ptrs = new Map();
+let mode = null; // 'paint' | 'pending' | 'pan' | 'pinch'
+let gest = null;
+const local = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const cellAt = (x, y) => {
+  const cx = Math.floor((x - view.ox) / view.s), cy = Math.floor((y - view.oy) / view.s);
+  if (cx < 0 || cy < 0 || cx >= G.pic.w || cy >= G.pic.h) return -1;
+  return cy * G.pic.w + cx;
+};
+const matches = (i) => i >= 0 && !G.filled[i] && G.pic.cells[i] === G.sel;
+function snapCell(x, y, radius = 22) {
+  const r = Math.ceil(radius / view.s), c0 = Math.floor((x - view.ox) / view.s), r0 = Math.floor((y - view.oy) / view.s);
+  let best = -1, bd = Infinity;
+  for (let cy = r0 - r; cy <= r0 + r; cy++) for (let cx = c0 - r; cx <= c0 + r; cx++) {
+    if (cx < 0 || cy < 0 || cx >= G.pic.w || cy >= G.pic.h) continue;
+    const i = cy * G.pic.w + cx; if (!matches(i)) continue;
+    const px = clamp(x, view.ox + cx * view.s, view.ox + (cx + 1) * view.s), py = clamp(y, view.oy + cy * view.s, view.oy + (cy + 1) * view.s);
+    const d = Math.hypot(px - x, py - y); if (d <= radius && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function paintLine(a, b) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (view.s / 3)));
+  let any = false;
+  for (let k = 1; k <= steps; k++) {
+    const i = cellAt(a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps);
+    if (matches(i) && fillCell(i)) any = true;
+  }
+  return any;
+}
+function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (G) G.hold = null; }
+function startPinch() {
+  cancelHold();
+  const [a, b] = [...ptrs.values()];
+  mode = 'pinch';
+  gest = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s0: view.s, ox0: view.ox, oy0: view.oy };
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (!G) return;
+  if (G.replay) { e.preventDefault(); G.replay.t = -1e9; requestDraw(); return; } // a tap skips to the end of the replay
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = local(e); ptrs.set(e.pointerId, p);
+  G.cam = null;
+  if (ptrs.size === 2) { G.brush = null; if ((mode === 'paint' && gest.n) || mode === 'bucket') afterFill(); startPinch(); return; }
+  if (ptrs.size > 2) return;
+  strokeN = 0;
+  const i = cellAt(p.x, p.y);
+  if (bucketOn && G.left > 0 && matches(i)) {
+    mode = 'bucket'; strokeN = 0; floodFrom(i, 1e6); gest = {}; requestDraw(); return;
+  }
+  if (G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+    mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
+    if (matches(i) && fillCell(i)) gest.n++;
+    updateProgressUI(); requestDraw();
+    gest.holdT = setTimeout(() => {
+      if (mode !== 'paint') return;
+      const n = floodFrom(gest.i); gest.n += n; G.hold = null; gest.holdT = 0;
+      if (n) afterFill(); else requestDraw();
+    }, 450);
+    setTimeout(() => { if (mode === 'paint' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 150);
+  } else {
+    mode = 'pending'; gest = { start: p, last: p, i };
+  }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId) || !G) return;
+  const p = local(e); ptrs.set(e.pointerId, p);
+  if (mode === 'pinch' && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = clamp(gest.s0 * (d / gest.d0), minScale(), maxScale());
+    const wx = (gest.m0.x - gest.ox0) / gest.s0, wy = (gest.m0.y - gest.oy0) / gest.s0;
+    view.s = s; view.ox = m.x - wx * s; view.oy = m.y - wy * s; clampView(); requestDraw();
+  } else if (mode === 'paint') {
+    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) cancelHold();
+    if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); }
+    if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } requestDraw();
+    gest.last = p;
+  } else if (mode === 'pending') {
+    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { mode = 'pan'; gest.last = p; }
+  } else if (mode === 'pan') {
+    view.ox += p.x - gest.last.x; view.oy += p.y - gest.last.y; gest.last = p; clampView(); requestDraw();
+  }
+});
+function endPointer(e, cancelled) {
+  if (!ptrs.has(e.pointerId) || !G) return;
+  ptrs.delete(e.pointerId);
+  if (!cancelled) sound.unlock();
+  if (mode === 'pinch') {
+    if (ptrs.size === 1) { const p = [...ptrs.values()][0]; mode = 'pan'; gest = { last: p, start: p }; }
+    else if (!ptrs.size) mode = null;
+    return;
+  }
+  if (ptrs.size) return;
+  if (mode === 'bucket') afterFill();
+  else if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0) {
+    const p = gest.start, i = snapCell(p.x, p.y);
+    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (bucketOn) floodFrom(i, 1e6); else fillCell(i); afterFill(); }
+    else {
+      const c = gest.i;
+      if (c >= 0 && !G.filled[c] && G.pic.cells[c] >= 0) { G.nope = { i: c, t: now() }; wiggle(G.pic.cells[c]); sound.nope(); requestDraw(); }
+    }
+  }
+  mode = null; gest = null;
+}
+cv.addEventListener('pointerup', (e) => endPointer(e, false));
+cv.addEventListener('pointercancel', (e) => endPointer(e, true));
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('wheel', (e) => {
+  if (!G) return; e.preventDefault();
+  const p = local(e);
+  if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2 && !e.shiftKey) zoomAt(view.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), p.x, p.y);
+  else { view.ox -= e.deltaX; view.oy -= e.deltaY; clampView(); requestDraw(); }
+}, { passive: false });
+addEventListener('keydown', (e) => {
+  if (!G || !$('play').classList.contains('on') || $('veil').classList.contains('on')) return;
+  if (/^[1-9]$/.test(e.key)) { const k = +e.key - 1; if (G.remain[k] > 0) { G.sel = k; updateSwatches(true); requestDraw(); } }
+  else if (e.key === 'f') findNext();
+  else if (e.key === '+' || e.key === '=') zoomAt(view.s * 1.25, VW / 2, VH / 2);
+  else if (e.key === '-') zoomAt(view.s / 1.25, VW / 2, VH / 2);
+});
+if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) resize(); }).observe(stage);
+else addEventListener('resize', () => G && resize());
+
+// ============================================================ completion, replay, confetti
+function complete() {
+  G.done = true; flushSave(); updateSwatches(false); updateProgressUI();
+  sound.fanfare();
+  const s = fitScale(); centreOn(G.pic.w / 2 - 0.5, G.pic.h / 2 - 0.5, s, true);
+  G.gridFade = now(); requestDraw();
+  if (calm()) { setTimeout(() => { if (G && G.done && $('play').classList.contains('on')) finishSheet(true); }, 300); return; }
+  confetti(G.pic.colors);
+  // then the whole picture paints itself again, start to finish, before the finished sheet
+  const pic = G.pic;
+  setTimeout(() => { if (G && G.pic === pic && G.done && $('play').classList.contains('on') && !$('veil').classList.contains('on')) startReplay(true); }, 1100);
+}
+function finishedPNG(pic) {
+  const S = Math.max(8, Math.min(24, Math.floor(720 / Math.max(pic.w, pic.h))));
+  const c = document.createElement('canvas'); c.width = pic.w * S; c.height = pic.h * S;
+  const x = c.getContext('2d'); if (!x) return '';
+  x.imageSmoothingEnabled = false;
+  const t = thumb(pic, [...Array(pic.cells.length).keys()]);
+  x.drawImage(t, 0, 0, c.width, c.height);
+  try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+}
+function nextPicture() {
+  const i = PICS.indexOf(G.pic);
+  for (let d = 1; d <= PICS.length; d++) { const p = PICS[(i + d) % PICS.length]; if (!loadProgress(p).done) return p; }
+  return null;
+}
+function finishSheet(fresh) {
+  const pic = G.pic, nx = nextPicture(), url = finishedPNG(pic);
+  openSheet(`
+    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <h3>${fresh ? 'You finished ' : ''}${esc(pic.name)}${fresh ? '!' : ''}</h3>
+    ${url ? `<img class="done-art" src="${url}" alt="${esc(pic.name)}, finished">
+    <p class="hint">Press and hold the picture to save it.</p>` : ''}
+    ${nx ? `<button class="btn pri" id="d-next">Next: ${esc(nx.name)} ${ICON('next')}</button>` : ''}
+    <div class="row2"><button class="btn" id="d-replay">${ICON('replay')}Replay</button><button class="btn" id="d-home">${ICON('grid')}Pictures</button></div>
+    <button class="btn" id="d-again">Colour it again</button>
+  `, (s) => {
+    if (nx) s.querySelector('#d-next').addEventListener('click', () => { closeSheet(); go(nx.id); });
+    s.querySelector('#d-home').addEventListener('click', () => { closeSheet(); go(''); });
+    s.querySelector('#d-replay').addEventListener('click', () => { closeSheet(); startReplay(); });
+    armed(s.querySelector('#d-again'), 'Tap again to start over', () => { closeSheet(); store.del(pkey(pic.id)); openPicture(pic.id, true); flushSave(); });
+  });
+}
+function startReplay(fresh) {
+  G.filled.fill(0); rebuildArt(); fitView(); G.gridA = 0; G.brush = null; G.sparks = [];
+  G.replay = { t: now(), k: 0, fresh: !!fresh }; requestDraw();
+}
+function stepReplay(t) {
+  const n = G.order.length, dur = calm() ? 1 : 3000;
+  const target = Math.min(n, Math.ceil(((t - G.replay.t) / dur) * n));
+  while (G.replay.k < target) { const i = G.order[G.replay.k++]; G.filled[i] = 1; paintArtCell(i, true); }
+  if (G.replay.k >= n) { const fresh = G.replay.fresh; G.replay = null; setTimeout(() => G && !$('veil').classList.contains('on') && finishSheet(fresh), 500); return false; }
+  return true;
+}
+function confetti(colors) {
+  const fx = $('fx'), x = fx.getContext('2d'); if (!x) return;
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+  fx.width = w * d; fx.height = h * d;
+  const bits = Array.from({ length: 110 }, () => ({
+    x: w / 2 + (Math.random() - 0.5) * 80, y: h * 0.45, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 15 - 6,
+    s: 6 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0],
+  }));
+  const t0 = now();
+  const step = () => {
+    const k = (now() - t0) / 1800;
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    if (k >= 1) return;
+    x.globalAlpha = Math.min(1, (1 - k) * 2);
+    for (const b of bits) {
+      b.vy += 0.45; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.c; x.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); x.restore();
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+
+// ============================================================ pictures from photos (made and kept on this device)
+const ukey = () => 'tm:u:' + (player() ? player().id : '');
+let userSig = null;
+function syncUser() {
+  const raw = store.get(ukey()) || '';
+  const sig = ukey() + '|' + raw.length + '|' + raw.slice(-24);
+  if (sig === userSig) return;
+  userSig = sig;
+  let list = []; try { list = JSON.parse(raw || '[]'); } catch (e) {}
+  PICS = BASE.concat(list.map(unpackPic).filter(Boolean));
+}
+function unpackPic(u) {
+  try {
+    const cells = new Int8Array(u.w * u.h);
+    for (let i = 0; i < cells.length; i++) { const ch = u.d[i]; cells[i] = ch === '-' ? -1 : parseInt(ch, 36); }
+    return buildPic(u.id, u.name, u.w, u.h, cells, u.cols);
+  } catch (e) { return null; }
+}
+function buildPic(id, name, w, h, cells, cols) {
+  const counts = cols.map(() => 0);
+  let hash = 0;
+  for (let i = 0; i < cells.length; i++) { if (cells[i] >= 0) counts[cells[i]]++; hash = (hash * 31 + cells[i] + 2) >>> 0; }
+  return { id, name, tier: 4, w, h, cells, colors: cols, names: nameColours(cols), counts, hash: hash.toString(36), user: true };
+}
+function nameColours(cols) {
+  const seen = {};
+  return cols.map((c) => {
+    const [r, g, b] = rgb(c).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let hue = 0;
+    if (d) hue = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hue *= 60;
+    let n;
+    if (sat < 0.14 || d < 0.06) n = l > 0.88 ? 'White' : l > 0.62 ? 'Light grey' : l > 0.32 ? 'Grey' : l > 0.13 ? 'Dark grey' : 'Black';
+    else {
+      n = hue < 14 || hue >= 345 ? 'Red' : hue < 40 ? 'Orange' : hue < 66 ? 'Yellow' : hue < 165 ? 'Green' : hue < 195 ? 'Teal' : hue < 252 ? 'Blue' : hue < 290 ? 'Purple' : 'Pink';
+      if ((n === 'Orange' || n === 'Red' || n === 'Yellow') && l < 0.42 && sat < 0.75) n = 'Brown';
+      if (n === 'Orange' && l > 0.7) n = 'Peach';
+      n = (l > 0.66 ? 'Light ' + n.toLowerCase() : l < 0.34 ? 'Dark ' + n.toLowerCase() : n);
+    }
+    seen[n] = (seen[n] || 0) + 1;
+    return seen[n] > 1 ? `${n} ${seen[n]}` : n;
+  });
+}
+// quantise RGBA pixels to k colours (k-means), tidy lone cells, number colours by size
+function makeFromPixels(data, w, h, k, name, id) {
+  const n = w * h, px = new Float32Array(n * 3), alive = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    alive[i] = data[i * 4 + 3] > 100 ? 1 : 0;
+    const m = (r + g + b) / 3; r = m + (r - m) * 1.18; g = m + (g - m) * 1.18; b = m + (b - m) * 1.18; // a little more colour
+    px[i * 3] = clamp(r, 0, 255); px[i * 3 + 1] = clamp(g, 0, 255); px[i * 3 + 2] = clamp(b, 0, 255);
+  }
+  const live = []; for (let i = 0; i < n; i++) if (alive[i]) live.push(i);
+  if (live.length < 16) return null;
+  // seed centres far apart from each other, so small but distinct colours (eyes, a red ball) keep a number
+  const dist = (i, c) => { const dr = px[i * 3] - c[0], dg = px[i * 3 + 1] - c[1], db = px[i * 3 + 2] - c[2]; return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11; };
+  const mean = [0, 1, 2].map((ch) => live.reduce((a, i) => a + px[i * 3 + ch], 0) / live.length);
+  let C = [mean];
+  const md = new Float32Array(n).fill(Infinity);
+  while (C.length < k) {
+    let best = -1, bd = -1;
+    for (const i of live) { md[i] = Math.min(md[i], dist(i, C[C.length - 1])); if (md[i] > bd) { bd = md[i]; best = i; } }
+    if (bd < 60) break;
+    C.push([px[best * 3], px[best * 3 + 1], px[best * 3 + 2]]);
+  }
+  const asg = new Int8Array(n).fill(-1);
+  for (let it = 0; it < 12; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]);
+    for (const i of live) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < C.length; j++) { const d = dist(i, C[j]); if (d < bd) { bd = d; best = j; } }
+      asg[i] = best; const t = sum[best]; t[0] += px[i * 3]; t[1] += px[i * 3 + 1]; t[2] += px[i * 3 + 2]; t[3]++;
+    }
+    C = C.map((c, j) => (sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c));
+  }
+  // tidy: a lone cell takes its most common neighbour
+  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (asg[i] < 0) continue;
+    const cnt = {}; let same = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const v = asg[ny * w + nx]; if (v === asg[i]) same = true; else if (v >= 0) cnt[v] = (cnt[v] || 0) + 1;
+    }
+    if (!same) { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (top !== undefined) asg[i] = +top; }
+  }
+  // drop unused colours and number by size
+  const used = C.map(() => 0); for (let i = 0; i < n; i++) if (asg[i] >= 0) used[asg[i]]++;
+  const order = C.map((_, j) => j).filter((j) => used[j] > 0).sort((a, b) => used[b] - used[a]);
+  const remap = {}; order.forEach((j, x) => (remap[j] = x));
+  const cells = new Int8Array(n); for (let i = 0; i < n; i++) cells[i] = asg[i] < 0 ? -1 : remap[asg[i]];
+  const cols = order.map((j) => '#' + C[j].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''));
+  return buildPic(id || 'my-' + Math.random().toString(36).slice(2, 8), name, w, h, cells, cols);
+}
+function saveUserPic(pic) {
+  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  const d = Array.from(pic.cells, (c) => (c < 0 ? '-' : c.toString(36))).join('');
+  list = list.filter((u) => u.id !== pic.id);
+  list.push({ id: pic.id, name: pic.name, w: pic.w, h: pic.h, d, cols: pic.colors });
+  while (list.length > 24) list.shift();
+  const ok = store.set(ukey(), JSON.stringify(list));
+  userSig = null; syncUser();
+  return ok;
+}
+function deleteUserPic(id) {
+  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  store.set(ukey(), JSON.stringify(list.filter((u) => u.id !== id))); store.del(pkey(id));
+  userSig = null; syncUser();
+}
+$('photo').addEventListener('change', () => {
+  const f = $('photo').files && $('photo').files[0]; if (!f) return;
+  if (!player()) { toast('Add a player first'); return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onerror = () => { URL.revokeObjectURL(url); toast('That photo couldn’t be opened. Try another one.'); };
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const sizes = [['Easy', 24, 8], ['Medium', 34, 10], ['Hard', 46, 12]];
+    let pick = 1, made = null;
+    const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
+    const build = () => {
+      const [, long, k] = sizes[pick];
+      const sc = long / Math.max(img.naturalWidth, img.naturalHeight);
+      const w = Math.max(8, Math.round(img.naturalWidth * sc)), h = Math.max(8, Math.round(img.naturalHeight * sc));
+      // shrink in steps so the small picture keeps its detail
+      let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+      while (sw / 2 > w * 2) {
+        const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+        src = c; sw = c.width; sh = c.height;
+      }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+      const data = x.getImageData(0, 0, w, h).data;
+      made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
+      const prev = $('sheet').querySelector('.mk-prev');
+      if (prev && made) { const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0); }
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours`;
+    };
+    openSheet(`
+      <h3>Make a picture</h3>
+      <p>Your photo stays on this device.</p>
+      <canvas class="mk-prev" style="width:min(100%,320px)"></canvas>
+      <p class="hint" id="mk-note"></p>
+      <div class="chips">${sizes.map((z, j) => `<button class="chip" data-j="${j}" aria-pressed="${j === pick}">${z[0]}</button>`).join('')}</div>
+      <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>
+      <button class="btn" id="mk-no">Cancel</button>
+    `, (sh) => {
+      sh.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { pick = +b.dataset.j; sh.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); build(); }));
+      sh.querySelector('#mk-no').addEventListener('click', closeSheet);
+      sh.querySelector('#mk-go').addEventListener('click', () => {
+        if (!made) return;
+        if (!saveUserPic(made) && store.ok) toast('There’s no room left to keep this one');
+        closeSheet(); go(made.id);
+      });
+    });
+    try { build(); } catch (e) { closeSheet(); toast('That photo couldn’t be used. Try another one.'); }
+  };
+  img.src = url;
+});
+
+// ============================================================ routing
+function show(id) { ['home', 'play'].forEach((s) => $(s).classList.toggle('on', s === id)); }
+let navDepth = 0;
+function go(id) {
+  if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
+  else if (navDepth > 0 && location.hash) { navDepth--; history.back(); }
+  else { if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; return; } } route(); }
+}
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if ($('veil').classList.contains('on') && !$('veil').dataset.lock) closeSheet();
+  if (id && picById(id) && player()) openPicture(id);
+  else { if (G) flushSave(); G = null; show('home'); renderHome(); }
+  try { window.claude?.hot?.snapshot?.(() => ({ route: location.hash })); } catch (e) {}
+}
+addEventListener('hashchange', route);
+
+// ============================================================ boot
+function boot() {
+  document.documentElement.classList.toggle('calm', !!settings.calm);
+  const logo = spriteURL('moth', 6); $('logo').src = logo;
+  // home-screen icon generated from the moth sprite
+  const ic = spriteURL('moth', 12, '#fbf7f0', 2);
+  if (ic && !document.querySelector('link[rel=apple-touch-icon]')) { const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = ic; document.head.appendChild(l); }
+  if (ic && !document.querySelector('link[rel=icon]')) { const l = document.createElement('link'); l.rel = 'icon'; l.href = spriteURL('moth', 4, null, 1); document.head.appendChild(l); }
+  if (!players.length) { show('home'); renderHome(); playerSheet(true); }
+  else { if (!player()) curId = players[0].id; route(); }
+  if (!store.ok) setTimeout(() => toast('Heads up: this browser won’t keep progress after closing.'), 800);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; boot(); });
+else boot();
+// test hook
+window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings };
+}

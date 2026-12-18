@@ -1,0 +1,202 @@
+const { JSDOM } = require('/tmp/jsd/node_modules/jsdom');
+const fs = require('fs');
+const html = fs.readFileSync(__dirname + '/../out/index.html', 'utf8');
+function make(storage, W = 390, H = 844) {
+  const errors = [];
+  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://x.test/', beforeParse(win) {
+    win.matchMedia = () => ({ matches: false, addEventListener() {} });
+    win.innerWidth = W; win.innerHeight = H;
+    const calls = { fillText: 0, drawImage: 0, strokeRect: 0 };
+    win.__calls = calls;
+    win.HTMLCanvasElement.prototype.getContext = function () {
+      const self = this;
+      return new Proxy({}, { get(t, k) {
+        if (k === 'canvas') return self;
+        if (k === 'createImageData') return (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
+        if (k === 'measureText') return () => ({ width: 10 });
+        if (k in t) return t[k];
+        return (...a) => { if (k in calls) calls[k]++; };
+      }, set(t, k, v) { t[k] = v; return true; } });
+    };
+    win.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';
+    win.Element.prototype.getBoundingClientRect = function () {
+      if (this.id === 'stage' || this.id === 'cv') return { left: 0, top: 60, width: W, height: H - 60 - 170, right: W, bottom: H - 170 };
+      return { left: 0, top: 0, width: 100, height: 40 };
+    };
+    win.Element.prototype.scrollIntoView = function () {};
+    win.Element.prototype.setPointerCapture = function () {};
+    if (storage) Object.keys(storage).forEach((k) => win.localStorage.setItem(k, storage[k]));
+    win.addEventListener('error', (e) => errors.push(e.message));
+  }});
+  dom.window.console.error = (...a) => errors.push(a.join(' '));
+  return { dom, win: dom.window, doc: dom.window.document, errors };
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const ptr = (win, type, x, y, id = 1) => { const e = new win.MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y + 60 }); Object.defineProperty(e, 'pointerId', { value: id }); win.document.getElementById('cv').dispatchEvent(e); };
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+(async () => {
+  // ---- first launch
+  let { win, doc, errors } = make();
+  await wait(50);
+  ok(doc.getElementById('veil').classList.contains('on'), 'first launch shows player sheet');
+  doc.getElementById('pname').value = 'Ava';
+  doc.getElementById('padd').click();
+  await wait(20);
+  ok(!doc.getElementById('veil').classList.contains('on'), 'sheet closes after adding player');
+  ok(doc.querySelectorAll('.card[data-id]').length === 22, '22 gallery cards: ' + doc.querySelectorAll('.card[data-id]').length);
+  ok(!!doc.getElementById('mk'), 'make-from-photo card shown');
+  ok(doc.querySelector('#who span').textContent === 'Ava', 'player chip shows name');
+  // ---- open a picture
+  doc.querySelector('.card[data-id="lift-off"]').click();
+  await wait(60);
+  const T = win.__tm;
+  ok(doc.getElementById('play').classList.contains('on') && T.G && T.G.pic.id === 'lift-off', 'opened lift-off');
+  ok(doc.querySelectorAll('#sw .s').length === T.G.pic.colors.length, 'swatches match palette');
+  ok(win.__calls.drawImage > 0, 'canvas drew');
+  // tap a matching cell
+  const G = T.G, v = T.view;
+  const target = [...G.pic.cells].findIndex((k) => k === G.sel);
+  const cx = v.ox + (target % G.pic.w + 0.5) * v.s, cy = v.oy + (((target / G.pic.w) | 0) + 0.5) * v.s;
+  ptr(win, 'pointerdown', cx, cy); ptr(win, 'pointerup', cx, cy);
+  ok(G.filled[target] === 1, 'tap fills matching cell (scale ' + v.s.toFixed(1) + ')');
+  // wrong tap
+  const wrong = [...G.pic.cells].findIndex((k, i) => k >= 0 && k !== G.sel && !G.filled[i]);
+  const wx = v.ox + (wrong % G.pic.w + 0.5) * v.s, wy = v.oy + (((wrong / G.pic.w) | 0) + 0.5) * v.s;
+  const before = G.order.length;
+  ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
+  ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
+  // drag paint across row of same colour
+  const row = Math.floor(target / G.pic.w);
+  let n0 = G.order.length;
+  ptr(win, 'pointerdown', cx, cy); for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy);
+  ok(G.brush && !G.brush.up && Math.abs(G.brush.x - (v.ox + (G.pic.w - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
+  ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, cy);
+  ok(G.order.length > n0, 'drag paints more cells: +' + (G.order.length - n0));
+  ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
+  doc.getElementById('mute').click(); ok(!JSON.parse(win.localStorage.getItem('tm:settings')).sound && /Sound off/.test(doc.getElementById('mute').getAttribute('aria-label')), 'mute button turns sound off');
+  doc.getElementById('mute').click(); ok(JSON.parse(win.localStorage.getItem('tm:settings')).sound, 'mute button turns sound back on');
+  // hold to fill
+  const t2 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  if (t2 >= 0) {
+    const hx = v.ox + (t2 % G.pic.w + 0.5) * v.s, hy = v.oy + (((t2 / G.pic.w) | 0) + 0.5) * v.s;
+    n0 = G.order.length; ptr(win, 'pointerdown', hx, hy); await wait(520); ptr(win, 'pointerup', hx, hy);
+    ok(G.order.length - n0 > 1, 'hold floods: +' + (G.order.length - n0));
+  }
+  // bucket fills a whole patch in one tap
+  doc.getElementById('bucket').click();
+  const t3 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  if (t3 >= 0) {
+    const bx = v.ox + (t3 % G.pic.w + 0.5) * v.s, by = v.oy + (((t3 / G.pic.w) | 0) + 0.5) * v.s;
+    n0 = G.order.length; ptr(win, 'pointerdown', bx, by); ptr(win, 'pointerup', bx, by);
+    ok(G.order.length - n0 > 1, 'bucket fills patch: +' + (G.order.length - n0));
+  }
+  doc.getElementById('bucket').click();
+  // pinch zoom
+  const s0 = v.s;
+  ptr(win, 'pointerdown', 100, 200, 1); ptr(win, 'pointerdown', 200, 200, 2); ptr(win, 'pointermove', 300, 200, 2); ptr(win, 'pointerup', 300, 200, 2); ptr(win, 'pointerup', 100, 200, 1);
+  ok(v.s > s0 * 1.5, 'pinch zooms ' + s0.toFixed(1) + ' -> ' + v.s.toFixed(1));
+  // find
+  T.findNext(); await wait(400);
+  ok(v.s >= 28, 'find zooms in to >= 28');
+  // save
+  await wait(600);
+  const key = Object.keys(win.localStorage).find((k) => k.startsWith('tm:p:'));
+  ok(key && JSON.parse(win.localStorage.getItem(key)).o.length > 0, 'progress saved to ' + key);
+  const saved = {}; for (let i = 0; i < win.localStorage.length; i++) { const k = win.localStorage.key(i); saved[k] = win.localStorage.getItem(k); }
+  const filledCount = G.order.length;
+  // finish the picture via test hook
+  for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); }
+  T.afterFill();
+  ok(G.done && G.left === 0, 'picture completes');
+  await wait(1400);
+  ok(!!G.replay && G.replay.fresh, 'finishing plays the time-lapse by itself');
+  ok([...doc.querySelectorAll('#sw .s')].every((b) => b.classList.contains('gone')), 'finished colours leave the palette');
+  await wait(3800);
+  ok(doc.getElementById('veil').classList.contains('on') && /finished/i.test(doc.getElementById('sheet').textContent), 'completion sheet shows');
+  ok(!!doc.getElementById('d-next'), 'next picture button present');
+  doc.getElementById('d-replay').click(); await wait(3800);
+  ok(doc.getElementById('veil').classList.contains('on') && !G.replay, 'replay finishes and sheet returns');
+  doc.getElementById('d-home').click(); await wait(80);
+  ok(doc.getElementById('home').classList.contains('on'), 'back to gallery');
+  ok(doc.querySelector('.card[data-id="lift-off"] .badge'), 'finished badge on card');
+  ok(errors.length === 0, 'no errors: ' + errors.join(' | '));
+  win.close();
+  // ---- reopen with saved progress (before completion)
+  ({ win, doc, errors } = make(saved, 1024, 1366));
+  await wait(60);
+  ok(!doc.getElementById('veil').classList.contains('on'), 'returning player: no sheet');
+  ok(doc.querySelector('.continue[data-id="lift-off"]'), 'continue card shows lift-off');
+  doc.querySelector('.continue').click(); await wait(60);
+  ok(win.__tm.G.order.length === filledCount, 'progress restored: ' + win.__tm.G.order.length + '/' + filledCount);
+  // big picture opens at working zoom on phone?
+  doc.getElementById('back').click(); await wait(60);
+  ok(doc.getElementById('home').classList.contains('on'), 'back button returns home');
+  win.location.hash = 'hot-rock'; await wait(80);
+  ok(win.__tm.G.pic.id === 'hot-rock' && win.__tm.view.s >= 16, 'iPad opens big picture with cells >= 16px: ' + win.__tm.view.s.toFixed(1));
+  // settings sheet + backup + restore
+  doc.getElementById('gear2').click(); await wait(20);
+  doc.getElementById('s-big').click(); ok(win.__tm.settings.big === true, 'big numbers toggles');
+  doc.getElementById('s-backup').click(); const code = doc.getElementById('s-code').value;
+  ok(code.length > 20, 'backup code made');
+  doc.getElementById('s-close').click();
+  ok(errors.length === 0, 'no errors (iPad run): ' + errors.join(' | '));
+  win.close();
+  ({ win, doc, errors } = make(null, 390, 844)); await wait(40);
+  doc.getElementById('pskip').click(); await wait(20);
+  doc.getElementById('gear').click(); doc.getElementById('s-restore').click();
+  doc.getElementById('s-in').value = code; doc.getElementById('s-go').click(); await wait(60);
+  ok(doc.querySelector('#who span').textContent === 'Ava', 'restore brings back player Ava');
+  ok(doc.querySelector('.continue[data-id="lift-off"]'), 'restore brings back progress');
+  win.location.hash = 'neon-nights'; await wait(80);
+  ok(win.__tm.view.s >= 16, 'phone opens big picture at working zoom: ' + win.__tm.view.s.toFixed(1));
+  ok(errors.length === 0, 'no errors (restore run): ' + errors.join(' | '));
+  win.close();
+  // ---- picture from a photo (synthetic pixels)
+  ({ win, doc, errors } = make(saved, 390, 844)); await wait(40);
+  const w = 30, h = 20, data = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; const sky = y < 12; data.set(sky ? [90 + x, 160, 230, 255] : (x - 15) ** 2 + (y - 15) ** 2 < 16 ? [240, 60, 60, 255] : [60, 170 + y, 80, 255], i); }
+  const mp = win.__tm.makeFromPixels(data, w, h, 8, 'Photo 1');
+  ok(mp && mp.colors.length >= 3 && mp.colors.length <= 8, 'photo quantised to ' + (mp && mp.colors.length) + ' colours: ' + (mp && mp.names.join(', ')));
+  win.__tm.saveUserPic(mp); win.__tm.go(mp.id); await wait(80);
+  ok(win.__tm.G && win.__tm.G.pic.id === mp.id, 'photo picture opens');
+  win.__tm.go(''); await wait(80);
+  ok(doc.querySelector('.card[data-id="' + mp.id + '"]'), 'photo picture in gallery');
+  win.location.hash = mp.id; await wait(80);
+  doc.getElementById('gear2').click(); const dp = doc.getElementById('s-delpic'); dp.click(); dp.click(); await wait(80);
+  ok(!doc.querySelector('.card[data-id="' + mp.id + '"]') && doc.getElementById('home').classList.contains('on'), 'photo picture deleted');
+  ok(errors.length === 0, 'no errors (photo run): ' + errors.join(' | '));
+  win.close();
+  // ---- masterpieces on a phone
+  ({ win, doc, errors } = make(saved, 390, 844)); await wait(40);
+  ok(doc.querySelectorAll('.card[data-id]').length >= 20, 'masterpieces in gallery');
+  for (const id of ['dragon-hatchling', 'capybara-pixel', 'lighthouse-bay', 'mountain-lake', 'coral-reef', 'balloon-festival', 'snowy-cottage', 'autumn-fox']) {
+    win.location.hash = id; await wait(80);
+    const T2 = win.__tm, G2 = T2.G, v2 = T2.view, P = G2.pic;
+    const nsw = doc.querySelectorAll('#sw [data-k], #sw button').length;
+    ok(G2.pic.id === id && v2.s >= 16, id + ': opens at working zoom ' + v2.s.toFixed(1) + ', ' + P.w + 'x' + P.h + ', ' + P.colors.length + ' colours, ' + nsw + ' swatches');
+    doc.getElementById('bucket').click();
+    const tb = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i]);
+    // pan so that cell is on screen, then bucket it
+    T2.findNext(); await wait(400);
+    const tc = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i] && v2.ox + (i % P.w + 0.5) * v2.s > 0 && v2.ox + (i % P.w + 0.5) * v2.s < 390 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s > 0 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s < 600);
+    let m0 = G2.order.length;
+    if (tc >= 0) { const bx = v2.ox + (tc % P.w + 0.5) * v2.s, by = v2.oy + (((tc / P.w) | 0) + 0.5) * v2.s; ptr(win, 'pointerdown', bx, by); ptr(win, 'pointerup', bx, by); }
+    ok(G2.order.length - m0 > 1, id + ': bucket fills a patch +' + (G2.order.length - m0));
+    doc.getElementById('bucket').click();
+    // fill everything, time it, check completion
+    const t0 = Date.now();
+    for (let i = 0; i < P.cells.length; i++) if (P.cells[i] >= 0 && !G2.filled[i]) { G2.sel = P.cells[i]; T2.fillCell(i); }
+    T2.afterFill(); await wait(1200);
+    ok(G2.done || doc.getElementById('veil').classList.contains('on'), id + ': completes (' + (Date.now() - t0) + 'ms incl. wait)');
+    const sv = Object.keys(win.localStorage).filter((k) => k.endsWith(':' + id)).map((k) => win.localStorage.getItem(k).length)[0];
+    ok(sv > 0 && sv < 5 * P.w * P.h, id + ': save size ' + sv + ' chars');
+    if (doc.getElementById('veil').classList.contains('on')) { const c = doc.querySelector('#sheet [data-act="home"], #sheet .btn'); }
+    win.__tm.go(''); await wait(60);
+  }
+  ok(errors.length === 0, 'no errors (masterpieces): ' + errors.join(' | '));
+  win.close();
+  // ---- storage blocked
+  ({ win, doc, errors } = make()); 
+  console.log(fails ? fails + ' FAILED' : 'ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

@@ -1,0 +1,1831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tilemoth</title>
+<meta name="claude:search" content="Tilemoth is a free colour-by-number game for kids with twelve original pixel pictures, from a rocket and a pufferfish to a volcano island and a tiger. Pick a numbered colour, tap or drag over the matching tiles, pinch to zoom, and use Find to spot the last tiles. Progress saves on the device, with player profiles, a replay when a picture is finished, and no ads or accounts. Also called paint by numbers or pixel art colouring.">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tilemoth">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#fbf7f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16131c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#fbf7f0;
+  --surface:#ffffff;
+  --surface2:#f2ece2;
+  --ink:#2a2433;
+  --ink2:#6b6275;
+  --line:#e4dccf;
+  --accent:#2f6bff;
+  --accent-ink:#ffffff;
+  --sun:#ffc23d;
+  --backdrop:#ede6da;
+  --mint:#14a77d;
+  --gold:#d99600;
+  --coral:#f2553f;
+  --plum:#7b5cff;
+  --shadow:0 6px 16px rgba(42,36,51,.10);
+  --r:16px;
+  --font:ui-rounded,"SF Pro Rounded","Nunito","Varela Round",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px);--sar:env(safe-area-inset-right,0px);
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#16131c;--surface:#221e2b;--surface2:#2c2737;--ink:#f4efe8;--ink2:#b1a8bc;--line:#3a3446;--accent:#7a9dff;--backdrop:#0f0d14;--mint:#37d3a2;--gold:#ffc23d;--coral:#ff8270;--plum:#a58bff}}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark;--bg:#16131c;--surface:#221e2b;--surface2:#2c2737;--ink:#f4efe8;--ink2:#b1a8bc;--line:#3a3446;--accent:#7a9dff;--backdrop:#0f0d14;--mint:#37d3a2;--gold:#ffc23d;--coral:#ff8270;--plum:#a58bff}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--font);font-variant-numeric:tabular-nums;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.screen{position:fixed;inset:0;display:none;flex-direction:column}
+.screen.on{display:flex}
+.icon-btn{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;color:var(--ink)}
+.icon-btn:active{background:var(--surface2)}
+
+/* ---------- Home ---------- */
+#home{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 0 calc(24px + var(--sab))}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:calc(8px + var(--sat)) calc(16px + var(--sar)) 6px calc(16px + var(--sal))}
+.top-row{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:10px;height:52px}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand img{width:40px;height:40px;image-rendering:pixelated}
+.brand b{font-size:26px;font-weight:800;letter-spacing:-.01em}
+.who{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px 0 6px;border-radius:22px;background:var(--surface);box-shadow:var(--shadow);font-weight:700;font-size:15px;max-width:46vw}
+.who img{width:32px;height:32px;border-radius:10px;image-rendering:pixelated;background:var(--surface2)}
+.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mosaic{display:flex;max-width:1040px;margin:6px auto 0;height:8px;border-radius:4px;overflow:hidden}
+.mosaic i{flex:1}
+.wrap{max-width:1040px;margin:0 auto;padding:0 calc(16px + var(--sar)) 0 calc(16px + var(--sal))}
+.continue{margin-top:14px;display:flex;align-items:center;gap:14px;width:100%;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 16px 12px 12px}
+.continue .th{width:64px;height:64px;border-radius:12px;display:grid;place-items:center;flex:none}
+.continue .th canvas{max-width:52px;max-height:52px}
+.continue small{display:block;color:var(--ink2);font-size:13px;font-weight:700}
+.continue b{display:block;font-size:19px}
+.continue .go{margin-left:auto;background:var(--accent);color:var(--accent-ink);border-radius:14px;padding:10px 16px;font-weight:800;font-size:15px;flex:none}
+.bar{height:6px;border-radius:3px;background:var(--surface2);overflow:hidden;margin-top:6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px}
+.tier{margin:26px 0 12px;display:flex;align-items:baseline;gap:10px}
+.tier h2{margin:0;font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
+.tier h2::before{content:"";width:14px;height:14px;border-radius:4px;background:var(--tc)}
+.tier span{color:var(--ink2);font-size:14px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}}
+@media(min-width:900px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.card{position:relative;display:flex;flex-direction:column;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;transition:transform .15s}
+.card:active{transform:scale(.97)}
+.card .th{aspect-ratio:1/1;display:grid;place-items:center;padding:14%}
+.card canvas,.continue canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;border-radius:6px;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+.card .meta{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px}
+.card b{font-size:16px;font-weight:800}
+.card small{color:var(--ink2);font-size:13px;font-weight:600;display:flex;align-items:center;gap:6px}
+.card .dots{display:inline-flex;gap:3px}.card .dots i{width:7px;height:7px;border-radius:2px;background:var(--tc)}
+.badge{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:50%;background:var(--sun);display:grid;place-items:center;color:#2a2433;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.badge svg{width:18px;height:18px;stroke-width:3}
+.foot{color:var(--ink2);font-size:13px;text-align:center;margin:28px 0 0}
+
+/* ---------- Play ---------- */
+#play{background:var(--backdrop)}
+.pbar{display:flex;align-items:center;gap:6px;padding:calc(4px + var(--sat)) calc(8px + var(--sar)) 4px calc(8px + var(--sal));background:var(--bg);border-bottom:1px solid var(--line);z-index:3}
+.ptitle{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px}
+.ptitle b{font-size:17px;font-weight:800;line-height:1.1}
+.ptitle .bar{width:min(180px,40vw);margin:0}
+.ptitle small{font-size:12px;color:var(--ink2);font-weight:700;display:flex;gap:6px;align-items:center}
+.saved{transition:opacity .4s;display:inline-flex;align-items:center;gap:3px}
+.saved svg{width:13px;height:13px;stroke-width:3}
+.pmain{flex:1;display:flex;flex-direction:column;min-height:0;position:relative}
+.dock{flex:none}
+.stage{flex:1;position:relative;min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.fab{position:absolute;right:calc(12px + var(--sar));bottom:12px;display:flex;flex-direction:column;align-items:flex-end;gap:10px;z-index:2}
+.fab button{box-shadow:0 4px 14px rgba(0,0,0,.16)}
+.find{height:52px;padding:0 20px 0 16px;border-radius:26px;background:var(--accent);color:var(--accent-ink);font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px}
+.find:active{transform:scale(.96)}
+.fit,.bucket{width:48px;height:48px;border-radius:24px;background:var(--surface);display:grid;place-items:center}
+.bucket[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 3px var(--bg),0 0 0 5px var(--accent)}
+.dock{background:var(--bg);border-top:1px solid var(--line);padding:8px 0 calc(8px + var(--sab));z-index:3}
+.pill{display:flex;justify-content:center;align-items:center;gap:8px;height:28px;font-size:14px;font-weight:800;padding:0 16px}
+.pill i{width:14px;height:14px;border-radius:4px;border:1.5px solid rgba(0,0,0,.18)}
+.pill span{color:var(--ink2);font-weight:700}
+.sw{display:flex;gap:10px;overflow-x:auto;padding:10px calc(16px + var(--sar)) 6px calc(16px + var(--sal));scroll-snap-type:x proximity;scrollbar-width:none;align-items:flex-end}
+.sw::-webkit-scrollbar{display:none}
+.s{position:relative;flex:none;width:56px;height:56px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:20px;scroll-snap-align:center;box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12);transition:transform .15s,width .2s,height .2s;overflow:hidden}
+.s .p{position:absolute;left:6px;right:6px;bottom:5px;height:4px;border-radius:2px;background:rgba(255,255,255,.55);overflow:hidden}
+.s .p i{display:block;height:100%;background:rgba(42,36,51,.75)}
+.s .n{position:absolute;top:3px;right:5px;font-size:11px;font-weight:800;line-height:1}
+.s.sel{transform:translateY(-4px);box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--ink),0 6px 12px rgba(0,0,0,.2)}
+.s.done{width:32px;height:32px;border-radius:10px;opacity:.85}
+.s.done svg{width:18px;height:18px;stroke-width:3.2}
+.s.gone{width:0;height:0;margin-left:-10px;opacity:0;box-shadow:none;pointer-events:none;transition:width .3s,height .3s,margin .3s,opacity .2s}
+@media(min-width:700px) and (min-height:600px){.s.gone{display:none}}
+.dock .sw .s.gone{margin-left:-10px}
+.s.wiggle{animation:wig .45s}
+@keyframes wig{0%,100%{transform:none}20%{transform:rotate(-9deg) scale(1.08)}40%{transform:rotate(8deg) scale(1.08)}60%{transform:rotate(-5deg)}80%{transform:rotate(3deg)}}
+@media(min-width:700px) and (min-height:600px){.s{width:64px;height:64px;font-size:22px}.sw{justify-content:center;flex-wrap:wrap;overflow:visible;row-gap:12px}.sw.many{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}.dock{padding-top:10px}}
+@media(min-width:900px) and (orientation:landscape){
+  .pmain{flex-direction:row}
+  .dock{width:184px;border-top:0;border-left:1px solid var(--line);display:flex;flex-direction:column;padding:12px 0 calc(12px + var(--sab))}
+  .dock .sw{flex-wrap:wrap;justify-content:flex-start;align-content:flex-start;padding:10px 20px;gap:12px;overflow-y:auto}
+  .pill{height:auto;flex-wrap:wrap;text-align:center;padding:4px 10px}
+}
+
+/* ---------- Sheets ---------- */
+.veil{position:fixed;inset:0;background:rgba(20,16,28,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.veil.on{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:520px;border-radius:24px 24px 0 0;padding:20px calc(20px + var(--sar)) calc(20px + var(--sab)) calc(20px + var(--sal));max-height:92dvh;overflow-y:auto;animation:up .28s cubic-bezier(.2,.9,.3,1.1)}
+@media(min-width:700px){.veil{align-items:center}.sheet{border-radius:24px;padding-bottom:24px}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.sheet h3{margin:0 0 4px;font-size:24px;font-weight:800;text-align:center}
+.sheet p{margin:0 0 14px;color:var(--ink2);text-align:center;font-size:15px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border-radius:16px;font-weight:800;font-size:17px;background:var(--surface2);margin-top:10px}
+.btn.pri{background:var(--accent);color:var(--accent-ink)}
+.btn.warn{background:#ffe2dd;color:#a3271a}
+.btn:active{transform:scale(.98)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2 .btn{margin-top:10px}
+.done-art{display:block;margin:6px auto 4px;max-width:100%;max-height:42dvh;border-radius:12px;box-shadow:var(--shadow);image-rendering:pixelated;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+.hint{font-size:13px!important;margin-bottom:6px!important}
+.moth{display:block;margin:0 auto 6px;width:56px;height:56px;image-rendering:pixelated;animation:flap .5s ease-in-out 4 alternate}
+@keyframes flap{to{transform:scaleX(.75) translateY(-6px)}}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;border-bottom:1px solid var(--line);font-weight:700}
+.set small{display:block;color:var(--ink2);font-weight:600;font-size:13px}
+.tog{width:56px;height:34px;border-radius:17px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.tog::after{content:"";position:absolute;top:3px;left:3px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .2s}
+.tog[aria-checked=true]{background:var(--accent)}.tog[aria-checked=true]::after{transform:translateX(22px)}
+.sect{margin:18px 0 4px;font-size:13px;font-weight:800;color:var(--ink2)}
+textarea,input[type=text]{width:100%;font:16px/1.4 var(--font);color:var(--ink);background:var(--surface2);border:2px solid transparent;border-radius:14px;padding:12px;-webkit-user-select:text;user-select:text}
+textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospace}
+.players{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.pl{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 8px;border-radius:18px;background:var(--surface2);font-weight:800}
+.pl img{width:56px;height:56px;image-rendering:pixelated}
+.pl.cur{box-shadow:0 0 0 3px var(--accent)}
+.avs{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:10px 0}
+.av{aspect-ratio:1;border-radius:14px;background:var(--surface2);display:grid;place-items:center}
+.av img{width:70%;image-rendering:pixelated}
+.av[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent);background:var(--surface)}
+.toast{position:fixed;left:50%;top:calc(70px + var(--sat));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:14px;font-weight:700;font-size:14px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.on{opacity:1}
+#fx{position:fixed;inset:0;pointer-events:none;z-index:30;width:100%;height:100%}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.calm *{animation:none!important;transition:none!important}
+
+.card.make .th{background:var(--surface2);color:var(--accent)}
+.card.make .th svg{width:46%;height:46%;stroke-width:1.6}
+.mk-prev{display:block;margin:8px auto 4px;max-width:100%;max-height:38dvh;border-radius:12px;image-rendering:pixelated;box-shadow:var(--shadow)}
+.chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 2px}
+.chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--surface2);font-weight:800;font-size:15px}
+.chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+
+</style>
+</head>
+<body>
+<div id="home" class="screen">
+  <header class="top">
+    <div class="top-row">
+      <div class="brand"><img id="logo" alt=""><b>Tilemoth</b></div>
+      <button class="who" id="who" aria-label="Change player"><img alt=""><span></span></button>
+      <button class="icon-btn" id="gear" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+    </div>
+    <div class="mosaic" id="mosaic" aria-hidden="true"></div>
+  </header>
+  <main class="wrap">
+    <div id="cont"></div>
+    <div id="gal"></div>
+    <p class="foot">Free. No ads, no sign-up. Progress stays on this device.</p>
+  </main>
+</div>
+
+<div id="play" class="screen">
+  <div class="pbar">
+    <button class="icon-btn" id="back" aria-label="Back to pictures"><svg class="i"><use href="#i-back"/></svg></button>
+    <div class="ptitle"><b id="ptitle"></b><div class="bar"><i id="pbar"></i></div><small><span id="ppct"></span><span class="saved" id="saved"><svg class="i"><use href="#i-check"/></svg>Saved</span></small></div>
+    <button class="icon-btn" id="mute" aria-label="Sound"></button>
+    <button class="icon-btn" id="gear2" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+  </div>
+  <div class="pmain">
+    <div class="stage" id="stage">
+      <canvas id="cv" aria-label="Picture to colour"></canvas>
+      <div class="fab">
+        <button class="bucket" id="bucket" aria-pressed="false" aria-label="Fill bucket: one tap fills a whole patch"><svg class="i"><use href="#i-bucket"/></svg></button>
+        <button class="fit" id="fit" aria-label="Show whole picture"><svg class="i"><use href="#i-fit"/></svg></button>
+        <button class="find" id="find"><svg class="i"><use href="#i-find"/></svg><span>Find</span></button>
+      </div>
+    </div>
+    <div class="dock">
+      <div class="pill" id="pill"></div>
+      <div class="sw" id="sw" role="toolbar" aria-label="Colours"></div>
+    </div>
+  </div>
+</div>
+
+<input type="file" id="photo" accept="image/*" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
+<div class="veil" id="veil"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v2.4M12 18.8v2.4M21.2 12h-2.4M5.2 12H2.8M18.5 5.5l-1.7 1.7M7.2 16.8l-1.7 1.7M18.5 18.5l-1.7-1.7M7.2 7.2L5.5 5.5"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-find" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1.8v3M12 19.2v3M1.8 12h3M19.2 12h3"/></symbol>
+  <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+  <symbol id="i-bucket" viewBox="0 0 24 24"><path d="M5 11l6.5-6.5 7 7L12 18a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z"/><path d="M5.2 11.8h13.1"/><path d="M9.5 6.5L7 4"/><path d="M20.5 15.5s1.6 2.1 1.6 3.2a1.6 1.6 0 0 1-3.2 0c0-1.1 1.6-3.2 1.6-3.2z"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16M12 4v16"/></symbol>
+</svg>
+<script>
+// Tilemoth picture rasteriser: layered shapes (in cell units) -> grid of palette keys.
+// Deterministic: 4x4 sub-samples per cell, majority vote, then a cleanup pass.
+const TM_SS = 4;
+
+function tmRaster(pic) {
+  const W = pic.w, H = pic.h, SW = W * TM_SS, SH = H * TM_SS;
+  const sub = new Array(SW * SH).fill(' ');
+  const keep = new Set();
+
+  const inPoly = (pts, x, y) => {
+    let inside = false;
+    for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+      const xi = pts[i], yi = pts[i + 1], xj = pts[j], yj = pts[j + 1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    return inside;
+  };
+  const segDist = (x, y, ax, ay, bx, by) => {
+    const dx = bx - ax, dy = by - ay, l = dx * dx + dy * dy;
+    let t = l ? ((x - ax) * dx + (y - ay) * dy) / l : 0;
+    t = Math.max(0, Math.min(1, t));
+    const px = ax + t * dx - x, py = ay + t * dy - y;
+    return Math.sqrt(px * px + py * py);
+  };
+
+  // Each shape: [type, key, ...args, opts?]; opts {m:1 mirror, on:'k' only over key}
+  const tests = {
+    rect: (a) => (x, y) => x >= a[0] && x < a[0] + a[2] && y >= a[1] && y < a[1] + a[3],
+    rrect: (a) => (x, y) => {
+      const [rx, ry, rw, rh, r] = a;
+      if (x < rx || x >= rx + rw || y < ry || y >= ry + rh) return false;
+      const cx = Math.min(Math.max(x, rx + r), rx + rw - r), cy = Math.min(Math.max(y, ry + r), ry + rh - r);
+      return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+    },
+    circle: (a) => (x, y) => (x - a[0]) ** 2 + (y - a[1]) ** 2 <= a[2] * a[2],
+    ellipse: (a) => (x, y) => ((x - a[0]) / a[2]) ** 2 + ((y - a[1]) / a[3]) ** 2 <= 1,
+    ring: (a) => (x, y) => { const d = Math.hypot(x - a[0], y - a[1]); return d >= a[2] && d <= a[3]; },
+    poly: (a) => (x, y) => inPoly(a[0], x, y),
+    // line: [x0,y0,x1,y1,...,width] polyline
+    line: (a) => {
+      const wd = a[a.length - 1] / 2, p = a.slice(0, -1);
+      return (x, y) => { for (let i = 0; i + 3 < p.length; i += 2) if (segDist(x, y, p[i], p[i + 1], p[i + 2], p[i + 3]) <= wd) return true; return false; };
+    },
+  };
+
+  const pxCells = [];
+  for (const s of pic.shapes) {
+    const type = s[0], key = s[1];
+    let args = s.slice(2), opts = {};
+    if (args.length && typeof args[args.length - 1] === 'object' && !Array.isArray(args[args.length - 1])) opts = args.pop();
+    if (type === 'px') {
+      const pts = args[0];
+      for (let i = 0; i < pts.length; i += 2) {
+        pxCells.push([pts[i], pts[i + 1], key]);
+        if (opts.m) pxCells.push([W - 1 - pts[i], pts[i + 1], key]);
+      }
+      continue;
+    }
+    if (type === 'fill') { sub.fill(key); continue; }
+    if (type === 'dots') {
+      const [dx, dy, dw, dh, sx, sy] = args;
+      for (let y = dy; y < dy + dh; y += sy) for (let x = dx; x < dx + dw; x += sx) pxCells.push([x, y, key, opts.on]);
+      continue;
+    }
+    const t = tests[type](args);
+    const test = opts.m ? (x, y) => t(x, y) || t(W - x, y) : t;
+    for (let sy = 0; sy < SH; sy++) {
+      const y = (sy + 0.5) / TM_SS;
+      for (let sx = 0; sx < SW; sx++) {
+        const i = sy * SW + sx;
+        if (opts.on && !opts.on.includes(sub[i])) continue;
+        if (test((sx + 0.5) / TM_SS, y)) sub[i] = key;
+      }
+    }
+  }
+
+  // majority vote per cell
+  const grid = new Array(W * H);
+  for (let cy = 0; cy < H; cy++) for (let cx = 0; cx < W; cx++) {
+    const counts = {};
+    let best = ' ', bestN = -1;
+    for (let j = 0; j < TM_SS; j++) for (let i = 0; i < TM_SS; i++) {
+      const k = sub[(cy * TM_SS + j) * SW + cx * TM_SS + i];
+      counts[k] = (counts[k] || 0) + 1;
+      // centre-weighted tie break: later wins only if strictly more
+      if (counts[k] > bestN) { bestN = counts[k]; best = k; }
+    }
+    grid[cy * W + cx] = best;
+  }
+  for (const [x, y, k, on] of pxCells) {
+    if (x >= 0 && y >= 0 && x < W && y < H && (!on || on.includes(grid[y * W + x]))) { grid[y * W + x] = k; keep.add(y * W + x); }
+  }
+
+  // cleanup: a lone cell with no 4-neighbour of its colour takes its most common neighbour colour
+  if (!pic.noClean) {
+    for (let pass = 0; pass < 2; pass++) {
+      for (let i = 0; i < W * H; i++) {
+        if (keep.has(i) || grid[i] === ' ') continue;
+        const x = i % W, y = (i / W) | 0, k = grid[i];
+        const nb = [];
+        if (x > 0) nb.push(grid[i - 1]);
+        if (x < W - 1) nb.push(grid[i + 1]);
+        if (y > 0) nb.push(grid[i - W]);
+        if (y < H - 1) nb.push(grid[i + W]);
+        if (nb.includes(k)) continue;
+        // keep diagonal-connected cells (lines) alive
+        const dg = [];
+        if (x > 0 && y > 0) dg.push(grid[i - W - 1]);
+        if (x < W - 1 && y > 0) dg.push(grid[i - W + 1]);
+        if (x > 0 && y < H - 1) dg.push(grid[i + W - 1]);
+        if (x < W - 1 && y < H - 1) dg.push(grid[i + W + 1]);
+        if (dg.includes(k)) continue;
+        const c = {};
+        let best = null, bn = 0;
+        for (const n of nb) if (n !== ' ') { c[n] = (c[n] || 0) + 1; if (c[n] > bn) { bn = c[n]; best = n; } }
+        if (best) grid[i] = best;
+      }
+    }
+  }
+
+  // palette: only keys used, numbered by cell count (largest first)
+  const count = {};
+  for (const k of grid) if (k !== ' ') count[k] = (count[k] || 0) + 1;
+  const pal = pic.pal.filter((p) => count[p[0]]).sort((a, b) => count[b[0]] - count[a[0]]);
+  const idx = {};
+  pal.forEach((p, i) => (idx[p[0]] = i));
+  const cells = new Int8Array(W * H);
+  for (let i = 0; i < W * H; i++) cells[i] = grid[i] === ' ' ? -1 : idx[grid[i]];
+  let hash = 0;
+  for (let i = 0; i < cells.length; i++) hash = (hash * 31 + cells[i] + 2) >>> 0;
+  return {
+    id: pic.id, name: pic.name, tier: pic.tier, w: W, h: H, cells,
+    colors: pal.map((p) => p[1]), names: pal.map((p) => p[2]),
+    counts: pal.map((p) => count[p[0]]), hash: hash.toString(36),
+    unused: pic.pal.filter((p) => !count[p[0]]).map((p) => p[0]),
+  };
+}
+if (typeof module !== 'undefined') module.exports = { tmRaster };
+
+;
+// Tilemoth pictures: original art, drawn as layered shapes in cell units.
+// Shape: [type, key, ...args, {m:1 mirror about the centre, on:'keys' paint only over these}]
+const TM_PICTURES = [
+  // ---------- Warm-up ----------
+  {
+    id: 'snow-day', name: 'Snow day', tier: 0, w: 22, h: 24,
+    pal: [['n', '#3d5a9e', 'Evening blue'], ['w', '#f4f7fb', 'Snow white'], ['g', '#c3d2e8', 'Snow shadow'],
+      ['k', '#2a2433', 'Coal'], ['o', '#ff8a2a', 'Carrot orange'], ['r', '#e8434f', 'Scarf red'], ['t', '#8a5a34', 'Twig brown']],
+    shapes: [
+      ['fill', 'n'],
+      ['rect', 'w', 0, 19.6, 22, 4.4],
+      ['ellipse', 'g', 11, 21.4, 7.4, 1.3, { on: 'w' }],
+      ['line', 't', 7, 13.4, 3, 9.4, 1, { m: 1 }],
+      ['circle', 'w', 11, 16.4, 5.2],
+      ['circle', 'w', 11, 9.4, 3.9],
+      ['rect', 'r', 7.4, 11.6, 7.2, 1.4],
+      ['rect', 'r', 12.6, 12.6, 1.5, 3.2],
+      ['rect', 'k', 8, 4.4, 6, 1],
+      ['rect', 'k', 9, 0.6, 4, 4],
+      ['rect', 'r', 9, 3.4, 4, 1],
+      ['px', 'k', [10, 8, 12, 8, 11, 14, 11, 16, 11, 18]],
+      ['px', 'o', [11, 9, 12, 9, 13, 9]],
+      ['px', 'w', [2, 2, 5, 6, 18, 3, 20, 9, 3, 13, 18, 15, 15, 1, 1, 17, 6, 1]],
+    ],
+  },
+  {
+    id: 'lift-off', name: 'Lift-off', tier: 0, w: 20, h: 24,
+    pal: [['n', '#26306b', 'Night blue'], ['w', '#f6f3ec', 'Rocket white'], ['r', '#ef4b4f', 'Rocket red'],
+      ['b', '#53c4f0', 'Window blue'], ['o', '#ff8a2a', 'Flame orange'], ['y', '#ffd23f', 'Star yellow']],
+    shapes: [
+      ['fill', 'n'],
+      ['px', 'y', [2, 2, 16, 3, 4, 9, 17, 10, 1, 16, 18, 18, 15, 21, 3, 21, 6, 1]],
+      ['poly', 'r', [7, 13, 3.6, 19.5, 7, 17.5], { m: 1 }],
+      ['ellipse', 'w', 10, 10, 3.6, 7.6],
+      ['rect', 'w', 6.4, 9, 7.2, 8.5],
+      ['poly', 'r', [10, 0.8, 13.4, 6, 6.6, 6]],
+      ['rect', 'r', 6, 14.2, 8, 1, { on: 'w' }],
+      ['circle', 'b', 10, 10, 1.7],
+      ['poly', 'o', [7.4, 17.5, 12.6, 17.5, 10, 23.6]],
+      ['poly', 'y', [8.6, 17.5, 11.4, 17.5, 10, 21.2]],
+    ],
+  },
+  {
+    id: 'puff', name: 'Puff', tier: 0, w: 22, h: 18,
+    pal: [['s', '#43b8db', 'Sea blue'], ['y', '#ffd04a', 'Sunny yellow'], ['c', '#fff2c8', 'Cream'],
+      ['k', '#d9822a', 'Spike brown'], ['f', '#ff8a5c', 'Fin orange'], ['w', '#ffffff', 'White'], ['d', '#2a2433', 'Ink']],
+    shapes: [
+      ['fill', 's'],
+      ...[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map((a) => {
+        const r = (a * Math.PI) / 180;
+        return ['line', 'k', 12, 9, 12 + Math.cos(r) * 8.4, 9 + Math.sin(r) * 8.4, 1.1];
+      }),
+      ['poly', 'f', [7, 9, 0.6, 3.8, 0.6, 14.2]],
+      ['circle', 'y', 12, 9, 6.3],
+      ['ellipse', 'c', 12, 12.2, 4.6, 2.6, { on: 'y' }],
+      ['circle', 'w', 14.6, 7.2, 1.7],
+      ['px', 'd', [15, 7, 17, 10]],
+      ['px', 'w', [19, 1, 20, 3]],
+    ],
+  },
+  {
+    id: 'cool-cactus', name: 'Cool Cactus', tier: 0, w: 18, h: 22,
+    pal: [['s', '#bfe8ff', 'Sky blue'], ['g', '#3fb05c', 'Cactus green'], ['t', '#2b8546', 'Stripe green'],
+      ['p', '#d9693b', 'Pot clay'], ['q', '#f39465', 'Pot rim'], ['d', '#2a2433', 'Sunglasses'], ['f', '#ff6fa8', 'Flower pink'], ['y', '#ffd23f', 'Yellow']],
+    shapes: [
+      ['fill', 's'],
+      ['circle', 'y', 3, 2.8, 1.9],
+      ['rect', 'g', 2.6, 7.5, 2.4, 5], ['circle', 'g', 3.8, 7.6, 1.2], ['rect', 'g', 2.6, 11, 4, 2],
+      ['rect', 'g', 13, 5.5, 2.4, 5.5], ['circle', 'g', 14.2, 5.6, 1.2], ['rect', 'g', 11.4, 9, 4, 2],
+      ['ellipse', 'g', 9, 6, 3, 3], ['rect', 'g', 6, 6, 6, 9],
+      ['rect', 't', 7.1, 11, 0.8, 4, { on: 'g' }], ['rect', 't', 10.1, 11, 0.8, 4, { on: 'g' }],
+      ['rect', 't', 3.4, 9, 0.8, 2, { on: 'g' }], ['rect', 't', 13.8, 7, 0.8, 2, { on: 'g' }],
+      ['poly', 'p', [4.2, 15, 13.8, 15, 12.4, 22, 5.6, 22]],
+      ['rect', 'q', 3.5, 14, 11, 2],
+      ['rect', 'd', 6, 7, 6, 1],
+      ['rect', 'd', 6.2, 7, 2.6, 2], ['rect', 'd', 9.2, 7, 2.6, 2],
+      ['px', 'd', [7, 11, 8, 12, 9, 12, 10, 11]],
+      ['circle', 'f', 9, 2.4, 1.7],
+      ['px', 'y', [9, 2]],
+    ],
+  },
+  {
+    id: 'game-on', name: 'Game On', tier: 0, w: 24, h: 16,
+    pal: [['b', '#b9f0d6', 'Mint'], ['p', '#6066ea', 'Indigo'], ['q', '#4146b9', 'Dark indigo'], ['d', '#2a2433', 'Ink'],
+      ['r', '#ff4f5e', 'Button red'], ['y', '#ffd23f', 'Button yellow'], ['e', '#2fbf71', 'Button green'], ['a', '#36a3ff', 'Button blue'], ['l', '#e8e6f5', 'Light grey']],
+    shapes: [
+      ['fill', 'b'],
+      ['circle', 'q', 6.4, 10.2, 4], ['circle', 'q', 17.6, 10.2, 4],
+      ['rrect', 'p', 3, 3.5, 18, 8.5, 3.2],
+      ['rect', 'd', 4.6, 6.8, 5, 1.8], ['rect', 'd', 6.2, 5.2, 1.8, 5],
+      ['rect', 'y', 17, 4.5, 2, 2], ['rect', 'r', 19, 6.5, 2, 2], ['rect', 'e', 17, 8.5, 2, 2], ['rect', 'a', 15, 6.5, 2, 2],
+      ['px', 'l', [10, 7, 13, 7]],
+      ['px', 'l', [6, 4, 17, 4]],
+    ],
+  },
+  // ---------- Getting good ----------
+  {
+    id: 'twinkle-tree', name: 'Twinkle tree', tier: 1, w: 24, h: 28,
+    pal: [['n', '#24305e', 'Night blue'], ['w', '#f6f3ec', 'Snow white'], ['g', '#2f9e5b', 'Pine green'], ['d', '#1d6e43', 'Deep green'],
+      ['t', '#8a5a34', 'Trunk brown'], ['y', '#ffd23f', 'Star yellow'], ['r', '#ef4b4f', 'Bauble red'], ['b', '#53c4f0', 'Bauble blue'], ['p', '#a46cf2', 'Present purple']],
+    shapes: [
+      ['fill', 'n'],
+      ['rect', 'w', 0, 24, 24, 4],
+      ['rect', 't', 10.4, 20, 3.2, 4.4],
+      ['poly', 'g', [12, 3, 18.6, 10.6, 5.4, 10.6]],
+      ['poly', 'g', [12, 6.6, 20.6, 15.2, 3.4, 15.2]],
+      ['poly', 'g', [12, 10.6, 22.2, 20.6, 1.8, 20.6]],
+      ['poly', 'd', [12, 3, 18.6, 10.6, 12, 10.6], { on: 'g' }],
+      ['poly', 'd', [12, 6.6, 20.6, 15.2, 12, 15.2], { on: 'g' }],
+      ['poly', 'd', [12, 10.6, 22.2, 20.6, 12, 20.6], { on: 'g' }],
+      ['rect', 'p', 2.6, 21.4, 5, 4.2],
+      ['rect', 'r', 16.2, 22, 5.4, 3.6],
+      ['px', 'w', [5, 21, 5, 22, 5, 23, 5, 24, 18, 22, 18, 23, 18, 24, 2, 2, 21, 4, 4, 6, 20, 8, 1, 13, 23, 12, 3, 17]],
+      ['px', 'y', [11, 0, 12, 0, 10, 1, 11, 1, 12, 1, 13, 1, 11, 2, 12, 2]],
+      ['px', 'r', [10, 6, 14, 9, 8, 11, 15, 13, 11, 13, 6, 16, 17, 17, 12, 18]],
+      ['px', 'b', [13, 5, 9, 9, 12, 11, 7, 14, 14, 16, 9, 18, 19, 19, 4, 19]],
+    ],
+  },
+  {
+    id: 'bolt', name: 'Bolt', tier: 1, w: 24, h: 28,
+    pal: [['s', '#ffdcae', 'Peach'], ['m', '#aebbd0', 'Metal'], ['k', '#6c7b94', 'Dark metal'], ['e', '#43e0f2', 'Glow blue'],
+      ['r', '#ff5a5f', 'Red'], ['y', '#ffd23f', 'Yellow'], ['d', '#2a2433', 'Ink'], ['g', '#78d36b', 'Grass green']],
+    shapes: [
+      ['fill', 's'],
+      ['rect', 'g', 0, 25, 24, 3],
+      ['line', 'd', 12, 2.6, 12, 5.4, 1],
+      ['circle', 'r', 12, 2.2, 1.6],
+      ['rrect', 'm', 6, 5, 12, 8, 2],
+      ['rrect', 'd', 7.4, 6.4, 9.2, 5.2, 1.4],
+      ['circle', 'e', 10, 8.8, 1.3], ['circle', 'e', 14, 8.8, 1.3],
+      ['rect', 'e', 10, 10.6, 4, 0.8],
+      ['rect', 'k', 10.5, 13, 3, 1.2],
+      ['rect', 'k', 8.6, 21.5, 2.6, 3.4], ['rect', 'k', 12.8, 21.5, 2.6, 3.4],
+      ['rrect', 'm', 7.6, 24.2, 4.2, 1.8, 0.6], ['rrect', 'm', 12.2, 24.2, 4.2, 1.8, 0.6],
+      ['rrect', 'k', 3.4, 14.4, 2.6, 6.6, 1], ['rect', 'k', 5, 15, 2.4, 1.8],
+      ['circle', 'm', 4.7, 21.6, 1.5],
+      ['line', 'k', 18, 15.4, 21, 9.4, 2.3],
+      ['circle', 'm', 21.2, 8, 1.6],
+      ['rrect', 'm', 6.4, 14, 11.2, 8, 1.6],
+      ['rrect', 'k', 8.4, 15.5, 7.2, 4.6, 1],
+      ['px', 'r', [10, 17]],
+      ['px', 'y', [12, 17]], ['px', 'e', [14, 17]],
+      ['px', 'y', [3, 3, 20, 2, 22, 13]],
+    ],
+  },
+  {
+    id: 'smiler', name: 'Smiler', tier: 1, w: 28, h: 24,
+    pal: [['w', '#84d6e2', 'Water blue'], ['b', '#ffb6c9', 'Axolotl pink'], ['l', '#ffdbe4', 'Belly pink'], ['g', '#ff6f9c', 'Frill pink'],
+      ['d', '#2a2433', 'Ink'], ['p', '#47bd68', 'Plant green'], ['s', '#f3d9a4', 'Sand']],
+    shapes: [
+      ['fill', 'w'],
+      ['ellipse', 's', 14, 26.5, 19, 4.6],
+      ['line', 'p', 3, 24, 2, 17, 3.5, 13, 1.5], ['line', 'p', 5.5, 24, 6.5, 18, 1.3],
+      ['line', 'p', 24.5, 24, 26, 18, 24.5, 13.5, 1.5], ['line', 'p', 22, 24, 21.5, 19.5, 1.2],
+      ['line', 'g', 7.8, 8, 2.8, 3.6, 1.7, { m: 1 }],
+      ['line', 'g', 7, 10.6, 1.6, 10, 1.7, { m: 1 }],
+      ['line', 'g', 7.6, 13, 3, 16.6, 1.7, { m: 1 }],
+      ['poly', 'b', [17, 16.5, 25.6, 21.4, 16.5, 21.5]],
+      ['ellipse', 'b', 14, 18.4, 5.2, 4],
+      ['ellipse', 'b', 9.2, 21.2, 1.8, 1.2], ['ellipse', 'b', 18.6, 21.6, 1.8, 1.2],
+      ['ellipse', 'l', 14, 19, 3, 2.6, { on: 'b' }],
+      ['ellipse', 'b', 14, 10, 7.6, 5.6],
+      ['px', 'd', [10, 9, 17, 9]],
+      ['px', 'd', [12, 12, 13, 13, 14, 13, 15, 12]],
+      ['px', 'g', [9, 11, 18, 11]],
+    ],
+  },
+  {
+    id: 'spacewalk', name: 'Spacewalk', tier: 1, w: 28, h: 28,
+    pal: [['n', '#1d2353', 'Space blue'], ['t', '#fff1a8', 'Star yellow'], ['w', '#f3f5f9', 'Suit white'], ['g', '#c3cad8', 'Suit grey'],
+      ['v', '#2f5fd0', 'Visor blue'], ['l', '#93d4ff', 'Shine blue'], ['o', '#ff8a4c', 'Planet orange'], ['y', '#ffcf5a', 'Ring gold'], ['r', '#ff5a5f', 'Patch red']],
+    shapes: [
+      ['fill', 'n'],
+      ['px', 't', [2, 2, 9, 1, 5, 8, 1, 14, 26, 14, 24, 25, 3, 22, 14, 2, 19, 12]],
+      ['ellipse', 'y', 22, 6.2, 6.6, 1.5],
+      ['circle', 'o', 22, 6, 4],
+      ['rect', 'y', 17, 6.2, 10, 1, { on: 'o' }],
+      ['rrect', 'g', 7.2, 12, 13.6, 10.6, 2],
+      ['line', 'w', 9.5, 18, 5, 14.2, 2.7],
+      ['line', 'w', 18.5, 18, 21.6, 22.4, 2.7],
+      ['circle', 'g', 4.4, 13.4, 1.6], ['circle', 'g', 22.4, 23.6, 1.6],
+      ['rect', 'w', 9.6, 22.5, 3.6, 3.4], ['rect', 'w', 14.8, 22.5, 3.6, 3.4],
+      ['rect', 'g', 9.2, 25.4, 4.4, 1.8], ['rect', 'g', 14.4, 25.4, 4.4, 1.8],
+      ['rrect', 'w', 8.6, 15.4, 10.8, 8.4, 2.4],
+      ['rect', 'g', 8.6, 20.6, 10.8, 1, { on: 'w' }],
+      ['rect', 'r', 12.2, 17, 3.6, 2],
+      ['circle', 'w', 14, 10.6, 6.4],
+      ['ellipse', 'v', 14, 10.8, 4.6, 3.6],
+      ['ellipse', 'l', 12.3, 9.6, 1.5, 1, { on: 'v' }],
+    ],
+  },
+  {
+    id: 'treasure-grab', name: 'Treasure Grab', tier: 1, w: 28, h: 28,
+    pal: [['s', '#2f8fcf', 'Sea blue'], ['a', '#f2d49b', 'Sand'], ['o', '#9b5de5', 'Octopus purple'], ['l', '#cba6ff', 'Lilac'],
+      ['c', '#8f5c2c', 'Chest brown'], ['k', '#5b3a1b', 'Dark brown'], ['y', '#ffcc33', 'Gold'], ['w', '#ffffff', 'White'], ['d', '#2a2433', 'Ink'], ['g', '#38b36a', 'Seaweed green']],
+    shapes: [
+      ['fill', 's'],
+      ['ellipse', 'a', 14, 31, 21, 7],
+      ['line', 'g', 25.5, 25, 24.5, 19, 26, 14, 1.4], ['line', 'g', 1.5, 26, 2, 20, 1.3],
+      ['px', 'w', [16, 3, 17, 1, 15, 6]],
+      ['circle', 'y', 16.4, 15.8, 1.3], ['circle', 'y', 19, 15.2, 1.4], ['circle', 'y', 21.6, 15.8, 1.3], ['circle', 'y', 23.6, 16.6, 1],
+      ['rrect', 'c', 14.4, 16.4, 11, 8, 1],
+      ['rect', 'k', 14.4, 19, 11, 1],
+      ['rect', 'k', 16.4, 16.4, 1, 8, { on: 'c' }], ['rect', 'k', 22.4, 16.4, 1, 8, { on: 'c' }],
+      ['px', 'y', [19, 20, 20, 20]],
+      ['line', 'o', 4.2, 12.6, 2, 18, 3.6, 22.6, 1.9],
+      ['line', 'o', 6.8, 13.6, 6, 20, 8, 24, 1.9],
+      ['line', 'o', 9.6, 13.4, 11, 19.4, 9.8, 23.6, 1.9],
+      ['line', 'o', 11.8, 11.6, 14.6, 13.6, 17, 13.4, 1.9],
+      ['ellipse', 'o', 8, 8.8, 5.4, 5.6],
+      ['px', 'l', [6, 5, 10, 4, 4, 8, 11, 7, 5, 17, 9, 19]],
+      ['circle', 'w', 6.4, 10, 1.4], ['circle', 'w', 10, 10, 1.4],
+      ['px', 'd', [7, 10, 10, 10]],
+      ['px', 'd', [8, 12]],
+    ],
+  },
+  // ---------- Big ones ----------
+  {
+    id: 'hot-rock', name: 'Hot Rock', tier: 2, w: 36, h: 30,
+    pal: [['a', '#ff8f7d', 'Sunset coral'], ['b', '#ffb877', 'Sunset orange'], ['c', '#ffe3a3', 'Sunset cream'],
+      ['s', '#2e86c1', 'Sea blue'], ['t', '#62b9e6', 'Wave blue'], ['n', '#f1d08a', 'Sand'], ['r', '#7b5a55', 'Rock brown'], ['q', '#523b3d', 'Shadow brown'],
+      ['l', '#ff5a1f', 'Lava red'], ['y', '#ffc93d', 'Lava yellow'], ['m', '#d2cbd8', 'Smoke grey'], ['g', '#3fa34d', 'Palm green'], ['k', '#9a6a3a', 'Trunk brown']],
+    shapes: [
+      ['rect', 'a', 0, 0, 36, 7], ['rect', 'b', 0, 7, 36, 6], ['rect', 'c', 0, 13, 36, 8], ['rect', 's', 0, 21, 36, 9],
+      ['circle', 'y', 6.5, 9, 2.8],
+      ['line', 't', 2, 24.5, 9, 24.5, 0.9], ['line', 't', 23, 26.5, 31, 26.5, 0.9], ['line', 't', 11, 28.5, 19, 28.5, 0.9],
+      ['ellipse', 'n', 17.5, 22.2, 14.5, 3],
+      ['poly', 'r', [5.5, 22, 14.2, 7.6, 19.8, 7.6, 28.5, 22]],
+      ['poly', 'q', [18, 7.6, 19.8, 7.6, 28.5, 22, 22.5, 22]],
+      ['rect', 'l', 14, 7.4, 6, 1.4, { on: 'rq' }],
+      ['poly', 'l', [14.8, 8, 17.4, 8, 15.8, 15, 14, 20.4, 12.4, 20.4, 14.2, 13]],
+      ['line', 'y', 16.2, 8.8, 14.8, 14.2, 13.6, 18.6, 0.9],
+      ['poly', 'l', [18.4, 8, 19.8, 8, 21.4, 13, 20, 13]],
+      ['circle', 'm', 20, 3.2, 2.4], ['circle', 'm', 23.6, 2, 2.2], ['circle', 'm', 26.8, 3.4, 1.9], ['circle', 'm', 17.4, 2.6, 1.6],
+      ['circle', 'y', 16.4, 5.6, 1.3], ['px', 'l', [15, 4, 18, 6]],
+      ['line', 'k', 30, 22.4, 31.4, 17, 32.2, 13, 1.3],
+      ['line', 'g', 32.2, 13, 29.6, 12, 27, 13.4, 1.4], ['line', 'g', 32.2, 13, 35, 11.4, 1.4],
+      ['line', 'g', 32.2, 13, 30.6, 9.6, 1.3], ['line', 'g', 32.2, 13, 35.4, 15.6, 1.2], ['line', 'g', 32.2, 13, 33.6, 9.4, 1.2],
+    ],
+  },
+  {
+    id: 'neon-nights', name: 'Neon Nights', tier: 2, w: 36, h: 28,
+    pal: [['a', '#2b1b5a', 'Deep purple'], ['b', '#6a2c91', 'Grape'], ['c', '#c2408f', 'Magenta'], ['e', '#ff7a59', 'Sunset orange'],
+      ['u', '#ffd166', 'Sun yellow'], ['f', '#45358a', 'Far city'], ['n', '#1d1640', 'Near city'], ['y', '#ffe066', 'Window yellow'], ['z', '#5ce1e6', 'Window aqua'],
+      ['w', '#2a1f5c', 'Night water'], ['r', '#ff9e6b', 'Reflection']],
+    shapes: [
+      ['rect', 'a', 0, 0, 36, 6], ['rect', 'b', 0, 6, 36, 5], ['rect', 'c', 0, 11, 36, 4], ['rect', 'e', 0, 15, 36, 9],
+      ['px', 'u', [4, 2, 12, 1, 22, 3, 31, 1, 27, 5]],
+      ['circle', 'u', 18, 16, 6.6],
+      ['rect', 'e', 9, 15.6, 18, 0.9, { on: 'u' }], ['rect', 'e', 9, 17.6, 18, 1, { on: 'u' }], ['rect', 'e', 9, 19.8, 18, 1.1, { on: 'u' }],
+      ['rect', 'f', 0, 12, 5, 12], ['rect', 'f', 5, 15, 4, 9], ['rect', 'f', 9, 11, 3, 13], ['rect', 'f', 25, 11, 4, 13], ['rect', 'f', 29, 14, 3, 10], ['rect', 'f', 32, 9, 4, 15],
+      ['rect', 'f', 12, 19, 5, 5], ['rect', 'f', 20, 18, 5, 6],
+      ['line', 'f', 10.5, 11, 10.5, 7, 0.8], ['line', 'f', 34, 9, 34, 5.5, 0.8],
+      ['rect', 'n', 1, 16, 5, 8], ['rect', 'n', 7, 18, 5, 6], ['rect', 'n', 15, 21, 4, 3], ['rect', 'n', 24, 17, 4, 7], ['rect', 'n', 29, 15, 4, 9], ['rect', 'n', 33, 19, 3, 5],
+      ['line', 'n', 26, 17, 26, 13.5, 0.8],
+      ['dots', 'y', 2, 17, 4, 6, 2, 2, { on: 'n' }],
+      ['dots', 'z', 8, 19, 4, 4, 2, 2, { on: 'n' }],
+      ['dots', 'y', 16, 22, 2, 1, 2, 2, { on: 'n' }],
+      ['dots', 'z', 25, 18, 2, 5, 2, 2, { on: 'n' }],
+      ['dots', 'y', 30, 16, 2, 7, 2, 2, { on: 'n' }],
+      ['dots', 'z', 34, 20, 1, 3, 2, 2, { on: 'n' }],
+      ['dots', 'u', 1, 13, 3, 10, 2, 3, { on: 'f' }],
+      ['dots', 'u', 33, 10, 2, 13, 2, 3, { on: 'f' }],
+      ['rect', 'w', 0, 24, 36, 4],
+      ['rect', 'r', 13, 24.6, 10, 0.9], ['rect', 'r', 15, 26.4, 6, 0.9],
+      ['rect', 'z', 3, 26, 4, 0.9], ['rect', 'y', 28, 25.2, 4, 0.9],
+    ],
+  },
+  {
+    id: 'deep-glow', name: 'Deep Glow', tier: 2, w: 36, h: 30,
+    pal: [['a', '#0f1d3a', 'Deep blue'], ['b', '#17294f', 'Deeper blue'], ['g', '#5ff0dc', 'Glow aqua'], ['u', '#fff27a', 'Lure yellow'],
+      ['f', '#3f7380', 'Fish teal'], ['k', '#2a4f59', 'Dark teal'], ['l', '#86b3ad', 'Belly green'], ['m', '#5c1f36', 'Mouth red'], ['w', '#f4f1ea', 'Tooth white'],
+      ['e', '#ffd23f', 'Eye yellow'], ['d', '#0a0a14', 'Black'], ['o', '#ff8a4c', 'Little fish orange']],
+    shapes: [
+      ['fill', 'a'], ['rect', 'b', 0, 19, 36, 11],
+      ['px', 'g', [3, 12, 9, 25, 31, 26, 33, 15, 2, 2, 12, 1, 34, 20, 21, 28]],
+      ['circle', 'g', 28, 5.6, 3.4],
+      ['line', 'k', 20, 10.6, 23.6, 4, 27, 5.4, 1],
+      ['circle', 'u', 28, 5.6, 1.7],
+      ['poly', 'f', [6, 17, 0.6, 10.6, 0.6, 23.4]],
+      ['poly', 'k', [11, 10, 17, 8.2, 14.6, 5.4]],
+      ['ellipse', 'f', 16, 17.2, 11, 8.4],
+      ['ellipse', 'k', 14, 13, 7, 3.4, { on: 'f' }],
+      ['ellipse', 'l', 15, 21.6, 7.4, 3.2, { on: 'f' }],
+      ['poly', 'm', [27.4, 13.4, 20.2, 17.6, 27.4, 21.6]],
+      ['px', 'w', [22, 17, 24, 16, 26, 15, 23, 18, 25, 19, 26, 20]],
+      ['circle', 'e', 20.6, 12, 1.8],
+      ['px', 'd', [21, 12]],
+      ['ellipse', 'o', 6.6, 4.6, 2, 1.1], ['poly', 'o', [5, 4.6, 3.4, 3.2, 3.4, 6]],
+      ['px', 'd', [7, 4]],
+      ['line', 'k', 13, 24, 11, 27.6, 1.4],
+    ],
+  },
+  {
+    id: 'stripes', name: 'Stripes', tier: 2, w: 32, h: 32,
+    pal: [['b', '#3d9b5f', 'Jungle green'], ['v', '#2c7a48', 'Leaf green'], ['o', '#ff8f2b', 'Tiger orange'], ['i', '#ffd3b0', 'Ear peach'],
+      ['w', '#fff6e8', 'Cheek white'], ['s', '#2a2433', 'Stripe black'], ['n', '#ff7aa2', 'Nose pink'], ['e', '#c6e85a', 'Eye green']],
+    shapes: [
+      ['fill', 'b'],
+      ['ellipse', 'v', 2, 3, 5, 2.2, { m: 1 }], ['ellipse', 'v', 1, 14, 2.6, 4, { m: 1 }], ['ellipse', 'v', 3, 30, 6, 2.4, { m: 1 }],
+      ['circle', 'o', 7.6, 7.4, 4, { m: 1 }],
+      ['circle', 'i', 7.8, 7.6, 2.2, { m: 1 }],
+      ['ellipse', 'o', 16, 17.2, 12.6, 11.6],
+      ['ellipse', 'w', 11.6, 23.4, 5, 4, { m: 1 }],
+      ['ellipse', 'w', 16, 26.6, 4, 2.6],
+      ['line', 's', 16, 6, 16, 10.4, 1.3],
+      ['line', 's', 13, 6.6, 13.8, 9.6, 1.1, { m: 1 }],
+      ['line', 's', 3.4, 14, 8, 15.6, 1.2, { m: 1 }],
+      ['line', 's', 3.6, 18, 8.6, 18.6, 1.2, { m: 1 }],
+      ['line', 's', 5, 22, 7.6, 21.2, 1.1, { on: 'o' }, ],
+      ['line', 's', 27, 22, 24.4, 21.2, 1.1, { on: 'o' }],
+      ['ellipse', 'w', 11.2, 15, 2.8, 2.1, { m: 1 }],
+      ['ellipse', 'e', 11.2, 15, 2.2, 1.6, { m: 1 }],
+      ['rect', 's', 10.7, 13.6, 1, 2.8, { m: 1 }],
+      ['poly', 'n', [13.6, 19.4, 18.4, 19.4, 16, 22.4]],
+      ['line', 's', 16, 22.4, 16, 24, 0.9],
+      ['line', 's', 16, 24, 13.6, 25.2, 0.9, { m: 1 }],
+      ['px', 's', [11, 23, 12, 24, 10, 24], { m: 1 }],
+    ],
+  },
+];
+if (typeof module !== 'undefined') module.exports = { TM_PICTURES };
+
+;
+// Generated by tools/scenes.js from original painted scenes. Do not edit by hand.
+const TM_SCENES = [{"id":"lighthouse-bay","name":"Lighthouse bay","w":60,"h":76,"pal":[["#3b3f86","Dusk blue"],["#6a5866","Rock"],["#173a66","Deep sea"],["#6b4c9a","Dusk purple"],["#b45f9a","Rose"],["#2a5f8f","Sea blue"],["#4f8fb8","Wave blue"],["#1f2a5c","Night blue"],["#3b2f3f","Rock dark"],["#f08a7a","Coral"],["#ffb86b","Apricot"],["#f3a46e","Sun ripple"],["#ffe08a","Glow yellow"],["#c8c2d8","Cloud lilac"],["#fff6d8","Sun white"],["#f4f1ea","White"],["#26203a","Ink"],["#5a9a4a","Grass"],["#d9393e","Lighthouse red"],["#2f6b3f","Grass dark"]],"d":"77777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777777722222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007777000000000000000000000000000000000110000000000007777000000000000000000000000000000000000000000ii000000000000000000000000000000000000000000000000000000000iiii00000000000000000000000000000000000000000000000000000000cccc00000000000000007777000000000000000000000000000000000000cccc00000000000000000000000000000000000000000000000000000000cccc0000000000000000000000000000000000000000000000000000000gggggg0000000000000000000000000000000000000000000000000000000dddd00000000000000000000000000000000000000000000000003333333ffff33333333333333333333333333333333333333333333333333333333999933333366dd6633333333333333333333333333333333333333333333iiii3333dddddddddd333333333333333333333333333333333333333333iiiiddddddddddddddd333333333333333333333333333333333333333ddffffdddddddddddddd3333333333333333333333333333333333333333ddffffdddddddddddd333333333333333333333333333333333333333333339999ddddddddd3333333333333333333333333333333333333333333333iiiiii333333333333333333333333333333333333333333333333333333iiiiii333333333333333333333333333333333333333333333333333333dffffd333333333333333333333333333333333333333333333333444444dffffd444444444444444444444444444444444444444444444444444444999999444444444444444444444444444444444444444444444444444444iiiiii444444444444444444444444444444444444444444444444444444iiiiii444444444444444444444444444444444444444444444444444444ffffff44444444444444444444444444444444444444444444444444hhhhhhh444444444444444444444444444444444444444444444444444hhhhhhhhhhh4444444444444444444444444999944444444444444444444hhhhhhhhhhhhh44444444444444449999999999999999999944444444444jjjjjjjhhhhhhh9999999999999999999999999999999999999999999999jjjjjjjjjjhhhhh999999999999999999bbbbbbb99999999999999999999jjjjjjjjjjjjjj9999999999999999bbbbbbbbbbbbbbbb9999999999999911111111jjjjjj9999999999999bbbbbbaaaaaaaaaabbbbbb999999999991111111111188888bbbbbbbbbbbbbbaaaaaaccccaaaaaabbbbbbbbbbbbbb1111111111118888bbbbbbbbbbbbaaaaaaaeeeeeeaaaaaaabbbbbbbbbbbb11111111111118888bbbbbbbbaaaaaaaaeeeeeeeeeeaaaaaaaabbbbbbbbb111111111111188881aaaaaaaaaaaaacceeeeeeeeeeccaaaaaaaaaaaaaaa111111111111118881aaaaaaaaaaaccceeeeeeeeeeeecccaaaaaaaaaaaaa1111111111111118884ccccccccccccceeeeeeeeeeeecccccccccccccccc1111111111111118884ccccccccccccceeeeeeeeeeeecccccccccccccccc1111111111111118888666666666666666666666666666666666666666661111111111111118888666666666666666666666666666666666666666661111111111111118888666666666666bbbbbbbbbbbbbb666666666666666111111111111111888886666666666666666666666666666g66666666666111111111111111188885666666666666666666666666666gf666666666611111111111111118888555555555556dddddddddddd6556gff555555555111111111111111188885555566666665555555555555544gff555555555111111111111111188885555555555559999999999995544gff555555555111111111111111188888555555556666611111111115aa4gfff55555555111111111111111188888555555555555666666555555aa4gffff5555555111111111111111188888555555555555ccccc666666aaa4gffff555555511111111111111118888855556666555566666655555aaa4gfffff55555511111111111111188888886655555666666644444415aaa4gfffff555555111111111111111888888855555555555111111111155555g555555555551111111111111118888888555555555555556666677ggggggggggg5555551111111111111118888882555555555555cccccccc7ggggggggggg55555511111111111111188888825555555555555555555555ggggggggg555555511111111111111888888855555555555551111111155555555555555555511111111111111888888855555555555551999999155566666555555555511111111111111888888855555555555555555555555555555555555555511111111111111888888222566522222225aaaaaa5222222222222222222111111111111118888882222222222222251111115222222222222222222111111111111188888882222222222222221111112222222222222222222111111111111188888822226666662222221bbbb12222222222222222222111111111111188888822222222222222222222222222222222222222222111111111111188888822222222222222222222222222222222222222222111111111111188888822222222222222222222222222222222226666666111111111111888888822222222222222222222222222222222222222222111111111111888888222222222222222222222222222222222222222222111111111111888888222222222222222222222222222222222222222222"},{"id":"mountain-lake","name":"Mountain lake","w":64,"h":80,"pal":[["#8fd0f5","Sky blue"],["#5b6396","Mountain shade"],["#4f9a5e","Meadow"],["#2b6fa3","Deep lake"],["#2f6e4f","Pine"],["#9aa3cf","Mountain light"],["#7c86b8","Far mountain"],["#c9ecff","Pale sky"],["#6fb3e0","Lake light"],["#7cc46a","Bright grass"],["#1d4a36","Deep pine"],["#3f8fc8","Lake blue"],["#ffffff","Cloud white"],["#a9784e","Sand"],["#dfe8f2","Cloud shadow"],["#f4f8ff","Snow"],["#c3cfe6","Snow shadow"],["#8a5a34","Wood"],["#e0533d","Canoe red"],["#ffd23f","Flower yellow"],["#f27fb2","Flower pink"]],"d":"000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000007700000000000000000000000000000000000000000000000000000000000eeccc000000000000000000000000000000000000000000000000000000007cccccccc70000000000000000000000000000000000000000000000000000007cccccccc70000000000000000000000000000000000000007777ccccc00000077fffeeee700000000000000000000000000000000000000ccccccccccc00000000eeeee000000000000000000000000000000000000000cccccccccccc700000000000000000000000000000000000000000000000000ecccccccccccc7000000000000000000000000077ee770000000000000000000ecccccccccccee000000000000000000000ffffcccccc000000000000000000000eeffeeeeee0000000000000g0000000ccccccccccccc000000000000000000000077777700000000000000fg000000ccccccccccccccf00000000000000000000000000000000000000000fgg00000ccccccccccccccf0000000000000000000000000000000000000000ffggg0000cccccccccccccc0000000000000000000000000000000000000000fffeggg000eeffcfffeffeee000000000000000000000000000000000000000ffffeggg000077eeeeeeee770000000000000000000000000000000000000000ffffegggg0000000000000g0000000000000000000000000000000000000000055ffe1111000000000000fg000000000000000000000000000g0000000000055555ee1111000000000000fgg0000000000000000000000000fgg00000000005555555111110000000000ffegg00000000000777777777777ffgg0777777705555555511111107777770fffegg07777777777777777777777ffegg777777755555555511111117777776666611007777777777777777777ggffe000777775555555555611111117777666666111177777777777777777776666611177777555555555561111111777766666611117777777777777777776666661111777555555555556111111117766666661111177777777777777777666666111177555555555555611111111666666666111111777777777777777666666611111555555555555561111111116666666611111117777777777777666666661111155555555555555111111111166666661111111777777777777666666666111115555555555555511111111111666666111111117777777777766666666611115555555555555551111111111166666661111111177777777766666666661115555555555555555111111111111666666111111111777777766666666666611555555555555555511111111111116666611111111117777766666666666666555555555555555556111111111111666661111111111777776666666666666555555555555555555611111111111116666111111111111776666666666666555555555555555555561111111111111166611111111111166666666666664655555555555555555556111111111111111661111111111116666666666664465555555555555555555611441111111111166a1111111111166666666666644a44a55555555555555455114a1114411114114a1111111111166466666666144a44aa5555555554555445144a4114a111441144a111111114164446664666144a44aa664a5555544554a5114a4144a11144114aa111141114464446664a66444a44aa224a4555544554a5144aa144aa2244444aa411444144a644a6664a22444a44aa424a422244a444a1144aa444aa2444a44aa422444444a444a4244a42444a44aa444aa22244a444a4444aa444aa2244a44aa42244a444a444a4244a44444444aaa44aa22244a444aa444aa444aa4444444aaa4244a444a44h44444aa222h222h4444444244h444444424h444h44444h444h444444a444422h2222222222h222h2222222222h222222222h222h22222h222h222222222228888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888888bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1666661111116555111111155556bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb1555561111116666111111155556bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb11bbbb111111111gggg11155551111bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb11199bb6666611111111116666111bbbbbbbbbbbbbbbbbbbb333333333333333311jj6600ggg11111111111111113333333333bbb33bbbbbbb33333333333333331aa333311111111111111111133333333333bbb4abbbbbbb3333333333333iiiihhiiiid1111111111111111333333333333bb44aabbbbbbb3333333333333iiiihiiidd1111111111111113333333333333bb44aabbbbbbbb88886333333333333111ggg11111111111113333333333333bb444aaabbbbbbb8855633333333333311133331111111111133333333333333b3444aaa3333333333333333333333333113333311111111115555533333333333444aaa33333333333333333333333333333333111111111366577300334a3334444aaaa3333333333333333333333333333333311111113333333333334a3334444aaaa3333333333333333333333333333333331111133333333333344aa333444aaa33333333333311113333333333333333333111333333333331144aa333444aaa33331111dddddddddd11133333333333333313333333111ddd444aaad4444aaaadddddddddddddddddddddd6662222226665555566dddddddd444aaad4444aaaaaddddddddddddddddddd2222222222222222ddddddddddddd444aaad4444aaaaaadddddd22222222222222222222222222222222ddddddddd444aaad4444aaaaaa22222222222222222222222222222222222222222222222444aaaa4444aaaa2222222222222222222222222222222222222222222222224444aaaa4444aaaa2kk2222222229j22kk2222222222222222222222222222244444aaaa4444aaaaaa99222222k29j2222222222222222222222222222k222222444aaaa4444aaaaaajj2222jjk2222222222222222222j9kk22229222k222224444aaaa4444aaaaaaa222922222222222222222222229j922222999222222224444aaaa4444aaaaaaa2jj9922299999999999999999992922999999992999244444aaaa222dd22222222299999999999999999999kk992999999999999999444444aaaa999dd292999922999999999999999999999299999999999999999999999dd999999dd292999999999999jj9999999999999299999999999999999999999dd999999dd999999999999999999999999999999999999999999999999999999dd999"},{"id":"coral-reef","name":"Coral reef","w":60,"h":76,"pal":[["#3fbcd6","Sea teal"],["#7fe0ea","Shallow blue"],["#1f8ab4","Ocean blue"],["#f3d9a0","Sand"],["#145f8f","Deep blue"],["#47bd68","Kelp green"],["#2d8a4e","Kelp dark"],["#6aa86a","Shell green"],["#9b6cf2","Fan purple"],["#c2368a","Coral plum"],["#8fcf8f","Turtle skin"],["#ff5d8f","Coral pink"],["#ff7a45","Clown orange"],["#3f6df0","Tang blue"],["#d9b874","Sand shadow"],["#ff9fbf","Anemone"],["#ffffff","White"],["#ffd23f","Tang yellow"],["#bff3f2","Light ray"],["#26203a","Ink"]],"d":"1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111ii1111111111111111111111111111111111111111111111111111111111i111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111100000000011111110000000001111111000000000111111100000000000000000000011ii1110000000000111111100000000011111110000000000000000000001i111100000000001111111000000000111111100000000000000000000011111100000000001111111000000000111111100000000000000000000011111110000000000111111000000000011111100000000000000000000011111110000000000111111000000000011111100000000000000000000001111110000000000111111aaa0000000111111000000000000000000000011111100000000000111aaaaa0000000011111100000000000000000000011111100aa000000011aaaaa00000000011111100000000000000000000011111100aaaa002221aaaaa0000000000111111000000000000000000000011111000aa66666666661100000000001111110000000000000000000000111111000667777777766100000000000111110000000000000000000000111111006677667766776600aa000000011111100000000000000000000011111102677766776677767aa77a0000011111100000000000000000000001111102677777777777767aaa7a0000011111100000000000000000000001111102677667777667767aaaaa0000001111100000000000000000000001111100667667667667661aaa000000001111100000000000000000000001111110066777777776611100000000001111110000000000000000000001111110aa6666666666a1110000000000111111000000002222222222222011111aaaa2222220aaaa110222222222011111022222222222222222222011111aa222222220aaaaa10222222222011111022222222222222222222011111022222222222aaaaa02222222220ii11102222222222222222222221111102222222222211aaa1222222222011111122222222222222222222211111122222222222011111022222222201111102662222222222222222201111102222222222011111022222222201111102562222222222225222201111102222222222011111022222222201111102562222222222225222201111102222222222211111022222222221111105562222222662226522221111102222222222201111122222222220106605562222222552226522220111102222222222201111102222222220106577562222226522226562220000002222222222220000002223ccg32200055056222222652222656222000000222222222222000c00cc33ccg3cc00055065222222562222656222200000022222222222000ccccc33ccg3jc00055765222222562222652222200000022222222222000ccccc33ccg3cc00075705522225522222562222200000022222222222200c000c33ccg3c2200757055622256222225622222000000222222222222000000223ccg32220075702562265622225522222200000022222222222200000022222222220055702652265622225522222220000022222222222dddd00022222222220055002656265622255523gcc330000002222h222dddddddd022222222222550002656245622256cc3gcc33c000c02222hhhdddddddjdd02222222222550000656446544656cj3gcc33ccecc02444hhhdddddddddd02444444446550000654446544656cc3gcc33ccecc02444hhhdddddddddd02444444446500000554444554656cc3gcc33c000c02444h444dddddddd002444444445600000544444456456443gcc330000000444444444dddd00002444444465600000544444456455444444444000000444444444444000000444444465600005444444465445644444444994444444444444444444444444444465644455444444465645644bb444bb44444444448888444444444444444445644456444444465644b444b444bb44b44444898888884444444444444445544456444444465644b444b4449b44b9448889889888844444999499449556465644444446544bbb99b4449bbbb944888888988988444499449944997646564444444554446bbbb4449bb4444888889898898889944944494999754656444444654444656bb444bb444488888898989888889949444999944544564444446544446564bb44bb4444888888989898888899999449944445546544444456444465644bbbb4444488888888998888888ee99449944446546544444456444465444bbbb4444888888899999888888eee9999444446564554444554444456444bbbb4477888888999998889988eee9999e774465645544e755444445677eebb33333888888899999888888eeee999eeeee657ee557e757ee345533333bb3333333333333333333333333ee999eeeee657ee757375733355533333bb3333333333f3333333333333333b99eeeee55ee3757375733355333333bb333333333fff333333333333333b993333555333757335533357333333bb3333f33fffff3333333333333333993333553333757335533757333333bb3333fffffffffff333333333333e993333573333753335533757333333bb33333fffffffff3333333333333e993335577333553333557757333333bb333333ffffffff3333333333333399333777777755333355775733333333333333fffffff333333333333333333377777775533333337333333333333333333333333333333333333333333333aaa333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333"},{"id":"balloon-festival","name":"Balloon festival","w":60,"h":80,"pal":[["#a9def9","Light sky"],["#6ec6f5","Sky blue"],["#7cc46a","Field green"],["#e3f5ff","Haze"],["#ffd23f","Sun yellow"],["#4f9a5e","Hill green"],["#b99a3a","Wheat shade"],["#ffffff","Cloud white"],["#d9c25a","Wheat"],["#ef4b4f","Balloon red"],["#ffeaa0","Sun glow"],["#b8323d","Red shade"],["#2f6e4f","Tree dark"],["#8a5a34","Basket brown"],["#9b6cf2","Balloon purple"],["#c86b4a","Roof red"],["#2f6bff","Balloon blue"],["#1f48b8","Blue shade"],["#ff9a3c","Balloon orange"],["#47bd68","Balloon green"],["#26203a","Rope"]],"d":"111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111aaaa111111111111111111111111111111111111111111111111111111aaaaaaaa111111111111111111111111111111111111111111111111111aaaa44aaaa1111111111111111111111111111111111ii1111111111111aaa444444aaa111111111111111111111111111111eefiifee1111111111aa44444444aa111111111111111100001111111111eefiifee111111111aaa44444444aaa1111111111111117777111111111eeefiifeee11111111aa4444444444aa1111111111133777777711111111eeefiifeee11111111aa4444444444aa1111111113777777777731111111eeefiifeee11111111aaa44444444aaa1111111113777777777731111111eeefiifeee111111110aa44444444aa011111111111337777331111111111eefiifee1111111110aaa444444aaa011111111111111111111111111111eefiifee11111111111aaaa44aaaa11111111111111111111188881111111efiife1111111111111aaaaaaaa111111111111111111119444444b111111fiif1111111111111100aaaa00111111111111111111999444444bb11111d11d1111111111111111111111111111000000000009999444444bbbb100dddd0000000000000000000000000000000000000009999444444bbbbb00dddd0000000000000000000000000000000000000099999444444bbbbb0011110000000000000000000000000000000000000f99999444444bbbbbf000000000000000000000000000000000000000000f99999444444bbbbbf000000000000000000000000000000000000000000999999444444bbbbbb000000000000000000000000000000000000000000999999444444bbbbbb000000000000000000000000000000000000000000999999444444bbbbbb000000000000000000000000000000000000000000999999444444bbbbbb000000000000011777711000000000000000000000099999444444bbbbb0000000000333gg17777eh000000000000000000000099999444444bbbbb000000000777ggg17777ehh00000000000000000000009999444444bbbb0000003777777ggg17777ehhh0000000000000000000000999444444bbb00000003777777ggg17777ehhh0000000000000000000000099444444bb00000000000333gggg17777ehhhh0000000000000000000000f9444444b000000000000000gggg17777ehhhh0000000000000000000000ff444444d000000000000000gggg17777ehhhh00000000000000000000000d004400d000000000000000gggg17777ehhhh00000000000000000000000dd0000dd0000000000000000ggg17777ehhh0000000000000000000000000d0000d00000000000000000ggg17777ehh00000000000000000000000000dd22dd000000000000000000gg17777ehh00000000000000000000000000ddddd60000000000000000000g17777eh0000000000000000000000000006dddd60000000000000000000217777e00000000000000000000000000006dddd600000000000000000002d7777d000000000000000000000330000000000000000000000000000000dd00dd0000000000000000000337770000000000000000000000000000000d00d00000000000000000037777777000000000000000000000000000000dddd00000000000000000037777770000000000000000000000000000000dddd000000000000000000033333300000000000000000000000000000006666000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008820000003333333333333333333333333333333333333333333333330j2442503333333333333333333333333333333333333333333333333333jj2442553333333333339900333333333333333333333333333333333333jj2442553333333333ii99ff333333333333333333333333333333333333jj244255333333333aii99ff333333333333333333333333333333333333jj244255333333333aii99ff3333333333333333333333333333333333333j2442533333333333ii99ff3333333333333333333333333333333333333024422333333333333i99f333333333333333333333333333333333333330044d3333333333333399f333333333333333333333333333333333330000022d33333333333333ff3333333333333333333333333333333332255555555553333333333333dd3333333333333333333333333333333555555555555555553333333003dd3333333333300333333333333335555555555555555555555533333cc33333333333333ccc000000022555cccc5555555555555cccc5553333cccc333333333223cccc555555ff5555cccc5555555555555cccc5555522cccc222888888886cccc55555ffff666cccc5222222888888cccc5555222cccc222888888886cccc5555ffffff66cccc2222222888888cccc555522225522288888888855cc55555777777666d52222222288888886655555222255222888888888555555555777777666d5222222228888888665555222222222288888888855555555577k27766622222222228888888885555222222222888888888855555555577k27766622222222228888888885555222222222888888888222222225566666666622222222228888888885552222222222888822222222222222266666666622222222228888888882222222222222222222222222222222222266666622222222228888882222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222666666666666666666666666666666666666666666666666666666666666222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222666666666666666666666666666666666666666666666666666666666666222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222"},{"id":"snowy-cottage","name":"Snowy cottage","w":64,"h":72,"pal":[["#232c63","Night blue"],["#c3cfe6","Snow shadow"],["#f4f8ff","Snow"],["#141a3d","Midnight"],["#3b4a8f","Evening blue"],["#8e9cc4","Blue shadow"],["#6b4a3a","Timber"],["#8a4a3a","Brick"],["#2f6e4f","Pine"],["#5f2f28","Brick dark"],["#9aa3cf","Smoke"],["#1d4a36","Pine dark"],["#6874b8","Twilight"],["#ffb84d","Lamp orange"],["#3a2a2a","Door brown"],["#fff6d8","Moon white"],["#e8434f","Scarf red"],["#ff8a2a","Carrot"],["#26203a","Coal"],["#ffe08a","Lamp yellow"]],"d":"33333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333333i433333333333333333333333333333333333333333333333333333333i44444443333333333333333333333333333333333333333333333333333333344444444333333333333333333i333333333333333333333333333333333333444444444433333333333333333333333333333333333333333333cc33333334444400000443333333333333333333333333333333333333333333333333333cccff0000004403333333333333333333333333333333333333333333333333aaaaff000000440333333333333333333333333333333333333333003333333caaaa10000000044333333333333333333333333333333333333333003533333caaaa100000004443333330000000000000000000000000000000000005000004aaaaff0000004440000000000000000000000000000000000000000000000004444ffff0004444440000000000000000000000000000000000000000000000aa4444ffff11144400000000000000000000000000000000000000000000000aaaa4444ffff1444400000000000000000000000000000000000000000000000aaaa444445544444400000000000000000000000000000000000000000000000aaa444444444444400000000000000000000000000000000000000000000000cc0000444444444400000000000000000000000000000000000000000000000caac000004444440000000000000000000000000000000000000000000000000caac0100000000000000000000000000000000000000000000000000000000000cc001000000000000000000000000000000000000000000040000000000000000000000000000000000000004000000000000000000000004400000000000002220000000000000000000004400000000000000000000000000000000000000ccc00000000000000000000000000000000000000000000000000000000000009990000000000000000000000000000000000000000000000000000000000c009990000000000000000000000000000000000000400000000000000000aacc0099900000000000000000000000000000000000004000000000000000002110009990000000000000000000000044444444444444444444444444444422211144999444444444444444444444444444444444444444444444444444422266111444444444444444444444444444444444444444444444444444444422266661114444444444444444444cc444444444444444444444444444444442226666666114444444444444444444c4444444444aa44444444444444444442266666666661144444444444444444444444444444224444444444444444412266666666666611accc5555ccc4441144444444444422444444aa44444444116666666666666666a115555555555522c44444444444114444442244444441166666666666666666611a55aa555555aac444444444488bb4444aa444444c11666666666666666666666aa5115511588bbcc4444444888bbb44488bb44ccc66666666666666666666666655555555888bb855cc4444888bbb44488bb4aa555777777777777779999999955555555588888855555444c1111cc5511115555557777777777777799999999555aa555582222855555cccc1111c55588885aaa1177777777777777999999995588885558888885555555c888bbb55888bbb1111177hddddh7777779dd7jj995588bb555888bb855555aa8888bbbb88cc8881111177hddddh7777779dd7jj99551111cc8888bb88c555118888bbbb81111111111177777777777777977777995888bbbcca111aacc555111aaaaaa58888bbb1111177hddddh7777779dd7dd995888bbb55aaaaaac111111111111158888bbbb511177hddddh7eeee79dd7dd99aa1111158888bbbb1111118888bbbb855555555111772222227eeee792222299111111188888bbbbb111888888bbbbbb1111111111777777777eeee79999999911111188888888888811888888bbbbbb5111111111777777777ee66699999999111111111111111111115555555555555111111111777777777ee66799999999111111111111111111111111111111111111111111777777777eeee799999999111111111111111111111111111111111111111111777777777eeee799999999111111111111111111111111111111111111111111777777777eeee799999999111111111111111111112222222222222222222222222222222155122222222222222111222222222222222222222222222222222222222222215512222222222222211122222222222222622622622622622622222222222211551122222222222222255a22222222222266666666666666662222222222221a55a1222222222211i22i5a12222222222262262262262262262222222222221a55a122222222221112hhha12222222222262262262262262262222222222211a55a112222222222122222a22222222222266666666666666662222222222211a55a112222222222ggggggg222222222222622622622622622622222222222115555112222222222ggggggg22222222222222222222222222222222222222211555511222222222222222gga2222222222222222222222222222222222222111555511122222221122222gga222222222111111111111111111111111111111155551111111111a2222i2ff1a11111111111111111111111111111111111111155551111111111a222222221a11111111111111111111111111111111111111a5555a1111111111122222221111111111111111111111111111111111111111a5555a1111111111122222221111111111111111111111111111111111111111a5555a1111111111111222221111111111111111111111111111111111111111a5555a1111111111111aa55111111111111111111111111111111111111111115555551111111111111111111111111111111111111111111111111111111111555555111111111111111111111111111111111111111111111111111111111155555511111111111111111111111111111111111111111111111111111111115555551111111111111111111111111111"},{"id":"autumn-fox","name":"Autumn fox","w":60,"h":76,"pal":[["#f7c98a","Warm haze"],["#e8a25a","Amber"],["#6b7a2f","Olive"],["#ffd23f","Leaf yellow"],["#c06b3a","Path"],["#d9632e","Leaf orange"],["#9a7a3a","Moss"],["#8a4a2a","Bark"],["#e86a2a","Fox orange"],["#b8481f","Fox shade"],["#b8402a","Leaf red"],["#fbe3b4","Cream sky"],["#5a2f22","Bark dark"],["#fff6e8","Fox white"],["#e8434f","Mushroom red"],["#a46cf2","Berry"],["#2a2433","Ink"],["#f4f1ea","Spots"]],"d":"553333333333333aaab1555111111111111111111150776bbbb111115555553333333333333aaab1555111111111111111111150776bbb3333335555583333333333333aaa1155111111111111111111188b776bb33333333555583333333333333aaa4b5511111111111111111111bb776bb33333333388553333333333333aaa4b7511111111111111111111bb776b333333333333553333333333333aaa4b77111111111111111111bbbb776baaaaa333333355533333333333aaaa337c111111111118813330bbbb777aaaaaa33333335555333333333aaaaa337c111111111115533330bbbb7aaaaaaa333333335555533333333aaaa3337c001111111155533330bbbbaaaaaaaa33333333555551133333333333337c0bb11111155553333bbbbbaa55555531333333aaa881133333333333307c0bb1555555553333bbbbbb5555555551333333aaa533333333333333307700b115555533333bbbbbb55555555551333333555533333333333335555555855511333333bbbbbb555555555553333333555553333333330055555555833551bbbbbbbbbbb4555555555553333333055555333333300155555555333355bbbbbbbbbbb455555555555533333300055511333000015555555513333500000000000455555555555533333300001177c00000015555555513333000000000000455555555555533333300000077c000000155555555333300000000000000555555555555aa333300000077c000000155555555333300000000000000555555555555aaaa3300000077c00000035555553333330000000000000005555555555aaaaaaa00000077c0000003338833333330000000000000000055555555aaaaaaaa00000077c00000003333333000000000000000000000aa55555aaaaaaaaa00000077c0000000033331100000000000000000000077aaaaaa00007aaa00000077c000000000000c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000000000000000077600000000077c600000077c000000000007c100000000660000000070077600000000077c600000077c000000000007c1000000006g0000000770077600000000077c600000077c000000000007c1000000006g0000000cc0077600000000077c600000077c000000000007c100000000688000008880077600000000077c600000077c000000000007c100000000888888888880077600000000077c600000077c000000000007c100000000888888888880077600000000077c611111177c111111111117c111111111888888888881177611111111177c611111177c111111111117c111111118888888888881177611111111177c611111177c111111111117c11111111888g888778881177611111111177c611111177c111111111117c111111118888888558881177611111111177c611111177c111111111117c1111111bb888888888881177711111111177c611111177c111111111117c111171dddd88888888811177711111111177c611111177c111111111117c1111711ddddbb88888881177711111111177c611111177c111111111117c11111111dddbb88888888877711111111117c611111177c111111111117c111111116666688888888877711181111117c411111177c111111111117c111166666666688888888887711888111dd7c411111177c1111144666666666666666666888888888999611888811dd1c4111111766666666666666666666666666688hh888899996688888811116666666666666666666666666666666666668dddd88599994688888816666666666666666666666666666666666666666dddd8859999448888889666666666666666666666222266666666666668ddddd8899999988888899926666666666666622222222222226666666668dddddd899999988888999922226222222222222222222222222644444441dddddd199999988885999922222222222222222222222222222444444441dddddd199999988885999922222722222222222222222222224444444441dddddd89999998888999992222277ff22222222222222222224444444444dddddd89999998888999999222222fff2222222222222222224445544444ddddd889999998888999999222555fff22222222226622222ff1144444444dddd889999998885999992222222f2222222222226222224fff1444444445hh88859999588859999922222222222222221222222224444f4444444445888885999958885999922222722222222eee11222222244444444444444gg788gg7999888899999422227722255e0eeee1222222444444444444444gg788gg7998888899999412222221166e0eeee133321144444444444444444444222222222222222112222926626eeeeee6622211444444444444444445544222222222222222277229222222eeee2211ee144444444444444444445444222222222662222772222222222hh222e11e4444444444114444444444442222222211ee22272222222222200222eeee4444444444114554444444444222222e1111e222222222222222222220044444444444444554444444444422221eeeeee22222222222222222227644444444444444444444444444442222166111172222222222261122277644444444444444444444444444444222222bb2a72222222222266622222994444444444441444444444444444222222222aa2222222222222222222aa4444444444441144444444444444225522222222222"}];
+if (typeof module !== "undefined") module.exports = { TM_SCENES };
+
+;
+// Generated by tools/convert.js from reference images in images/. Do not edit by hand.
+const TM_IMAGES = [{"id":"dragon-hatchling","name":"Hatchling at dawn","tier":3,"w":64,"h":64,"pal":[["#38377f","Night blue"],["#e8a24e","Belly"],["#2f4a3c","Deep moss"],["#5f74b0","Hills"],["#173a4c","Dragon outline"],["#86d991","Dragon light"],["#38a487","Dragon"],["#4a2c38","Dark twig"],["#5d7f3a","Moss"],["#7a6aac","Far peaks"],["#ee9fb0","Dawn pink"],["#256a75","Dragon shadow"],["#9a7fcf","Lavender"],["#5b56b0","Indigo"],["#fff3d2","Sunlight"],["#efcfae","Shell"],["#8e5a3a","Twig"],["#ffdc84","Belly light"],["#c99aa0","Shell shadow"],["#ffcb8e","Peach"],["#d39553","Straw"],["#a9b851","Sunlit moss"],["#d9785a","Speckle"],["#ff8aa6","Blush"]],"d":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cccccc0000000000000000000000000000000000000000cccccc0000000000cccccccccc000000000000000000000000000000000000cccccccccc00000000aaaaaaaaaaa00000000000000000000000000000000000aaaaaaaaaaa0000000aaa000aaa0000000000000000000000000000000000000aaa000aaa00000000000000000000004000000000000000000000000000040000000000000000000000bb00000000004440000000000000000000000004440000000000bb000000000455bb0000000004h44000000000000000000004414000000000bb5540000000046655bbb0000004hhh400000000440000000041114000000bbb555540000ddd004666555bb000004hee40dd4dd4hh4dd40004hh1400000bb5555544ddddddddddd41166655bbddd4hhee4dd4dd4hh4dd4dd4hh114000bb55555114dddddddddddd4111116655bbdd41hhh4444455554hh4411114ddbb5555111144dddddddddddd4411111166554d411hh5555555665555111114d4555511111144dddddddddddd4111111111666441115555665555556655114445551111111144ddddddddddd411111111666664441b56666666655555555144455555111111144ddddddddd4h1111166666666544bb6666666666655555554455555555511111h4dddddddd4h1166611166666544b464466666666664454jb455555511155511h4ddddddd4466611111661666544b444ee6666666644ee4jb455551551111155hh4ddddd4466111111661164664bbb44ee6666666644ee55jj5bb511551111115544ddddd41111111661116444bbbb4e44666666664e44555jbbb51115511111114dddccc444111166111614bbbbbb4bb4666666664bb45555bbb1511155111444cccccccccc4h16611116114bbbbb45546666666645546555bb1151111551h4cccccccccccc4h661111161146bbbb44446666666644446555bb1151111155h4ccccccccccc466611111611146bbbbbbb66555555566666555bb1115111115544cccccccccc4661111116114bbnnnbbbb555555555556665nnnbb115111111554ccccccccc4411hh1116111444nnnbbb655b55555b555665nnn4b1115111hh1144ccccccccc444441116111111164bb6665b55555b5555bb51111111511444444ccccccccccccccc4h161111111644b66665555555555jb55111111151h4ccccccccccaaacccaaac4h6111111111454466644444445544j51111111115h4accccaaaaaaaaaaaaaa9946hhhhhh144b55544664nnn4444b555411hhhhhh54aaaaaaaaaaaaaaaaaa9999944444444bbbbb55544444444bbb5555jb4444444aaaaaaaaaaaaaaaaa999999999999994b66bb555511hhhhh66bb666jbaaaaaaaaaaaaaaaaaaaaaaa999999999999999944bbb65551hhhhhh66bb664aaaaaaaajjjjjjjjaaaaaaaa99999999999999999994b666551111111bbbbbbaaaaaaaajjjjjjjjjjaaaaaa999999999999999999994bb6651hhhhhhhhbbbbbaaaaaajjjjeeeeeejjjjaa99999999999999999999994bb6611hhhhhhhhbbbbbaaaaaajjjeeeeeeeejjjaa99999999999999999999994bb6b111111111hhbbbbaaaaajjjeeeeeeeeeejjja99999999999999999999994bbbb11hh1111111bbbbaaaajjjeeeeeeeeeeeejjj99999999999999999333345556711177711177765544aajjeeeeeeeeeeeeeejj9999999933399933333334666671117e71117e76666499jjeeeeeeeeeeeeeejj999993333333333333333466667777eee777ee76666433333333333333333333999333333333333333333467677eeeeeeeeeee7767643333333333333333333333333333333333333333774f4f4fffffffffff4444473333333333333333333333333333333333333337ifffffffffffffffiifeeee77333333333333333333333333333333333333337iffffffffffffffffffmmee773l333333333333333333333333333333333837iifmmmffffffffffffffmmeee77ll3333l333333333333333333338333888887iffmmffffffffffffffffffeee7llllllll33333333333333333338838888887iifffffffffffffffffffffeee7lllllll33333l333333333838888888888887iiffffiiiffiifmmmiffiiieei7888888lll333ll3333333388888888888887iiiiifiiiiiiiiimmiiiiiimmiii7888888lllllll33333333888888888888887iiiiiiiiiiiii7iiiiiiiimmii7888888888lllllll333388822222222288887iii77iii77ii777ii777ii77ii788888888888888lll38888222222222gg88777i77777777777777777777777igggg8888888888888ll882222222222gg77kkkgggg77gggggggg77gggggg77gg7gggg7788888888888l22222222222gg77gggg777kkkk77kkkkkkkk77gggggg7gggg77kk888888888882222222222277gggggg77gggg77kkkkkkkk77gggggg77k77kkkkk8888888888822222222222277ggggggg77kkkkkkk77ggggggg77kkkkkk77ggg8888888888882222222222222ggg77gggg77ggggggg77ggggggg77kkkkkkk77888888888888822222222222222227777777777777777777777777777777788888888888888882222222222222222222277777777777777777777777722222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222"},{"id":"capybara-pixel","name":"Capybara hot spring","tier":3,"w":109,"h":109,"pal":[["#e39355","Fur"],["#090302","Outline"],["#fc833b","Sunset sky"],["#7f7678","Rock"],["#519e96","Water"],["#a99c9f","Rock light"],["#98553f","Muzzle"],["#81a128","Bamboo"],["#fdb536","Sun"],["#fce3c8","Steam"],["#fba7af","Blossom"],["#c1efe0","Ripple"],["#fd8404","Mandarin"],["#763d2c","Dark brown"],["#fa7f90","Blossom pink"],["#ed6e63","Blush"],["#465a2d","Deep green"],["#ea6202","Mandarin shade"],["#94cbc1","Pale water"],["#577f25","Leaf green"],["#fa9837","Gold cloud"]],"d":"1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111177712217771222222177712222222222222222222222222222222221aaaaeaaaa12212222222221eeee1121111121aaaaaeaaaaa1aaa177712217771222222177712222111122222222222222222222222221aaae88eaa1221d222222211eeeeee11aaaa1aaaae88aaaaa1aaa177712217771222222177712211777712222222222222222222222221aaaa2faaa1222d1222221eeee8eee1aaaaaa1aaae88eeaaa1aaa1777121111111122221777121177777711222222222222222222222221aaaaaaaa12222d112221eeee88ee1aaaaaa111ee88eee11eaaa17771k17777177122177777177711777771222222222228888888811111aaaaaaa111121dd1221eeeeeee1aaaaaaaaaa11eeeee1eee8817771k111111777121777711777711777711222222288888888881eeee11aaaa111ddd111dd11111eeee1aaaaafaaaaaa1eeeee1eee8117771k17777177712111111217777111111222222222222222kk1eeeee1211112221dddd11dddd11ee111aaae888eaaaa1eeee1eeeeea17771k1777711771217777122177712222222222222222222221eeeee1222222222111121ddddddd11111aaae888aaaaa1eee111eeeaa17771k1777112171217777122217771222222222222222222221eeeee1222222111aaa11111111dddddd1aaaaf8faaaa11ee11dd1eaaa17771k17771221112177712222217712222222222222222222221eee122222211a1aaa1aa1122211ddddd11aaaaaaaa1111111dd11aa611111k1777122212217771222222171222222222222222222222211122222221aaaaeeaaaa1222221111d1aaaaaaaaaa1222221dd111177771k1777122222217771222222211222222222222222222222222222222221aaae88aaaa122222222211aaaaa1aaaa1222221dd122277777k1777122222217771222222221222228888888222222222222222222221aaaa88eea11222222222221aaa11aaa11222221dd122211111k177712222221777122222222222222888888888882222222222222222211eeeeeee1222222222222211112111d1122222ddd122777718177712222k1111112222222288888888888888888222222222222222221eeeeeeee122222222222222222221dddd111221dd122777718177712288817777188888888888888888222222222222222222222222221eee1ee112222222221112222222211dddd1111dd12277771817771222881777718888888888888888888822222222222222222222222211121112222222111aa1222222222111dddddddd11277771817771222221111118828888888888888888822222222222222222222222222222222222221aaaaa12222222222211dddddddd117777111111122222177712221111222222222222222222222222222222222222222222222222221aaaaea12222222222222111dddddd17777117777122222177712117771112222222222222222222222222222222222222222222222221aaeee12222222222222222111ddddd77771177771222221777117717777712222222222222222222222222211112222222222222222211eee1222222222222222222211dddd7777111111122222177711777177777122222222222222222222222217777111222222222222221111122222222222222222222221ddd77771g77771222221777121777117771222222222222222222211121777777712222222222222222222222222222222221111222211dd77771g777712222177712217777111771222222222222222222171177jj77j12222222222222222222222222222222221aaa12222211d77771g77771222217771122177112211122222222222222222217177jjjjj12222222222222888888882222222222221aaaa12222221177771g77771112217771122217712221222222222222222222211111jjj112222222222228888888888882222222221aaaaa12222222111111177771111217771122221712222222222222222222211111111111222222222222888888888888888822222221aaaa122222222277777177771ggg11777112222211222222222222222222211cc111ccc112222222222288888888888888888222222211aa1122222222277777177771ggg111111122222212222222222222222211ccccccccccc11222222222888888888888888888822222211112222222222211111177771ggg17777112233222222222333222222211ccc99ccccccccc122222222888888888888888888822222222222222222222277771177771ggg1777712233332222223333333222221cccc99cccccccccc12222228888888888888888888882222222222222222222277771111111ggg111111133333322223333333332221ccc99cccccccccccc12222228888888888888888888882222223332222222111d77771155555111177713333333333233333333333221ccc99ccccccccchcc1122222888888888888888888888222223333332222177717771555555555511771333333333333333333333331cccccccccccccccccch122222888822222222222222288222333333333221777777115555555555555171333333333333333333333331cccccccccccccccccch122222888882222222222222222223333333333111777771155555555555555171333333333333111113333331cccccccccccchcccchh133222211111188888888888833333333333311777777771355555555555553311333333333311100001133331cccchccccccccccchhh1333311100001112222222233333333333333177777777733355555555553333113333333331100000001133311ccccccccchcccchhhh1333110000000011222223333333333333331777777777733335555555333333313111133331001110000113111hhhccchccccchhhhh11111100000111601222333333333331111331777777gg773333355555333333331177771331106661100001100011hhhhhccchhhhhh10011100000166660111333333333331777711177777ggggg3333333333333333333177777111066666110011000000111hhhhhhhh111000001100016666660113333333333177777717177ggggggg33333333333333333331777777716666666101100000000011111111100000000010011666666611333333311177777777771gggggggg3333333333333333333317j777716666666100000000000000000000000000000000016666666611333333177777777777777111111gg3333333333399999333317jjj7716666661100000000000000000000000000000000011666666611333331777777777777111555555113333333333999999993311111111666661100000000000000000000000000000000000016666661133333177777777771155555555555333333333399999999915555555116666600000000000000000000000000000000000000666661111111111111ggg1155555555555555333333333339999999915555555511666000000000000000000000000000000000000000066611155555555555111333555555555555533333333333399999993555555551111000000000000000000000000000000000000000001161115555555555551133333555555555533333333333339999999333555553311100000000000000000066666600000000000000000011133335555555333133333333555555333111111333339999999933333333331100001111100000000666666666600000011111100000113333333333333133333333333553333355555111339999999993333333331100011111111100000666666666666000011111111100001133333333333113333399993333333335555555119999999993333333333100011110000111000666666666666660011100000111000013333333333313333999999933333333555555551999999993333333333310001110000001100666666666666666601100000001100001333333333331333999999999333333355555533999999993333333333311000110000000006666666666666666666000000000010000111333333331333399999999993333335555333399999993333333333311000000000000000666666666666666666660000000000000001113333333133339999999999933333553333339999993333333333311000000000000000666661116666661116666000000000000000011111133113333339999999993333333333333999993333333333311000000ffff000006666661111666661116666600000fffff0000001144411133333333999999993333333333333399999333111111110000000fffff0000666666611166666116666660000fffffff000000114444133333333999999993331133333333399999911444444110000000fffff0000666666666666666666666660000fffffff000000011444113333333999999993315533333333339999944444441110000000fffff00006666666666666666666666660000fffff00000000111444441111139999999333155333333333319999944444411100000000fff000006666666666666666666666660000ffff000000000111444444411199999999333155333333333319999944444410000ddd0000000000666666666666616666666666600000000000dddd000014444444444999999933313333333333331144999444444100ddddd0000000000666666666666616666666666600000000000dddddd001444444449999999113331333333333331114499944444100dddd000000000000666666666666616666666666600000000000000ddddd1144444449999999111111333333333111ii4499944444110dd0000000000000066666666666661666666666660000000000000000ddd114444449999999iiiii11333331111iiii449994444441100000000000000000666666666666616666666666600000000000000000001144444499999944iiiiii11111iiiiii4449994444441100000000dd000000006666666666666166666666666000000000ddd000000001144444999994444444iiii3iiii444444499444444410000000dddd000000006666616666666166666616666000000000ddddd000000014444499999444444444iiiii4444444449444444441000000dd0000000000066666166666611166666166660000000000000dd0000001444444999944444444444444444444444444444444101000dd0000000000006666611666611d1666611666600000000000000dd0001014444444499944444444444444444444444444444444110000000000000000006666661111166611116666600000000000000000000114444444444994444444444444444444444444bbbbbbb11000000000000000000666666666666666666666660000000000000000000011bbbbb44444994444444444444444444bbbbbbb444441110000000000000000000666666666666666666666000000000000000000000114444bbbb44944444444444444444bbbb4444444444110100100000000000000000666666666666666666600000000000000000001001014444444444444bbbb4444444bbbbb44444444441110001166000000000000000006666666666666666660000000000000000006611001144444444444444bbbb444bbb4444444444444411000000666000000000000000000666666666666660000000000000000000666000001144444444444444444bbbb4444444444444444100000000666000000000000000000000000000000000000000000000000666600000001bbbbbbb44444444444444444444444bbbbbb1000000000006660000000000000000000000000000000000000000000066660000000001144444bbbbb44444444444444444bbb4444410000000000000666000000000000000000000000000000000000000666000000000000001144444444bbb444444444444bbbb44444410000000000000000000660000000000000000000000000000000660000000000000000000014444444444bbb444444444bbb444444411000000000000000000000000666660000000000000000000666600000000000000000000001144444444444bb4444444bbb4444444410000000000000000000000000000006000000000000006666000000000000000000000000000144444444444bbb444444bb44444444410000000000111111110000000000000000000000000660000000000001111111110000000000114444444444bbb444444bbb4444444110000000001100000001100000000000000000000000000000000000111000000011100000000014444444444bb44444444bbb4444441000000001100000000000100000000000000000000000000000000110000000000000110000000144444444bbb44444444444bbb44bb10000000110000000000000100000000000000000000000000000011000000000000000110000001bbb444bbb444444444444444444bbbb000001100000000000000110000000000000000000000000000110000000000000000011000bbbbb4444444444411111144444444444bbbbb11000000000000000011000000000000000000000000001100000000000000000001bbbbb44444444444111555555111444444444444110000000000066666661bbbbbbbbbb0000000bbbbbbbbb1666666666000000000000144444444444441155555555555511444bb4444411000000000666666666114444444bbbbbbbbbbb44444411666666666660000000000144444bbbb444155555555555555511444bbb4441100000006666666616661444444444444444444444444116616666666661100000001444bbbb4441155555555555555555514444444bbbb00000666666666616614444444444444444444444441161166611666611000009bbi44444441155555555555555555555514444444444bbbbbb1666616661611bbb444444444444444444bbb116166661666611bbbbbb44444444441555555555555555555555331144444444414144441666166611444bbbbbb4444444444bbbbbbb44116666166614411111111111111441355555555555555555553331155555555555111114166116114444444444444444444444444444444111111111115555555555555111133555555555555555533331555555555555555551111111114444444444444444444444444444444411111111555555555555555555513335555555555555533311555555555555555555551144444444444444444444444444444444444444441115555555555555555555555113335555553355533311555555555555555555555551444444444444444111111111111444444444441555555555555555555555555551133355533333333311555555555555555555555555514444444444111115555555555511114444411555555555555555555555555553313333333333333311355555555555555555555555333144444111155555555555555555551111441355555555555555555555555553331333333333333331333355555555555555555533333331441155555555555555555555555555111333335555555555555555555333333313333333333333133333555555555555555333333333111555555555555555555555555555551133333333335555555555555333333331333333333333133333333355555555533333333333311555555555555555555555555555555513333333333333355555533333333333313333333333313333333333335553333333333333331333333355555555555555555555555531333333333333333333333333333333331333333333313333333333333333333333333333331333333333333335555555555555533333313333333333333333333333333333333133333333331333333333333333333333333333333133333333333333333333555533333333331333333333333333333333333333333313333333333133333333333333333333333333333133333333333333333333333333333333333133333333333333333333333333333333133333333313333333333333333333333333333313333333333333333333333333333333333313333333333333333333333333333333313333331"}];
+
+;
+{
+'use strict';
+// ============================================================ utilities
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const lum = (h) => { const c = rgb(h).map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const inkOn = (h) => (contrast(h, '#2a2433') >= contrast(h, '#ffffff') ? '#2a2433' : '#ffffff');
+const mix = (h, t, a) => { const p = rgb(h), q = rgb(t); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
+const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.865 + 0.125 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+const now = () => (performance && performance.now ? performance.now() : Date.now());
+const calm = () => settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ICON = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
+
+// ============================================================ storage (survives a blocked or missing localStorage)
+const store = (() => {
+  let ls = null; const mem = {};
+  try { ls = window.localStorage; ls.setItem('tm:probe', '1'); ls.removeItem('tm:probe'); } catch (e) { ls = null; }
+  return {
+    ok: !!ls,
+    get(k) { try { if (ls) return ls.getItem(k); } catch (e) {} return k in mem ? mem[k] : null; },
+    set(k, v) { mem[k] = v; try { if (ls) ls.setItem(k, v); return true; } catch (e) { return false; } },
+    del(k) { delete mem[k]; try { if (ls) ls.removeItem(k); } catch (e) {} },
+    keys() { const out = new Set(Object.keys(mem)); try { if (ls) for (let i = 0; i < ls.length; i++) out.add(ls.key(i)); } catch (e) {} return [...out].filter((k) => k && k.startsWith('tm:')); },
+  };
+})();
+const jget = (k, d) => { try { const v = store.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
+const jset = (k, v) => store.set(k, JSON.stringify(v));
+
+// ============================================================ pictures
+// detailed painted scenes: one base36 char per cell, own named palette
+// TM_IMAGES: pictures converted from reference images by tools/convert.js (carry their own tier)
+const IMAGES = typeof TM_IMAGES !== 'undefined' ? TM_IMAGES : [];
+const SCENES = IMAGES.concat(typeof TM_SCENES !== 'undefined' ? TM_SCENES : []).map((sc) => {
+  const cells = new Int8Array(sc.w * sc.h), counts = sc.pal.map(() => 0);
+  let hash = 0;
+  for (let i = 0; i < cells.length; i++) { const v = parseInt(sc.d[i], 36); cells[i] = v; counts[v]++; hash = (hash * 31 + v + 2) >>> 0; }
+  return { id: sc.id, name: sc.name, tier: sc.tier ?? 3, w: sc.w, h: sc.h, cells, colors: sc.pal.map((p) => p[0]), names: sc.pal.map((p) => p[1]), counts, hash: hash.toString(36) };
+});
+// converted pictures lead their section; the rest keep their order
+const BASE = SCENES.filter((p) => p.tier !== 3).concat(TM_PICTURES.map(tmRaster), SCENES.filter((p) => p.tier === 3));
+let PICS = BASE.slice();
+const TIERS = [
+  { name: 'Warm-up', sub: 'Quick and easy', c: 'var(--mint)', dot: 1 },
+  { name: 'Getting good', sub: 'More detail', c: 'var(--gold)', dot: 2 },
+  { name: 'Big ones', sub: 'Lots to colour', c: 'var(--coral)', dot: 3 },
+  { name: 'Masterpieces', sub: 'Shaded scenes, thousands of tiles', c: 'var(--plum)', dot: 4 },
+  { name: 'Your pictures', sub: 'Made from photos', c: 'var(--accent)', dot: 0 },
+];
+const picById = (id) => { syncUser(); return PICS.find((p) => p.id === id); };
+
+// ============================================================ pixel sprites (logo, avatars)
+const SPRITES = {
+  moth: { pal: { k: '#2a2433', p: '#7b5cff', y: '#ffc23d', r: '#ff6b57', c: '#41c9b4' }, rows: [
+    '..k......k..', '...k....k...', '.ppp.kk.ppp.', 'pppyykkyyppp', 'ppyyrkkryypp', '.ppyykkyypp.', '..cc.kk.cc..', '.ccc.kk.ccc.', '..c..kk..c..'] },
+  fox: { pal: { o: '#ff8f2b', w: '#fff6e8', d: '#2a2433', n: '#2a2433' }, rows: [
+    'o......o', 'oo....oo', 'oooooooo', 'odoooodo', 'oooooooo', 'wwwnnwww', '.wwwwww.', '..wwww..'] },
+  frog: { pal: { g: '#47bd68', w: '#ffffff', d: '#2a2433', p: '#ff8fb0' }, rows: [
+    '.ww..ww.', 'wddwwddw', 'gwwggwwg', 'gggggggg', 'gpggggpg', 'gdddddddg'.slice(0, 8), '.gggggg.', '........'] },
+  bunny: { pal: { w: '#f3eefe', p: '#ffb6c9', d: '#2a2433', n: '#ff7aa2' }, rows: [
+    '.w....w.', '.wp..pw.', '.wp..pw.', 'wwwwwwww', 'wdwwwwdw', 'wwwnnwww', 'wwpwwpww', '.wwwwww.'] },
+  bear: { pal: { b: '#9a6a3a', l: '#d9a774', d: '#2a2433' }, rows: [
+    'bb....bb', 'blbbbblb', 'bbbbbbbb', 'bdbbbbdb', 'bbllllbb', 'bblddlbb', '.bllllb.', '..bbbb..'] },
+  penguin: { pal: { k: '#2f3550', w: '#ffffff', o: '#ffb23d', d: '#2a2433' }, rows: [
+    '..kkkk..', '.kkkkkk.', 'kkwwwwkk', 'kwdwwdwk', 'kwwoowwk', 'kwwwwwwk', '.kwwwwk.', '.oo..oo.'] },
+  owl: { pal: { b: '#7b5cff', w: '#ffffff', d: '#2a2433', y: '#ffc23d', l: '#b9a8ff' }, rows: [
+    'b......b', 'bb....bb', 'bwwbbwwb', 'wddwwddw', 'bwwyywwb', 'bblllbbb', 'bbllllbb', '.yy..yy.'] },
+};
+const spriteURL = (name, scale = 8, bg = null, pad = 0) => {
+  const s = SPRITES[name], h = s.rows.length, w = Math.max(...s.rows.map((r) => r.length));
+  const c = document.createElement('canvas'); c.width = (w + pad * 2) * scale; c.height = (h + pad * 2) * scale;
+  const x = c.getContext('2d'); if (!x) return '';
+  if (bg) { x.fillStyle = bg; x.fillRect(0, 0, c.width, c.height); }
+  s.rows.forEach((row, j) => [...row].forEach((ch, i) => { if (s.pal[ch]) { x.fillStyle = s.pal[ch]; x.fillRect((i + pad) * scale, (j + pad) * scale, scale, scale); } }));
+  try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+};
+const AVATARS = ['fox', 'frog', 'bunny', 'bear', 'penguin', 'owl'];
+
+// ============================================================ settings, players, progress
+const settings = Object.assign({ sound: true, big: false, calm: false }, jget('tm:settings', {}));
+const saveSettings = () => jset('tm:settings', settings);
+let players = jget('tm:players', []);
+let curId = store.get('tm:cur');
+const player = () => players.find((p) => p.id === curId) || players[0];
+const savePlayers = () => { jset('tm:players', players); store.set('tm:cur', curId || ''); };
+const pkey = (picId, pid = player() && player().id) => `tm:p:${pid}:${picId}`;
+function loadProgress(pic, pid) {
+  const d = jget(pkey(pic.id, pid), null);
+  if (!d || d.h !== pic.hash) return { order: [], done: false, t: 0 };
+  const order = d.o ? d.o.split('.').map((s) => parseInt(s, 36)).filter((n) => n >= 0 && n < pic.cells.length && pic.cells[n] >= 0) : [];
+  return { order, done: !!d.d, t: d.t || 0 };
+}
+function saveProgress(pic, order, done) {
+  return jset(pkey(pic.id), { h: pic.hash, o: order.map((n) => n.toString(36)).join('.'), d: done ? 1 : 0, t: Date.now() });
+}
+const paintable = (pic) => pic.counts.reduce((a, b) => a + b, 0);
+
+// ============================================================ sound (WebAudio synth, unlocked on a finished touch)
+const sound = (() => {
+  let ctx = null, last = 0;
+  const unlock = () => {
+    if (!settings.sound) return;
+    try {
+      if (!ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {}
+        ctx = new AC();
+      }
+      if (ctx.state !== 'running') ctx.resume().catch(() => {});
+    } catch (e) { ctx = null; }
+  };
+  const tone = (f, t0, dur, vol, type = 'triangle') => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = f; o.connect(g); g.connect(ctx.destination);
+    g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  };
+  const ready = () => settings.sound && ctx && ctx.state === 'running';
+  return {
+    unlock,
+    tick(step) { if (!ready()) return; const t = now(); if (t - last < 40) return; last = t; tone(620 * 2 ** (Math.min(step, 24) / 24), ctx.currentTime, 0.07, 0.05); },
+    chord() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99].forEach((f, i) => tone(f, t + i * 0.06, 0.35, 0.06)); },
+    fanfare() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 0.06, 'sine')); },
+    nope() { if (!ready()) return; tone(196, ctx.currentTime, 0.12, 0.04, 'sine'); },
+  };
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); else G && flushSave(); });
+addEventListener('pagehide', () => G && flushSave());
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+
+// ============================================================ toast and sheets
+let toastT = 0;
+function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+let sheetClose = null;
+function openSheet(html, onBind, opts = {}) {
+  $('sheet').innerHTML = html; $('veil').classList.add('on'); sheetClose = opts.onClose || null;
+  $('veil').dataset.lock = opts.lock ? '1' : '';
+  onBind && onBind($('sheet'));
+  const f = $('sheet').querySelector('[autofocus]'); if (f && opts.focus) f.focus();
+}
+function closeSheet() { $('veil').classList.remove('on'); $('sheet').innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
+$('veil').addEventListener('click', (e) => { if (e.target === $('veil') && !$('veil').dataset.lock) closeSheet(); });
+// two-step confirm on a button: first tap arms, second tap acts
+function armed(btn, label, act) {
+  let armedAt = -1e9; const orig = btn.innerHTML;
+  btn.addEventListener('click', () => {
+    if (now() - armedAt < 4000) { act(); return; }
+    armedAt = now(); btn.innerHTML = label;
+    setTimeout(() => { if (btn.isConnected) btn.innerHTML = orig; armedAt = -1e9; }, 4000);
+  });
+}
+
+// ============================================================ players
+function avatarPicker(sel) {
+  return `<div class="avs">${AVATARS.map((a) => `<button class="av" data-av="${a}" aria-pressed="${a === sel}" aria-label="${a}"><img src="${spriteURL(a, 8)}" alt=""></button>`).join('')}</div>`;
+}
+function playerSheet(first) {
+  const list = players.map((p) => `<button class="pl ${p.id === curId ? 'cur' : ''}" data-pid="${p.id}"><img src="${spriteURL(p.av, 8)}" alt=""><span>${esc(p.name)}</span></button>`).join('');
+  const canAdd = players.length < 4;
+  openSheet(`
+    ${first ? `<img class="moth" src="${spriteURL('moth', 8)}" alt="">` : ''}
+    <h3>${first ? 'Who’s colouring?' : 'Switch player'}</h3>
+    <p>${first ? 'Each player gets their own pictures and progress.' : 'Pick who is colouring now.'}</p>
+    ${list ? `<div class="players">${list}</div>` : ''}
+    ${canAdd ? `<div class="sect">${players.length ? 'Add a player' : 'Your name'}</div>
+      <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
+      ${avatarPicker(AVATARS[players.length % AVATARS.length])}
+      <button class="btn pri" id="padd">${ICON('plus')}${players.length ? 'Add player' : 'Start colouring'}</button>` : ''}
+    ${first && !players.length ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
+  `, (s) => {
+    s.querySelectorAll('.pl').forEach((b) => b.addEventListener('click', () => { curId = b.dataset.pid; savePlayers(); closeSheet(); renderHome(); }));
+    s.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+    const add = (name) => {
+      const av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || 'fox';
+      const p = { id: Math.random().toString(36).slice(2, 8), name: (name || '').trim().slice(0, 16) || `Player ${players.length + 1}`, av };
+      players.push(p); curId = p.id; savePlayers(); closeSheet(); renderHome();
+    };
+    const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
+    const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
+    const k = s.querySelector('#pskip'); if (k) k.addEventListener('click', () => add(''));
+  }, { lock: first && !players.length });
+}
+
+// ============================================================ settings sheet
+function settingsSheet() {
+  const p = player();
+  const tog = (id, on, label, sub) => `<div class="set"><div>${label}<small>${sub}</small></div><button class="tog" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}"></button></div>`;
+  openSheet(`
+    <h3>Settings</h3>
+    ${tog('s-sound', settings.sound, 'Sounds', 'Little pops while you colour')}
+    ${tog('s-big', settings.big, 'Big numbers', 'Easier to read')}
+    ${tog('s-calm', settings.calm, 'Calm mode', 'No confetti or moving camera')}
+    <div class="sect">For grown-ups</div>
+    <p style="text-align:left;margin:6px 0 0">${store.ok ? 'Progress is saved on this device only. Adding Tilemoth to the Home Screen helps keep it safe, since Safari can clear website data that isn’t used for a while.' : 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'}</p>
+    <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
+    <div id="s-box"></div>
+    ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
+    <div class="row2"><button class="btn" id="s-rename">Rename</button><button class="btn warn" id="s-reset">Clear progress</button></div>
+    ${players.length > 1 ? '<button class="btn warn" id="s-remove">Remove this player</button>' : ''}` : ''}
+    ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
+    <button class="btn pri" id="s-close">Done</button>
+  `, (s) => {
+    const dp = s.querySelector('#s-delpic');
+    if (dp) armed(dp, 'Tap again to delete', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
+    const bindTog = (id, key, after) => s.querySelector('#' + id).addEventListener('click', (e) => {
+      settings[key] = !settings[key]; e.currentTarget.setAttribute('aria-checked', settings[key]); saveSettings(); after && after();
+    });
+    bindTog('s-sound', 'sound', () => { muteUI(); settings.sound && sound.unlock(); });
+    bindTog('s-big', 'big', () => G && requestDraw());
+    bindTog('s-calm', 'calm', () => document.documentElement.classList.toggle('calm', settings.calm));
+    s.querySelector('#s-close').addEventListener('click', closeSheet);
+    s.querySelector('#s-backup').addEventListener('click', () => {
+      G && flushSave();
+      const data = {}; store.keys().forEach((k) => (data[k] = store.get(k)));
+      const code = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
+      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Copy this code and keep it somewhere safe. Paste it into Restore on any device.</p><textarea id="s-code" readonly aria-label="Backup code">${code}</textarea><button class="btn" id="s-copy">Copy code</button>`;
+      s.querySelector('#s-copy').addEventListener('click', async () => {
+        const ta = s.querySelector('#s-code');
+        try { await navigator.clipboard.writeText(ta.value); toast('Backup code copied'); } catch (e) { ta.select(); toast('Select the code and copy it'); }
+      });
+    });
+    s.querySelector('#s-restore').addEventListener('click', () => {
+      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Paste a backup code. This replaces the progress on this device.</p><textarea id="s-in" aria-label="Paste backup code"></textarea><button class="btn pri" id="s-go">Restore progress</button>`;
+      s.querySelector('#s-go').addEventListener('click', () => {
+        try {
+          const data = JSON.parse(decodeURIComponent(escape(atob(s.querySelector('#s-in').value.trim()))));
+          if (!data || typeof data !== 'object' || !data['tm:players']) throw 0;
+          store.keys().forEach((k) => store.del(k));
+          Object.keys(data).forEach((k) => { if (k.startsWith('tm:') && typeof data[k] === 'string') store.set(k, data[k]); });
+          players = jget('tm:players', []); curId = store.get('tm:cur');
+          Object.assign(settings, jget('tm:settings', {}));
+          closeSheet(); go(''); renderHome(); toast('Progress restored');
+        } catch (e) { toast('That code didn’t work. Check it was copied in full.'); }
+      });
+    });
+    const rn = s.querySelector('#s-rename');
+    if (rn) rn.addEventListener('click', () => {
+      s.querySelector('#s-box').innerHTML = `<div class="sect">New name</div><input type="text" id="s-nm" maxlength="16" value="${esc(p.name)}" aria-label="New name">${avatarPicker(p.av)}<button class="btn pri" id="s-save">Save</button>`;
+      const box = s.querySelector('#s-box');
+      box.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => box.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+      box.querySelector('#s-save').addEventListener('click', () => {
+        p.name = box.querySelector('#s-nm').value.trim().slice(0, 16) || p.name;
+        p.av = box.querySelector('.av[aria-pressed=true]').dataset.av; savePlayers(); renderHome(); closeSheet();
+      });
+    });
+    const rs = s.querySelector('#s-reset');
+    if (rs) armed(rs, 'Tap again to clear', () => {
+      PICS.forEach((pic) => store.del(pkey(pic.id))); if (G) openPicture(G.pic.id, true); closeSheet(); renderHome(); toast('Progress cleared for ' + p.name);
+    });
+    const rm = s.querySelector('#s-remove');
+    if (rm) armed(rm, 'Tap again to remove', () => {
+      PICS.forEach((pic) => store.del(pkey(pic.id)));
+      store.del('tm:u:' + p.id);
+      players = players.filter((x) => x.id !== p.id); curId = players[0].id; savePlayers(); closeSheet(); go(''); renderHome();
+    });
+  });
+}
+
+// ============================================================ home / gallery
+function thumb(pic, order, w = pic.w, h = pic.h) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); if (!x) return c;
+  const img = x.createImageData(w, h), filled = new Uint8Array(pic.cells.length);
+  order.forEach((i) => (filled[i] = 1));
+  const tints = pic.colors.map((col) => rgb(mix(col, '#ffffff', 0.68))), full = pic.colors.map(rgb);
+  for (let i = 0; i < pic.cells.length; i++) {
+    const k = pic.cells[i]; if (k < 0) continue;
+    const v = filled[i] ? full[k] : tints[k];
+    img.data.set([v[0], v[1], v[2], 255], i * 4);
+  }
+  x.putImageData(img, 0, 0); return c;
+}
+const dominant = (pic) => pic.colors[0];
+function renderHome() {
+  syncUser();
+  const p = player();
+  const who = $('who');
+  who.style.display = p ? '' : 'none';
+  if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.querySelector('span').textContent = p.name; }
+  // continue card
+  let best = null;
+  const prog = {};
+  PICS.forEach((pic) => { prog[pic.id] = loadProgress(pic); const g = prog[pic.id]; if (!g.done && g.order.length && (!best || g.t > prog[best.id].t)) best = pic; });
+  const cont = $('cont'); cont.innerHTML = '';
+  if (best) {
+    const g = prog[best.id], pct = Math.floor((g.order.length / paintable(best)) * 100);
+    cont.innerHTML = `<button class="continue" data-id="${best.id}"><div class="th" style="background:${mix(dominant(best), '#ffffff', 0.78)}"></div><div style="flex:1"><small>Keep going</small><b>${esc(best.name)}</b><div class="bar"><i style="width:${pct}%"></i></div></div><span class="go">${pct}%</span></button>`;
+    cont.querySelector('.th').appendChild(thumb(best, g.order));
+  }
+  // gallery
+  const gal = $('gal'); gal.innerHTML = '';
+  TIERS.forEach((t, ti) => {
+    const pics = PICS.filter((p) => p.tier === ti);
+    const sec = document.createElement('section');
+    sec.style.setProperty('--tc', t.c);
+    sec.innerHTML = `<div class="tier"><h2>${t.name}</h2><span>${t.sub}</span></div><div class="grid"></div>`;
+    const grid = sec.querySelector('.grid');
+    if (ti === 4) grid.insertAdjacentHTML('beforeend', `<button class="card make" id="mk" aria-label="Make a picture from a photo"><div class="th">${ICON('photo')}</div><div class="meta"><b>From a photo</b><small>Turn any photo into a picture</small></div></button>`);
+    pics.forEach((pic) => {
+      const g = prog[pic.id], n = g.order.length, tot = paintable(pic);
+      const b = document.createElement('button');
+      b.className = 'card'; b.dataset.id = pic.id; b.style.setProperty('--tc', t.c);
+      const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
+      b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
+      b.innerHTML = `<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
+      b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
+      grid.appendChild(b);
+    });
+    gal.appendChild(sec);
+  });
+}
+$('home').addEventListener('click', (e) => { if (e.target.closest('#mk')) { $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); go(b.dataset.id); } });
+$('who').addEventListener('click', () => playerSheet(false));
+$('gear').addEventListener('click', settingsSheet);
+$('gear2').addEventListener('click', settingsSheet);
+
+// header mosaic strip from every picture's palette
+(() => { const cols = BASE.flatMap((p) => p.colors.slice(0, 3)); $('mosaic').innerHTML = cols.map((c) => `<i style="background:${c}"></i>`).join(''); })();
+
+// ============================================================ play state
+let G = null; // current game
+const cv = $('cv'), stage = $('stage');
+let ctx = null, dpr = 1, VW = 0, VH = 0;
+const view = { s: 20, ox: 0, oy: 0 };
+let saveTimer = 0;
+
+function openPicture(id, fresh) {
+  const pic = picById(id); if (!pic) return go('');
+  if (G && G.pic.id !== id) flushSave();
+  const prog = fresh ? { order: [], done: false } : loadProgress(pic);
+  const n = pic.cells.length;
+  const filled = new Uint8Array(n);
+  prog.order.forEach((i) => (filled[i] = 1));
+  const remain = pic.counts.slice();
+  prog.order.forEach((i) => remain[pic.cells[i]]--);
+  G = {
+    pic, filled, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
+    sel: 0, greys: pic.colors.map(grey), anims: [], ring: null, hold: null, gridA: 1, replay: null, brush: null, sparks: [], stroke: [],
+    art: document.createElement('canvas'), dirty: true, lastFind: -1,
+  };
+  if (G.left === 0) G.done = true;
+  G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
+  G.sel = Math.max(0, remain.findIndex((r) => r > 0));
+  rebuildArt();
+  $('ptitle').textContent = pic.name;
+  buildSwatches(); updateProgressUI();
+  $('saved').style.opacity = 0;
+  show('play');
+  resize();
+  if (G.done) { G.gridA = 0; fitView(); requestDraw(); finishSheet(false); }
+  else openView();
+}
+function rebuildArt() {
+  const { pic, actx } = G; if (!actx) return;
+  const img = actx.createImageData(pic.w, pic.h);
+  const full = pic.colors.map(rgb), gr = G.greys.map(rgb);
+  for (let i = 0; i < pic.cells.length; i++) {
+    const k = pic.cells[i]; if (k < 0) continue;
+    const v = G.filled[i] ? full[k] : gr[k];
+    img.data.set([v[0], v[1], v[2], 255], i * 4);
+  }
+  actx.putImageData(img, 0, 0);
+}
+function paintArtCell(i, filled) {
+  const { pic, actx } = G; if (!actx) return;
+  actx.fillStyle = filled ? pic.colors[pic.cells[i]] : G.greys[pic.cells[i]];
+  actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
+}
+
+// ============================================================ swatches
+function buildSwatches() {
+  const { pic } = G;
+  $('sw').classList.toggle('many', pic.colors.length > 16);
+  $('sw').innerHTML = pic.colors.map((c, k) => `<button class="s" data-k="${k}" style="background:${c};color:${inkOn(c)}" aria-label="${k + 1}, ${esc(pic.names[k])}"></button>`).join('');
+  updateSwatches(true);
+}
+function updateSwatches(scroll) {
+  const { pic } = G;
+  $('sw').querySelectorAll('.s').forEach((b) => {
+    const k = +b.dataset.k, r = G.remain[k], done = r === 0;
+    const was = b.classList.contains('done');
+    b.classList.toggle('done', done); b.classList.toggle('sel', k === G.sel && !done);
+    // a finished colour shows its tick for a moment, then leaves the palette so the rest are easy to reach
+    if (!done) b.classList.remove('gone');
+    else if (!was && G.left > 0 && !calm()) setTimeout(() => b.classList.contains('done') && b.classList.add('gone'), 700);
+    else b.classList.add('gone');
+    b.disabled = done; b.setAttribute('aria-pressed', k === G.sel);
+    const pct = 100 - (r / pic.counts[k]) * 100;
+    b.innerHTML = done ? ICON('check') : `${k + 1}<span class="p"><i style="width:${pct}%"></i></span>${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
+  });
+  const c = pic.colors[G.sel], r = G.remain[G.sel];
+  $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `<i style="background:${c}"></i>${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
+  if (scroll) { const s = $('sw').querySelector(`[data-k="${G.sel}"]`); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
+}
+$('sw').addEventListener('click', (e) => {
+  const b = e.target.closest('.s'); if (!b || b.disabled) return;
+  sound.unlock(); G.sel = +b.dataset.k; updateSwatches(true); requestDraw();
+});
+function wiggle(k) {
+  const b = $('sw').querySelector(`[data-k="${k}"]`); if (!b) return;
+  b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+}
+function updateProgressUI() {
+  const tot = paintable(G.pic), pct = Math.floor(((tot - G.left) / tot) * 100);
+  $('pbar').style.width = pct + '%'; $('ppct').textContent = pct + '%';
+}
+
+// ============================================================ filling
+let strokeN = 0;
+let bucketOn = false;
+$('bucket').addEventListener('click', () => { bucketOn = !bucketOn; $('bucket').setAttribute('aria-pressed', bucketOn); toast(bucketOn ? 'Bucket on: one tap fills a whole patch' : 'Bucket off'); });
+function fillCell(i, animate = true) {
+  if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
+  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--;
+  paintArtCell(i, true);
+  if (animate && !calm()) G.anims.push({ i, t: now() });
+  G.stroke.push(i);
+  sound.tick(strokeN++);
+  return true;
+}
+function afterFill() {
+  updateProgressUI(); scheduleSave();
+  // a few sparkles twinkle over what was just painted
+  if (!calm() && G.stroke.length) {
+    const st = G.stroke, n = Math.min(st.length > 3 ? 5 : 2, st.length), t = now();
+    for (let k = 0; k < n; k++) G.sparks.push({ i: st[(Math.random() * st.length) | 0], t: t + k * 90, r: 0.3 + Math.random() * 0.25 });
+  }
+  G.stroke = [];
+  if (G.remain[G.sel] === 0) {
+    if (G.left === 0) return complete();
+    sound.chord();
+    // auto-advance to the next unfinished colour
+    const n = G.pic.colors.length;
+    for (let d = 1; d <= n; d++) { const k = (G.sel + d) % n; if (G.remain[k] > 0) { G.sel = k; break; } }
+    updateSwatches(true);
+  } else updateSwatches(false);
+  requestDraw();
+}
+function floodFrom(i, cap = 60) {
+  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length), q = [i]; seen[i] = 1;
+  let n = 0, qi = 0;
+  while (qi < q.length && n < cap) {
+    const c = q[qi++];
+    if (!G.filled[c] && fillCell(c, false)) n++;
+    const x = c % W, y = (c / W) | 0;
+    for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+      if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
+      const j = ny * W + nx; if (seen[j] || pic.cells[j] !== G.sel) continue;
+      seen[j] = 1; q.push(j);
+    }
+  }
+  if (!calm()) G.anims.push({ flood: i, t: now() });
+  return n;
+}
+
+// ============================================================ save
+function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 500); }
+function flushSave() {
+  clearTimeout(saveTimer); saveTimer = 0;
+  if (!G || !player()) return;
+  const ok = saveProgress(G.pic, G.order, G.done);
+  const s = $('saved');
+  if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
+}
+
+// ============================================================ view
+function resize() {
+  const r = stage.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const big = Math.min(innerWidth, innerHeight) >= 700;
+  dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 3);
+  const cx = G ? (VW / 2 - view.ox) / view.s : 0, cy = G ? (VH / 2 - view.oy) / view.s : 0, had = VW > 0;
+  VW = r.width; VH = r.height;
+  cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
+  ctx = cv.getContext('2d');
+  if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
+  requestDraw();
+}
+const fitScale = () => Math.min((VW - 40) / G.pic.w, (VH - 40) / G.pic.h);
+const minScale = () => Math.min(fitScale() * 0.85, 6);
+const maxScale = () => Math.max(64, fitScale());
+function fitView() { const s = fitScale(); view.s = s; view.ox = (VW - G.pic.w * s) / 2; view.oy = (VH - G.pic.h * s) / 2; }
+function clampView() {
+  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 80;
+  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - m, m);
+  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, VH - H - m, m);
+}
+function zoomAt(s, px, py) {
+  s = clamp(s, minScale(), maxScale());
+  const wx = (px - view.ox) / view.s, wy = (py - view.oy) / view.s;
+  view.s = s; view.ox = px - wx * s; view.oy = py - wy * s; clampView(); requestDraw();
+}
+function centreOn(cx, cy, s, animate) {
+  const tgt = { s, ox: VW / 2 - (cx + 0.5) * s, oy: VH / 2 - (cy + 0.5) * s };
+  if (!animate || calm()) { Object.assign(view, tgt); clampView(); requestDraw(); return; }
+  G.cam = { from: { ...view }, to: tgt, t: now(), dur: 320 };
+  requestDraw();
+}
+function largestPatch(k) {
+  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length);
+  let best = null, bestN = 0;
+  for (let i = 0; i < pic.cells.length; i++) {
+    if (seen[i] || pic.cells[i] !== k || G.filled[i]) continue;
+    const q = [i]; seen[i] = 1; let n = 0, sx = 0, sy = 0;
+    while (q.length) {
+      const c = q.pop(); n++; sx += c % W; sy += (c / W) | 0;
+      const x = c % W, y = (c / W) | 0;
+      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
+        if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
+        const j = ny * W + nx; if (seen[j] || pic.cells[j] !== k || G.filled[j]) continue; seen[j] = 1; q.push(j);
+      }
+    }
+    if (n > bestN) { bestN = n; best = [sx / n, sy / n]; }
+  }
+  return best;
+}
+function openView() {
+  const f = fitScale();
+  if (f >= 16) { fitView(); requestDraw(); return; }
+  const p = largestPatch(G.sel) || [G.pic.w / 2, G.pic.h / 2];
+  centreOn(p[0], p[1], Math.max(20, f), false);
+}
+
+// ============================================================ find
+function findNext() {
+  if (!G || G.left === 0) return;
+  sound.unlock();
+  const all = G.left <= 5;
+  const cand = [];
+  for (let i = 0; i < G.pic.cells.length; i++) if (!G.filled[i] && G.pic.cells[i] >= 0 && (all || G.pic.cells[i] === G.sel)) cand.push(i);
+  if (!cand.length) return;
+  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s;
+  const vis = (i) => { const x = (i % W) * view.s + view.ox, y = ((i / W) | 0) * view.s + view.oy; return x > 0 && y > 0 && x + view.s < VW && y + view.s < VH && view.s >= 14; };
+  let pool = cand.filter((i) => !vis(i) && i !== G.lastFind);
+  if (!pool.length) pool = cand.filter((i) => i !== G.lastFind);
+  if (!pool.length) pool = cand;
+  pool.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+  const i = pool[0]; G.lastFind = i;
+  if (G.pic.cells[i] !== G.sel) { G.sel = G.pic.cells[i]; updateSwatches(true); }
+  centreOn(i % W, (i / W) | 0, Math.max(view.s, 28), true);
+  G.ring = { i, t: now() + (calm() ? 0 : 320) };
+  requestDraw();
+}
+$('find').addEventListener('click', findNext);
+$('fit').addEventListener('click', () => { if (!G) return; const s = fitScale(); centreOn(G.pic.w / 2 - 0.5, G.pic.h / 2 - 0.5, s, true); });
+$('back').addEventListener('click', () => { flushSave(); go(''); });
+// quick sound switch beside settings, so a parent can hush it mid-picture
+function muteUI() { const b = $('mute'); b.innerHTML = ICON(settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', !settings.sound); b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }
+$('mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); muteUI(); if (settings.sound) sound.unlock(); toast(settings.sound ? 'Sound on' : 'Sound off'); });
+muteUI();
+
+// ============================================================ drawing
+let rafId = 0;
+function requestDraw() { if (!rafId) rafId = requestAnimationFrame(draw); }
+const glyphCache = new Map();
+let glyphFont = '';
+function glyph(num, px, style) {
+  const key = `${num}|${px}|${style}`;
+  let g = glyphCache.get(key); if (g) return g;
+  if (glyphCache.size > 400) glyphCache.clear();
+  g = document.createElement('canvas');
+  const size = Math.ceil(px * 1.6); g.width = g.height = size;
+  const x = g.getContext('2d'); if (!x) return g;
+  if (!glyphFont) { const f = getComputedStyle(document.body).fontFamily || ''; glyphFont = f && !f.includes('var(') ? f : 'ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif'; }
+  x.textAlign = 'center'; x.textBaseline = 'middle';
+  // like the popular apps: the chosen number bold and near black, the rest light and mid grey
+  if (style === 'hl') { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#141218'; }
+  else { x.font = `500 ${px}px ${glyphFont}`; x.fillStyle = '#807d86'; }
+  x.fillText(String(num), size / 2, size / 2 + px * 0.04);
+  glyphCache.set(key, g); return g;
+}
+function draw() {
+  rafId = 0;
+  if (!G || !ctx) return;
+  const t = now(); let more = false;
+  if (G.cam) {
+    const k = clamp((t - G.cam.t) / G.cam.dur, 0, 1), e = 1 - (1 - k) ** 3;
+    ['s', 'ox', 'oy'].forEach((p) => (view[p] = G.cam.from[p] + (G.cam.to[p] - G.cam.from[p]) * e));
+    if (k >= 1) { G.cam = null; clampView(); } else more = true;
+  }
+  if (G.replay) more = stepReplay(t) || more;
+  const { pic } = G, s = view.s, W = pic.w, H = pic.h;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da';
+  ctx.fillRect(0, 0, VW, VH);
+  const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
+  const pw = W * s, ph = H * s;
+  // paper card
+  ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+  ctx.fillStyle = '#ffffff'; roundRect(ox - 8, oy - 8, pw + 16, ph + 16, 12); ctx.fill(); ctx.restore();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(G.art, ox, oy, pw, ph);
+  // visible range
+  const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
+  const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
+  // pop animation for freshly filled cells
+  if (G.anims.length) {
+    G.anims = G.anims.filter((a) => t - a.t < 220);
+    for (const a of G.anims) {
+      if (a.flood !== undefined) continue;
+      const k = clamp((t - a.t) / 160, 0, 1), sc = 0.55 + 0.45 * (1 - (1 - k) ** 2) + Math.sin(k * Math.PI) * 0.12;
+      const cx = a.i % W, cy = (a.i / W) | 0;
+      ctx.fillStyle = G.greys[pic.cells[a.i]]; ctx.fillRect(ox + cx * s, oy + cy * s, s, s);
+      ctx.fillStyle = pic.colors[pic.cells[a.i]];
+      const d = (s * sc); ctx.fillRect(ox + cx * s + (s - d) / 2, oy + cy * s + (s - d) / 2, d, d);
+    }
+    if (G.anims.length) more = true;
+  }
+  // grid lines
+  if (s >= 7 && G.gridA > 0) {
+    ctx.globalAlpha = G.gridA;
+    // hairlines only round unpainted tiles; painted colour reads as one flat area, as in the popular apps
+    ctx.strokeStyle = 'rgba(40,36,48,.11)'; ctx.lineWidth = 1 / dpr; ctx.beginPath();
+    const snap = (v) => Math.round(v * dpr) / dpr + 0.5 / dpr, un = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !G.filled[y * W + x] && pic.cells[y * W + x] >= 0;
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      const a = un(x, y), l = un(x - 1, y), u = un(x, y - 1);
+      if (a || l) { const X = snap(ox + x * s); ctx.moveTo(X, oy + y * s); ctx.lineTo(X, oy + (y + 1) * s); }
+      if (a || u) { const Y = snap(oy + y * s); ctx.moveTo(ox + x * s, Y); ctx.lineTo(ox + (x + 1) * s, Y); }
+    }
+    ctx.stroke(); ctx.globalAlpha = 1;
+  }
+  if (G.left > 0 && !G.replay) {
+    // highlight cells of the selected number
+    const hl = [];
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) hl.push(i); }
+    // soft shade on the cells of the selected number, like most pixel colour-by-number apps
+    ctx.fillStyle = 'rgba(16,12,24,.22)';
+    for (const i of hl) ctx.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s);
+    // numbers
+    const minS = settings.big ? 12 : 14;
+    if (s >= minS) {
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
+        const two = k >= 9, f = settings.big ? (two ? 0.64 : 0.78) : (two ? 0.52 : 0.64);
+        const px = Math.round(Math.min(s * f, 30) * dpr) / dpr;
+        const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
+        const sz = g.width / dpr;
+        ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
+      }
+    }
+  }
+  // sparkles over freshly painted cells
+  if (G.sparks.length) {
+    G.sparks = G.sparks.filter((p) => t - p.t < 650);
+    for (const p of G.sparks) {
+      const k = (t - p.t) / 650; if (k < 0) continue;
+      const a = Math.sin(k * Math.PI), r = s * p.r * (0.6 + 0.8 * a) + 2;
+      const cx = ox + (p.i % W + 0.62) * s, cy = oy + (((p.i / W) | 0) + 0.38) * s;
+      ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath();
+      ctx.moveTo(cx, cy - r); ctx.quadraticCurveTo(cx, cy, cx + r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy + r); ctx.quadraticCurveTo(cx, cy, cx - r, cy); ctx.quadraticCurveTo(cx, cy, cx, cy - r); ctx.fill();
+    }
+    ctx.globalAlpha = 1; if (G.sparks.length) more = true;
+  }
+  // brush ring: follows the finger while painting, in the colour being painted
+  if (G.brush) {
+    const b = G.brush, k = b.up ? clamp((t - b.up) / 300, 0, 1) : 0;
+    if (k < 1) {
+      const r = clamp(s * 0.9, 22, 34) * (1 + k * 0.35);
+      ctx.globalAlpha = 1 - k; ctx.lineWidth = 7; ctx.strokeStyle = 'rgba(42,36,51,.35)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, r, 0, 7); ctx.stroke();
+      ctx.lineWidth = 5; ctx.strokeStyle = pic.colors[b.k]; ctx.stroke();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = '#ffffff'; ctx.beginPath(); ctx.arc(b.x, b.y, r - 3.5, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.x, b.y, 3, 0, 7); ctx.fillStyle = pic.colors[b.k]; ctx.fill(); ctx.stroke();
+      ctx.globalAlpha = 1; if (b.up) more = true;
+    } else G.brush = null;
+  }
+  // hold-to-fill ring
+  if (G.hold && G.hold.show) {
+    const k = clamp((t - G.hold.t - 150) / 300, 0, 1);
+    ctx.strokeStyle = '#2f6bff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(G.hold.x, G.hold.y, 34, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+    if (k < 1) more = true;
+  }
+  // find ring
+  if (G.ring) {
+    const k = (t - G.ring.t) / 1100;
+    if (k < 1) {
+      if (k >= 0) {
+        const cx = ox + (G.ring.i % W + 0.5) * s, cy = oy + (((G.ring.i / W) | 0) + 0.5) * s;
+        const r = s * 0.7 + 26 * (1 - ((k * 2) % 1));
+        ctx.strokeStyle = 'rgba(47,107,255,' + (0.9 - 0.5 * ((k * 2) % 1)) + ')'; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+      }
+      more = true;
+    } else G.ring = null;
+  }
+  // wrong-tap nudge
+  if (G.nope) {
+    const k = (t - G.nope.t) / 260;
+    if (k < 1) {
+      const dx = Math.sin(k * Math.PI * 4) * 3 * (1 - k);
+      ctx.strokeStyle = 'rgba(42,36,51,.55)'; ctx.lineWidth = 2;
+      ctx.strokeRect(ox + (G.nope.i % W) * s + dx + 1, oy + ((G.nope.i / W) | 0) * s + 1, s - 2, s - 2);
+      more = true;
+    } else G.nope = null;
+  }
+  if (G.gridFade) {
+    const k = clamp((t - G.gridFade) / 600, 0, 1); G.gridA = 1 - k;
+    if (k < 1) more = true; else G.gridFade = 0;
+  }
+  if (more) requestDraw();
+}
+function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
+
+// ============================================================ input
+const ptrs = new Map();
+let mode = null; // 'paint' | 'pending' | 'pan' | 'pinch'
+let gest = null;
+const local = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+const cellAt = (x, y) => {
+  const cx = Math.floor((x - view.ox) / view.s), cy = Math.floor((y - view.oy) / view.s);
+  if (cx < 0 || cy < 0 || cx >= G.pic.w || cy >= G.pic.h) return -1;
+  return cy * G.pic.w + cx;
+};
+const matches = (i) => i >= 0 && !G.filled[i] && G.pic.cells[i] === G.sel;
+function snapCell(x, y, radius = 22) {
+  const r = Math.ceil(radius / view.s), c0 = Math.floor((x - view.ox) / view.s), r0 = Math.floor((y - view.oy) / view.s);
+  let best = -1, bd = Infinity;
+  for (let cy = r0 - r; cy <= r0 + r; cy++) for (let cx = c0 - r; cx <= c0 + r; cx++) {
+    if (cx < 0 || cy < 0 || cx >= G.pic.w || cy >= G.pic.h) continue;
+    const i = cy * G.pic.w + cx; if (!matches(i)) continue;
+    const px = clamp(x, view.ox + cx * view.s, view.ox + (cx + 1) * view.s), py = clamp(y, view.oy + cy * view.s, view.oy + (cy + 1) * view.s);
+    const d = Math.hypot(px - x, py - y); if (d <= radius && d < bd) { bd = d; best = i; }
+  }
+  return best;
+}
+function paintLine(a, b) {
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (view.s / 3)));
+  let any = false;
+  for (let k = 1; k <= steps; k++) {
+    const i = cellAt(a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps);
+    if (matches(i) && fillCell(i)) any = true;
+  }
+  return any;
+}
+function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (G) G.hold = null; }
+function startPinch() {
+  cancelHold();
+  const [a, b] = [...ptrs.values()];
+  mode = 'pinch';
+  gest = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s0: view.s, ox0: view.ox, oy0: view.oy };
+}
+cv.addEventListener('pointerdown', (e) => {
+  if (!G) return;
+  if (G.replay) { e.preventDefault(); G.replay.t = -1e9; requestDraw(); return; } // a tap skips to the end of the replay
+  e.preventDefault();
+  try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+  const p = local(e); ptrs.set(e.pointerId, p);
+  G.cam = null;
+  if (ptrs.size === 2) { G.brush = null; if ((mode === 'paint' && gest.n) || mode === 'bucket') afterFill(); startPinch(); return; }
+  if (ptrs.size > 2) return;
+  strokeN = 0;
+  const i = cellAt(p.x, p.y);
+  if (bucketOn && G.left > 0 && matches(i)) {
+    mode = 'bucket'; strokeN = 0; floodFrom(i, 1e6); gest = {}; requestDraw(); return;
+  }
+  if (G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+    mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
+    if (matches(i) && fillCell(i)) gest.n++;
+    updateProgressUI(); requestDraw();
+    gest.holdT = setTimeout(() => {
+      if (mode !== 'paint') return;
+      const n = floodFrom(gest.i); gest.n += n; G.hold = null; gest.holdT = 0;
+      if (n) afterFill(); else requestDraw();
+    }, 450);
+    setTimeout(() => { if (mode === 'paint' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 150);
+  } else {
+    mode = 'pending'; gest = { start: p, last: p, i };
+  }
+});
+cv.addEventListener('pointermove', (e) => {
+  if (!ptrs.has(e.pointerId) || !G) return;
+  const p = local(e); ptrs.set(e.pointerId, p);
+  if (mode === 'pinch' && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = clamp(gest.s0 * (d / gest.d0), minScale(), maxScale());
+    const wx = (gest.m0.x - gest.ox0) / gest.s0, wy = (gest.m0.y - gest.oy0) / gest.s0;
+    view.s = s; view.ox = m.x - wx * s; view.oy = m.y - wy * s; clampView(); requestDraw();
+  } else if (mode === 'paint') {
+    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) cancelHold();
+    if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); }
+    if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } requestDraw();
+    gest.last = p;
+  } else if (mode === 'pending') {
+    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { mode = 'pan'; gest.last = p; }
+  } else if (mode === 'pan') {
+    view.ox += p.x - gest.last.x; view.oy += p.y - gest.last.y; gest.last = p; clampView(); requestDraw();
+  }
+});
+function endPointer(e, cancelled) {
+  if (!ptrs.has(e.pointerId) || !G) return;
+  ptrs.delete(e.pointerId);
+  if (!cancelled) sound.unlock();
+  if (mode === 'pinch') {
+    if (ptrs.size === 1) { const p = [...ptrs.values()][0]; mode = 'pan'; gest = { last: p, start: p }; }
+    else if (!ptrs.size) mode = null;
+    return;
+  }
+  if (ptrs.size) return;
+  if (mode === 'bucket') afterFill();
+  else if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0) {
+    const p = gest.start, i = snapCell(p.x, p.y);
+    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (bucketOn) floodFrom(i, 1e6); else fillCell(i); afterFill(); }
+    else {
+      const c = gest.i;
+      if (c >= 0 && !G.filled[c] && G.pic.cells[c] >= 0) { G.nope = { i: c, t: now() }; wiggle(G.pic.cells[c]); sound.nope(); requestDraw(); }
+    }
+  }
+  mode = null; gest = null;
+}
+cv.addEventListener('pointerup', (e) => endPointer(e, false));
+cv.addEventListener('pointercancel', (e) => endPointer(e, true));
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+cv.addEventListener('wheel', (e) => {
+  if (!G) return; e.preventDefault();
+  const p = local(e);
+  if (e.ctrlKey || Math.abs(e.deltaY) > Math.abs(e.deltaX) * 2 && !e.shiftKey) zoomAt(view.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0025)), p.x, p.y);
+  else { view.ox -= e.deltaX; view.oy -= e.deltaY; clampView(); requestDraw(); }
+}, { passive: false });
+addEventListener('keydown', (e) => {
+  if (!G || !$('play').classList.contains('on') || $('veil').classList.contains('on')) return;
+  if (/^[1-9]$/.test(e.key)) { const k = +e.key - 1; if (G.remain[k] > 0) { G.sel = k; updateSwatches(true); requestDraw(); } }
+  else if (e.key === 'f') findNext();
+  else if (e.key === '+' || e.key === '=') zoomAt(view.s * 1.25, VW / 2, VH / 2);
+  else if (e.key === '-') zoomAt(view.s / 1.25, VW / 2, VH / 2);
+});
+if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) resize(); }).observe(stage);
+else addEventListener('resize', () => G && resize());
+
+// ============================================================ completion, replay, confetti
+function complete() {
+  G.done = true; flushSave(); updateSwatches(false); updateProgressUI();
+  sound.fanfare();
+  const s = fitScale(); centreOn(G.pic.w / 2 - 0.5, G.pic.h / 2 - 0.5, s, true);
+  G.gridFade = now(); requestDraw();
+  if (calm()) { setTimeout(() => { if (G && G.done && $('play').classList.contains('on')) finishSheet(true); }, 300); return; }
+  confetti(G.pic.colors);
+  // then the whole picture paints itself again, start to finish, before the finished sheet
+  const pic = G.pic;
+  setTimeout(() => { if (G && G.pic === pic && G.done && $('play').classList.contains('on') && !$('veil').classList.contains('on')) startReplay(true); }, 1100);
+}
+function finishedPNG(pic) {
+  const S = Math.max(8, Math.min(24, Math.floor(720 / Math.max(pic.w, pic.h))));
+  const c = document.createElement('canvas'); c.width = pic.w * S; c.height = pic.h * S;
+  const x = c.getContext('2d'); if (!x) return '';
+  x.imageSmoothingEnabled = false;
+  const t = thumb(pic, [...Array(pic.cells.length).keys()]);
+  x.drawImage(t, 0, 0, c.width, c.height);
+  try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+}
+function nextPicture() {
+  const i = PICS.indexOf(G.pic);
+  for (let d = 1; d <= PICS.length; d++) { const p = PICS[(i + d) % PICS.length]; if (!loadProgress(p).done) return p; }
+  return null;
+}
+function finishSheet(fresh) {
+  const pic = G.pic, nx = nextPicture(), url = finishedPNG(pic);
+  openSheet(`
+    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <h3>${fresh ? 'You finished ' : ''}${esc(pic.name)}${fresh ? '!' : ''}</h3>
+    ${url ? `<img class="done-art" src="${url}" alt="${esc(pic.name)}, finished">
+    <p class="hint">Press and hold the picture to save it.</p>` : ''}
+    ${nx ? `<button class="btn pri" id="d-next">Next: ${esc(nx.name)} ${ICON('next')}</button>` : ''}
+    <div class="row2"><button class="btn" id="d-replay">${ICON('replay')}Replay</button><button class="btn" id="d-home">${ICON('grid')}Pictures</button></div>
+    <button class="btn" id="d-again">Colour it again</button>
+  `, (s) => {
+    if (nx) s.querySelector('#d-next').addEventListener('click', () => { closeSheet(); go(nx.id); });
+    s.querySelector('#d-home').addEventListener('click', () => { closeSheet(); go(''); });
+    s.querySelector('#d-replay').addEventListener('click', () => { closeSheet(); startReplay(); });
+    armed(s.querySelector('#d-again'), 'Tap again to start over', () => { closeSheet(); store.del(pkey(pic.id)); openPicture(pic.id, true); flushSave(); });
+  });
+}
+function startReplay(fresh) {
+  G.filled.fill(0); rebuildArt(); fitView(); G.gridA = 0; G.brush = null; G.sparks = [];
+  G.replay = { t: now(), k: 0, fresh: !!fresh }; requestDraw();
+}
+function stepReplay(t) {
+  const n = G.order.length, dur = calm() ? 1 : 3000;
+  const target = Math.min(n, Math.ceil(((t - G.replay.t) / dur) * n));
+  while (G.replay.k < target) { const i = G.order[G.replay.k++]; G.filled[i] = 1; paintArtCell(i, true); }
+  if (G.replay.k >= n) { const fresh = G.replay.fresh; G.replay = null; setTimeout(() => G && !$('veil').classList.contains('on') && finishSheet(fresh), 500); return false; }
+  return true;
+}
+function confetti(colors) {
+  const fx = $('fx'), x = fx.getContext('2d'); if (!x) return;
+  const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+  fx.width = w * d; fx.height = h * d;
+  const bits = Array.from({ length: 110 }, () => ({
+    x: w / 2 + (Math.random() - 0.5) * 80, y: h * 0.45, vx: (Math.random() - 0.5) * 14, vy: -Math.random() * 15 - 6,
+    s: 6 + Math.random() * 7, r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.4, c: colors[(Math.random() * colors.length) | 0],
+  }));
+  const t0 = now();
+  const step = () => {
+    const k = (now() - t0) / 1800;
+    x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+    if (k >= 1) return;
+    x.globalAlpha = Math.min(1, (1 - k) * 2);
+    for (const b of bits) {
+      b.vy += 0.45; b.vx *= 0.99; b.x += b.vx; b.y += b.vy; b.r += b.vr;
+      x.save(); x.translate(b.x, b.y); x.rotate(b.r); x.fillStyle = b.c; x.fillRect(-b.s / 2, -b.s / 2, b.s, b.s); x.restore();
+    }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+
+// ============================================================ pictures from photos (made and kept on this device)
+const ukey = () => 'tm:u:' + (player() ? player().id : '');
+let userSig = null;
+function syncUser() {
+  const raw = store.get(ukey()) || '';
+  const sig = ukey() + '|' + raw.length + '|' + raw.slice(-24);
+  if (sig === userSig) return;
+  userSig = sig;
+  let list = []; try { list = JSON.parse(raw || '[]'); } catch (e) {}
+  PICS = BASE.concat(list.map(unpackPic).filter(Boolean));
+}
+function unpackPic(u) {
+  try {
+    const cells = new Int8Array(u.w * u.h);
+    for (let i = 0; i < cells.length; i++) { const ch = u.d[i]; cells[i] = ch === '-' ? -1 : parseInt(ch, 36); }
+    return buildPic(u.id, u.name, u.w, u.h, cells, u.cols);
+  } catch (e) { return null; }
+}
+function buildPic(id, name, w, h, cells, cols) {
+  const counts = cols.map(() => 0);
+  let hash = 0;
+  for (let i = 0; i < cells.length; i++) { if (cells[i] >= 0) counts[cells[i]]++; hash = (hash * 31 + cells[i] + 2) >>> 0; }
+  return { id, name, tier: 4, w, h, cells, colors: cols, names: nameColours(cols), counts, hash: hash.toString(36), user: true };
+}
+function nameColours(cols) {
+  const seen = {};
+  return cols.map((c) => {
+    const [r, g, b] = rgb(c).map((v) => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2, d = mx - mn;
+    const sat = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let hue = 0;
+    if (d) hue = mx === r ? ((g - b) / d + 6) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    hue *= 60;
+    let n;
+    if (sat < 0.14 || d < 0.06) n = l > 0.88 ? 'White' : l > 0.62 ? 'Light grey' : l > 0.32 ? 'Grey' : l > 0.13 ? 'Dark grey' : 'Black';
+    else {
+      n = hue < 14 || hue >= 345 ? 'Red' : hue < 40 ? 'Orange' : hue < 66 ? 'Yellow' : hue < 165 ? 'Green' : hue < 195 ? 'Teal' : hue < 252 ? 'Blue' : hue < 290 ? 'Purple' : 'Pink';
+      if ((n === 'Orange' || n === 'Red' || n === 'Yellow') && l < 0.42 && sat < 0.75) n = 'Brown';
+      if (n === 'Orange' && l > 0.7) n = 'Peach';
+      n = (l > 0.66 ? 'Light ' + n.toLowerCase() : l < 0.34 ? 'Dark ' + n.toLowerCase() : n);
+    }
+    seen[n] = (seen[n] || 0) + 1;
+    return seen[n] > 1 ? `${n} ${seen[n]}` : n;
+  });
+}
+// quantise RGBA pixels to k colours (k-means), tidy lone cells, number colours by size
+function makeFromPixels(data, w, h, k, name, id) {
+  const n = w * h, px = new Float32Array(n * 3), alive = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    let r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
+    alive[i] = data[i * 4 + 3] > 100 ? 1 : 0;
+    const m = (r + g + b) / 3; r = m + (r - m) * 1.18; g = m + (g - m) * 1.18; b = m + (b - m) * 1.18; // a little more colour
+    px[i * 3] = clamp(r, 0, 255); px[i * 3 + 1] = clamp(g, 0, 255); px[i * 3 + 2] = clamp(b, 0, 255);
+  }
+  const live = []; for (let i = 0; i < n; i++) if (alive[i]) live.push(i);
+  if (live.length < 16) return null;
+  // seed centres far apart from each other, so small but distinct colours (eyes, a red ball) keep a number
+  const dist = (i, c) => { const dr = px[i * 3] - c[0], dg = px[i * 3 + 1] - c[1], db = px[i * 3 + 2] - c[2]; return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11; };
+  const mean = [0, 1, 2].map((ch) => live.reduce((a, i) => a + px[i * 3 + ch], 0) / live.length);
+  let C = [mean];
+  const md = new Float32Array(n).fill(Infinity);
+  while (C.length < k) {
+    let best = -1, bd = -1;
+    for (const i of live) { md[i] = Math.min(md[i], dist(i, C[C.length - 1])); if (md[i] > bd) { bd = md[i]; best = i; } }
+    if (bd < 60) break;
+    C.push([px[best * 3], px[best * 3 + 1], px[best * 3 + 2]]);
+  }
+  const asg = new Int8Array(n).fill(-1);
+  for (let it = 0; it < 12; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]);
+    for (const i of live) {
+      let best = 0, bd = Infinity;
+      for (let j = 0; j < C.length; j++) { const d = dist(i, C[j]); if (d < bd) { bd = d; best = j; } }
+      asg[i] = best; const t = sum[best]; t[0] += px[i * 3]; t[1] += px[i * 3 + 1]; t[2] += px[i * 3 + 2]; t[3]++;
+    }
+    C = C.map((c, j) => (sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c));
+  }
+  // tidy: a lone cell takes its most common neighbour
+  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (asg[i] < 0) continue;
+    const cnt = {}; let same = false;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const v = asg[ny * w + nx]; if (v === asg[i]) same = true; else if (v >= 0) cnt[v] = (cnt[v] || 0) + 1;
+    }
+    if (!same) { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (top !== undefined) asg[i] = +top; }
+  }
+  // drop unused colours and number by size
+  const used = C.map(() => 0); for (let i = 0; i < n; i++) if (asg[i] >= 0) used[asg[i]]++;
+  const order = C.map((_, j) => j).filter((j) => used[j] > 0).sort((a, b) => used[b] - used[a]);
+  const remap = {}; order.forEach((j, x) => (remap[j] = x));
+  const cells = new Int8Array(n); for (let i = 0; i < n; i++) cells[i] = asg[i] < 0 ? -1 : remap[asg[i]];
+  const cols = order.map((j) => '#' + C[j].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''));
+  return buildPic(id || 'my-' + Math.random().toString(36).slice(2, 8), name, w, h, cells, cols);
+}
+function saveUserPic(pic) {
+  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  const d = Array.from(pic.cells, (c) => (c < 0 ? '-' : c.toString(36))).join('');
+  list = list.filter((u) => u.id !== pic.id);
+  list.push({ id: pic.id, name: pic.name, w: pic.w, h: pic.h, d, cols: pic.colors });
+  while (list.length > 24) list.shift();
+  const ok = store.set(ukey(), JSON.stringify(list));
+  userSig = null; syncUser();
+  return ok;
+}
+function deleteUserPic(id) {
+  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  store.set(ukey(), JSON.stringify(list.filter((u) => u.id !== id))); store.del(pkey(id));
+  userSig = null; syncUser();
+}
+$('photo').addEventListener('change', () => {
+  const f = $('photo').files && $('photo').files[0]; if (!f) return;
+  if (!player()) { toast('Add a player first'); return; }
+  const url = URL.createObjectURL(f), img = new Image();
+  img.onerror = () => { URL.revokeObjectURL(url); toast('That photo couldn’t be opened. Try another one.'); };
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const sizes = [['Easy', 24, 8], ['Medium', 34, 10], ['Hard', 46, 12]];
+    let pick = 1, made = null;
+    const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
+    const build = () => {
+      const [, long, k] = sizes[pick];
+      const sc = long / Math.max(img.naturalWidth, img.naturalHeight);
+      const w = Math.max(8, Math.round(img.naturalWidth * sc)), h = Math.max(8, Math.round(img.naturalHeight * sc));
+      // shrink in steps so the small picture keeps its detail
+      let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+      while (sw / 2 > w * 2) {
+        const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+        src = c; sw = c.width; sh = c.height;
+      }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+      const data = x.getImageData(0, 0, w, h).data;
+      made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
+      const prev = $('sheet').querySelector('.mk-prev');
+      if (prev && made) { const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0); }
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours`;
+    };
+    openSheet(`
+      <h3>Make a picture</h3>
+      <p>Your photo stays on this device.</p>
+      <canvas class="mk-prev" style="width:min(100%,320px)"></canvas>
+      <p class="hint" id="mk-note"></p>
+      <div class="chips">${sizes.map((z, j) => `<button class="chip" data-j="${j}" aria-pressed="${j === pick}">${z[0]}</button>`).join('')}</div>
+      <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>
+      <button class="btn" id="mk-no">Cancel</button>
+    `, (sh) => {
+      sh.querySelectorAll('.chip').forEach((b) => b.addEventListener('click', () => { pick = +b.dataset.j; sh.querySelectorAll('.chip').forEach((x) => x.setAttribute('aria-pressed', x === b)); build(); }));
+      sh.querySelector('#mk-no').addEventListener('click', closeSheet);
+      sh.querySelector('#mk-go').addEventListener('click', () => {
+        if (!made) return;
+        if (!saveUserPic(made) && store.ok) toast('There’s no room left to keep this one');
+        closeSheet(); go(made.id);
+      });
+    });
+    try { build(); } catch (e) { closeSheet(); toast('That photo couldn’t be used. Try another one.'); }
+  };
+  img.src = url;
+});
+
+// ============================================================ routing
+function show(id) { ['home', 'play'].forEach((s) => $(s).classList.toggle('on', s === id)); }
+let navDepth = 0;
+function go(id) {
+  if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
+  else if (navDepth > 0 && location.hash) { navDepth--; history.back(); }
+  else { if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; return; } } route(); }
+}
+function route() {
+  const id = decodeURIComponent(location.hash.slice(1));
+  if ($('veil').classList.contains('on') && !$('veil').dataset.lock) closeSheet();
+  if (id && picById(id) && player()) openPicture(id);
+  else { if (G) flushSave(); G = null; show('home'); renderHome(); }
+  try { window.claude?.hot?.snapshot?.(() => ({ route: location.hash })); } catch (e) {}
+}
+addEventListener('hashchange', route);
+
+// ============================================================ boot
+function boot() {
+  document.documentElement.classList.toggle('calm', !!settings.calm);
+  const logo = spriteURL('moth', 6); $('logo').src = logo;
+  // home-screen icon generated from the moth sprite
+  const ic = spriteURL('moth', 12, '#fbf7f0', 2);
+  if (ic && !document.querySelector('link[rel=apple-touch-icon]')) { const l = document.createElement('link'); l.rel = 'apple-touch-icon'; l.href = ic; document.head.appendChild(l); }
+  if (ic && !document.querySelector('link[rel=icon]')) { const l = document.createElement('link'); l.rel = 'icon'; l.href = spriteURL('moth', 4, null, 1); document.head.appendChild(l); }
+  if (!players.length) { show('home'); renderHome(); playerSheet(true); }
+  else { if (!player()) curId = players[0].id; route(); }
+  if (!store.ok) setTimeout(() => toast('Heads up: this browser won’t keep progress after closing.'), 800);
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; boot(); });
+else boot();
+// test hook
+window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings };
+}
+
+</script>
+</body>
+</html>

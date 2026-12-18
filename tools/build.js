@@ -1,0 +1,12 @@
+const fs = require('fs'), path = require('path');
+const R = (f) => fs.readFileSync(path.join(__dirname, '..', 'src', f), 'utf8');
+const css = R('app.css');
+const js = [R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('app.js')].join('\n;\n');
+let html = R('index.template.html');
+const head = process.argv[2] === 'site' ? '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icon-180.png">\n<link rel="icon" href="icon-192.png">' : '';
+html = html.replace('<!--HEADLINKS-->', head).split('/*CSS*/').join(css).replace('/*JS*/', () => js);
+if (js.includes('</script')) throw new Error('script close tag in js');
+const out = path.join(__dirname, '..', 'out', process.argv[2] === 'site' ? 'site' : '.');
+fs.mkdirSync(out, { recursive: true });
+fs.writeFileSync(path.join(out, 'index.html'), html);
+console.log('wrote', path.join(out, 'index.html'), html.length);
