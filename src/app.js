@@ -439,7 +439,7 @@ function updateSwatches(scroll) {
     b.disabled = done; b.setAttribute('aria-pressed', k === G.sel);
     const pct = 100 - (r / pic.counts[k]) * 100;
     // a ring round the swatch fills as the colour gets painted
-    b.innerHTML = done ? ICON('check') : `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="11" pathLength="100"/><rect class="f" x="3" y="3" width="50" height="50" rx="11" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/></svg>${k + 1}${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
+    b.innerHTML = done ? ICON('check') : `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="11" pathLength="100"/>${pct > 0.5 ? `<rect class="f" x="3" y="3" width="50" height="50" rx="11" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>${k + 1}${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
   });
   const c = pic.colors[G.sel], r = G.remain[G.sel];
   $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `<i style="background:${c}"></i>${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
