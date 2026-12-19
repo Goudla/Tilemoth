@@ -2,9 +2,9 @@
 const { JSDOM } = require('/tmp/jsd/node_modules/jsdom');
 const fs = require('fs');
 const html = fs.readFileSync(__dirname + '/../out/index.html', 'utf8');
-function make(storage, W = 390, H = 844) {
+function make(storage, W = 390, H = 844, page = html) {
   const errors = [];
-  const dom = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://x.test/', beforeParse(win) {
+  const dom = new JSDOM(page, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://x.test/', beforeParse(win) {
     win.matchMedia = () => ({ matches: false, addEventListener() {} });
     win.innerWidth = W; win.innerHeight = H;
     const calls = { fillText: 0, drawImage: 0, strokeRect: 0 };

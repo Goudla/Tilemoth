@@ -6,7 +6,10 @@ const ROOT = path.join(__dirname, '..');
 const R = (f) => fs.readFileSync(path.join(ROOT, 'src', f), 'utf8');
 const SITE = process.argv[2] === 'site';
 const css = R('app.css');
-const js = [R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('app.js')].join('\n;\n');
+// payments stay off unless the build is told otherwise (TM_PAYMENTS=web for a Paddle checkout, native for the store apps)
+const PAY = process.env.TM_PAYMENTS || '';
+const config = `window.TM_CONFIG = ${JSON.stringify({ payments: !!PAY, provider: PAY || 'none' })};`;
+const js = [config, R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('economy.js'), R('pay.js'), R('app.js')].join('\n;\n');
 if (js.includes('</script')) throw new Error('script close tag in js');
 const head = SITE ? [
   '<link rel="manifest" href="manifest.webmanifest">',
@@ -20,8 +23,9 @@ html = html.replace('<!--HEADLINKS-->', head).split('/*CSS*/').join(css).replace
 if (!SITE) {
   const out = path.join(ROOT, 'out');
   fs.mkdirSync(out, { recursive: true });
-  fs.writeFileSync(path.join(out, 'index.html'), html);
-  console.log('wrote', path.join(out, 'index.html'), html.length);
+  const name = process.env.TM_OUT || 'index.html';
+  fs.writeFileSync(path.join(out, name), html);
+  console.log('wrote', path.join(out, name), html.length);
   return;
 }
 

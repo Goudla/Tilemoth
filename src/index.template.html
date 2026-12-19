@@ -21,6 +21,7 @@
   <header class="top">
     <div class="top-row">
       <div class="brand"><img id="logo" alt=""><b>Tilemoth</b></div>
+      <button class="jar" id="jar" aria-label="Moondust and moths"><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
       <button class="who" id="who" aria-label="Change player"><img alt=""><span></span></button>
       <button class="icon-btn" id="gear" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
     </div>
@@ -37,16 +38,23 @@
   <div class="pbar">
     <button class="icon-btn" id="back" aria-label="Back to pictures"><svg class="i"><use href="#i-back"/></svg></button>
     <div class="ptitle"><b id="ptitle"></b><div class="bar"><i id="pbar"></i></div><small><span id="ppct"></span><span class="saved" id="saved"><svg class="i"><use href="#i-check"/></svg>Saved</span></small></div>
+    <button class="jar sm" id="jar2" aria-label="Moondust and moths"><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
     <button class="icon-btn" id="mute" aria-label="Sound"></button>
     <button class="icon-btn" id="gear2" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
   <div class="pmain">
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="Picture to colour"></canvas>
+      <img class="comp" id="comp" alt="" aria-hidden="true">
       <div class="fab" id="fab">
         <button class="bucket" id="bucket" aria-pressed="false" aria-label="Fill bucket: one tap fills a whole patch"><svg class="i"><use href="#i-bucket"/></svg></button>
         <button class="fit" id="fit" aria-label="Show whole picture"><svg class="i"><use href="#i-fit"/></svg></button>
-        <button class="find" id="find" aria-label="Find the next square of this colour"><svg class="i"><use href="#i-find"/></svg><span>Find</span></button>
+        <button class="fit" id="tools" aria-label="Lantern and Wand" aria-expanded="false"><svg class="i"><use href="#i-wand"/></svg></button>
+        <button class="find" id="find" aria-label="Find the next square of this colour"><svg class="i"><use href="#i-find"/></svg><span>Find</span><b class="cnt" id="findn"></b></button>
+      </div>
+      <div class="toolpop" id="toolpop" role="menu" aria-label="Tools">
+        <button class="tool" id="t-lantern" role="menuitem"><svg class="i"><use href="#i-lantern"/></svg><span><b>Lantern</b><small>Lights up every square of this colour for 10 seconds</small></span><em><svg class="i"><use href="#i-dust"/></svg>3</em></button>
+        <button class="tool" id="t-wand" role="menuitem"><svg class="i"><use href="#i-wand"/></svg><span><b>Wand</b><small>Paints up to 60 squares of this colour you can see</small></span><em><svg class="i"><use href="#i-dust"/></svg>6</em></button>
       </div>
     </div>
     <div class="dock">
@@ -72,6 +80,10 @@
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
   <symbol id="i-bucket" viewBox="0 0 24 24"><path d="M5 11l6.5-6.5 7 7L12 18a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z"/><path d="M5.2 11.8h13.1"/><path d="M9.5 6.5L7 4"/><path d="M20.5 15.5s1.6 2.1 1.6 3.2a1.6 1.6 0 0 1-3.2 0c0-1.1 1.6-3.2 1.6-3.2z"/></symbol>
+  <symbol id="i-dust" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M18 3v3M16.5 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2"/></symbol>
+  <symbol id="i-lantern" viewBox="0 0 24 24"><path d="M9 4h6M12 2v2"/><path d="M8 7h8l-1 11H9z"/><path d="M10 21h4"/><path d="M12 10v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>

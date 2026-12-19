@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.TM_SW = "sw.js"; window.TM_VERSION = "bd605fe87a";</script>
+<script>window.TM_SW = "sw.js"; window.TM_VERSION = "4af16560df";</script>
 <style>
 :root{
   color-scheme:light dark;
@@ -211,6 +211,64 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .continue.daily .go svg{width:18px;height:18px;stroke-width:3;display:block}
 .new{position:absolute;top:10px;left:10px;z-index:1;background:var(--coral);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 7px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
 
+/* ---------- Moondust ---------- */
+.jar{display:flex;align-items:center;gap:5px;height:44px;padding:0 12px 0 10px;border-radius:22px;background:var(--surface);box-shadow:var(--shadow);font-weight:800;font-size:16px;color:var(--ink)}
+.jar svg{width:20px;height:20px;color:var(--gold);fill:var(--sun);stroke:var(--gold)}
+.jar.sm{height:36px;padding:0 10px 0 8px;font-size:14px;box-shadow:none;background:var(--surface2)}
+.jar.sm svg{width:17px;height:17px}
+.jar.bump{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.18)}}
+.find{position:relative}
+.find::after{content:"";position:absolute;left:16px;right:16px;bottom:6px;height:3px;border-radius:2px;background:rgba(255,255,255,.85);transform-origin:left;transform:scaleX(var(--charge,0));transition:transform .3s}
+.find .cnt{position:absolute;top:-8px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--sun);color:#2a2433;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:2px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.find .cnt:empty{display:none}
+.find .cnt svg{width:13px;height:13px;stroke-width:2.6}
+.find .cnt.free{background:var(--mint);color:#fff}
+.find.charged{animation:bump .6s}
+.find.wiggle{animation:wig .45s}
+.toolpop{position:absolute;right:calc(76px + var(--sar));bottom:12px;width:min(300px,calc(100% - 100px));background:var(--surface);border-radius:18px;box-shadow:0 12px 32px rgba(20,16,30,.22);padding:6px;display:none;flex-direction:column;gap:4px;z-index:4}
+.toolpop.on{display:flex}
+.tool{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:14px;min-height:56px}
+.tool:active{background:var(--surface2)}
+.tool>svg{color:var(--accent)}
+.tool span{flex:1}.tool b{display:block;font-size:16px}.tool small{display:block;color:var(--ink2);font-size:12px;font-weight:600;line-height:1.3}
+.tool em{font-style:normal;font-weight:800;display:flex;align-items:center;gap:2px;background:var(--surface2);border-radius:10px;padding:4px 8px}
+.tool em svg{width:15px;height:15px;color:var(--gold)}
+.tool.short{opacity:.55}
+.comp{position:absolute;left:calc(10px + var(--sal));top:10px;width:40px;height:40px;image-rendering:pixelated;pointer-events:none;z-index:1;animation:flutter 2.4s ease-in-out infinite}
+@keyframes flutter{0%,100%{transform:translateY(0) scaleX(1)}25%{transform:translateY(-4px) scaleX(.8)}50%{transform:translateY(-1px) scaleX(1)}75%{transform:translateY(-5px) scaleX(.82)}}
+.earn{position:fixed;z-index:45;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:5px 10px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:4px;animation:earn 1.6s ease-out forwards}
+.earn svg{width:16px;height:16px;color:var(--sun)}
+.earn small{font-size:12px;margin-left:4px;opacity:.85}
+@keyframes earn{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.flyer{position:fixed;z-index:45;width:48px;height:48px;image-rendering:pixelated;pointer-events:none;animation:fly 1.8s ease-in forwards}
+@keyframes fly{0%{transform:scale(.4)}20%{transform:scale(1.2) translateY(-20px)}100%{transform:translate(60px,-260px) scale(.8);opacity:0}}
+.earned{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:800;color:var(--ink)!important}
+.earned svg{width:18px;height:18px;color:var(--gold)}
+.sheet h3 svg{width:22px;height:22px;color:var(--gold);vertical-align:-3px}
+.sheet .left{text-align:left;margin:4px 0 0}
+.week{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.week i{width:22px;height:22px;border-radius:7px;background:var(--surface2)}
+.week i.on{background:var(--sun)}
+.week span{margin-left:6px;color:var(--ink2);font-size:14px;font-weight:700}
+.moths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.mo{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:16px;background:var(--surface2);text-align:center}
+.mo img{width:44px;height:44px;image-rendering:pixelated}
+.mo b{font-size:13px;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
+.mo.cur{box-shadow:0 0 0 3px var(--accent)}
+.mo .chip{min-height:36px;padding:0 12px;font-size:14px;display:flex;align-items:center;gap:3px;background:var(--surface)}
+.mo .chip svg{width:14px;height:14px;color:var(--gold)}
+.mo .chip.short{opacity:.6}
+.mo .tag{font-size:12px;font-weight:800;color:var(--accent);min-height:36px;display:flex;align-items:center}
+.how{margin-top:14px;background:var(--surface2);border-radius:14px;padding:10px 14px}
+.how summary{font-weight:800;cursor:pointer}
+.how ul{margin:8px 0 4px;padding-left:20px;color:var(--ink2);font-size:14px}
+.card.locked .th{filter:saturate(.6)}
+.plus-tag{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;padding:4px 8px;border-radius:10px}
+.plus-tag svg{width:13px;height:13px;stroke-width:2.6}
+.plus-list{text-align:left;margin:6px 0 8px;padding-left:22px;font-weight:700;line-height:1.7}
+.btn[disabled]{opacity:.5}
+
 </style>
 </head>
 <body>
@@ -218,6 +276,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
   <header class="top">
     <div class="top-row">
       <div class="brand"><img id="logo" alt=""><b>Tilemoth</b></div>
+      <button class="jar" id="jar" aria-label="Moondust and moths"><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
       <button class="who" id="who" aria-label="Change player"><img alt=""><span></span></button>
       <button class="icon-btn" id="gear" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
     </div>
@@ -234,16 +293,23 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
   <div class="pbar">
     <button class="icon-btn" id="back" aria-label="Back to pictures"><svg class="i"><use href="#i-back"/></svg></button>
     <div class="ptitle"><b id="ptitle"></b><div class="bar"><i id="pbar"></i></div><small><span id="ppct"></span><span class="saved" id="saved"><svg class="i"><use href="#i-check"/></svg>Saved</span></small></div>
+    <button class="jar sm" id="jar2" aria-label="Moondust and moths"><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
     <button class="icon-btn" id="mute" aria-label="Sound"></button>
     <button class="icon-btn" id="gear2" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
   </div>
   <div class="pmain">
     <div class="stage" id="stage">
       <canvas id="cv" aria-label="Picture to colour"></canvas>
+      <img class="comp" id="comp" alt="" aria-hidden="true">
       <div class="fab" id="fab">
         <button class="bucket" id="bucket" aria-pressed="false" aria-label="Fill bucket: one tap fills a whole patch"><svg class="i"><use href="#i-bucket"/></svg></button>
         <button class="fit" id="fit" aria-label="Show whole picture"><svg class="i"><use href="#i-fit"/></svg></button>
-        <button class="find" id="find" aria-label="Find the next square of this colour"><svg class="i"><use href="#i-find"/></svg><span>Find</span></button>
+        <button class="fit" id="tools" aria-label="Lantern and Wand" aria-expanded="false"><svg class="i"><use href="#i-wand"/></svg></button>
+        <button class="find" id="find" aria-label="Find the next square of this colour"><svg class="i"><use href="#i-find"/></svg><span>Find</span><b class="cnt" id="findn"></b></button>
+      </div>
+      <div class="toolpop" id="toolpop" role="menu" aria-label="Tools">
+        <button class="tool" id="t-lantern" role="menuitem"><svg class="i"><use href="#i-lantern"/></svg><span><b>Lantern</b><small>Lights up every square of this colour for 10 seconds</small></span><em><svg class="i"><use href="#i-dust"/></svg>3</em></button>
+        <button class="tool" id="t-wand" role="menuitem"><svg class="i"><use href="#i-wand"/></svg><span><b>Wand</b><small>Paints up to 60 squares of this colour you can see</small></span><em><svg class="i"><use href="#i-dust"/></svg>6</em></button>
       </div>
     </div>
     <div class="dock">
@@ -269,6 +335,10 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
   <symbol id="i-bucket" viewBox="0 0 24 24"><path d="M5 11l6.5-6.5 7 7L12 18a2 2 0 0 1-2.8 0L5 13.8a2 2 0 0 1 0-2.8z"/><path d="M5.2 11.8h13.1"/><path d="M9.5 6.5L7 4"/><path d="M20.5 15.5s1.6 2.1 1.6 3.2a1.6 1.6 0 0 1-3.2 0c0-1.1 1.6-3.2 1.6-3.2z"/></symbol>
+  <symbol id="i-dust" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20L15 9"/><path d="M13.5 7.5l3 3"/><path d="M18 3v3M16.5 4.5h3M20 9v2M19 10h2M10 3v2M9 4h2"/></symbol>
+  <symbol id="i-lantern" viewBox="0 0 24 24"><path d="M9 4h6M12 2v2"/><path d="M8 7h8l-1 11H9z"/><path d="M10 21h4"/><path d="M12 10v4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -276,6 +346,8 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
   <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 12h16M12 4v16"/></symbol>
 </svg>
 <script>
+window.TM_CONFIG = {"payments":false,"provider":"none"};
+;
 // Tilemoth picture rasteriser: layered shapes (in cell units) -> grid of palette keys.
 // Deterministic: 4x4 sub-samples per cell, majority vote, then a cleanup pass.
 const TM_SS = 4;
@@ -749,6 +821,245 @@ if (typeof module !== "undefined") module.exports = { TM_SCENES };
 const TM_IMAGES = [{"id":"dragon-hatchling","name":"Hatchling at dawn","tier":3,"w":64,"h":64,"pal":[["#38377f","Night blue"],["#e8a24e","Belly"],["#2f4a3c","Deep moss"],["#5f74b0","Hills"],["#173a4c","Dragon outline"],["#86d991","Dragon light"],["#38a487","Dragon"],["#4a2c38","Dark twig"],["#5d7f3a","Moss"],["#7a6aac","Far peaks"],["#ee9fb0","Dawn pink"],["#256a75","Dragon shadow"],["#9a7fcf","Lavender"],["#5b56b0","Indigo"],["#fff3d2","Sunlight"],["#efcfae","Shell"],["#8e5a3a","Twig"],["#ffdc84","Belly light"],["#c99aa0","Shell shadow"],["#ffcb8e","Peach"],["#d39553","Straw"],["#a9b851","Sunlit moss"],["#d9785a","Speckle"],["#ff8aa6","Blush"]],"d":"00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000cccccc0000000000000000000000000000000000000000cccccc0000000000cccccccccc000000000000000000000000000000000000cccccccccc00000000aaaaaaaaaaa00000000000000000000000000000000000aaaaaaaaaaa0000000aaa000aaa0000000000000000000000000000000000000aaa000aaa00000000000000000000004000000000000000000000000000040000000000000000000000bb00000000004440000000000000000000000004440000000000bb000000000455bb0000000004h44000000000000000000004414000000000bb5540000000046655bbb0000004hhh400000000440000000041114000000bbb555540000ddd004666555bb000004hee40dd4dd4hh4dd40004hh1400000bb5555544ddddddddddd41166655bbddd4hhee4dd4dd4hh4dd4dd4hh114000bb55555114dddddddddddd4111116655bbdd41hhh4444455554hh4411114ddbb5555111144dddddddddddd4411111166554d411hh5555555665555111114d4555511111144dddddddddddd4111111111666441115555665555556655114445551111111144ddddddddddd411111111666664441b56666666655555555144455555111111144ddddddddd4h1111166666666544bb6666666666655555554455555555511111h4dddddddd4h1166611166666544b464466666666664454jb455555511155511h4ddddddd4466611111661666544b444ee6666666644ee4jb455551551111155hh4ddddd4466111111661164664bbb44ee6666666644ee55jj5bb511551111115544ddddd41111111661116444bbbb4e44666666664e44555jbbb51115511111114dddccc444111166111614bbbbbb4bb4666666664bb45555bbb1511155111444cccccccccc4h16611116114bbbbb45546666666645546555bb1151111551h4cccccccccccc4h661111161146bbbb44446666666644446555bb1151111155h4ccccccccccc466611111611146bbbbbbb66555555566666555bb1115111115544cccccccccc4661111116114bbnnnbbbb555555555556665nnnbb115111111554ccccccccc4411hh1116111444nnnbbb655b55555b555665nnn4b1115111hh1144ccccccccc444441116111111164bb6665b55555b5555bb51111111511444444ccccccccccccccc4h161111111644b66665555555555jb55111111151h4ccccccccccaaacccaaac4h6111111111454466644444445544j51111111115h4accccaaaaaaaaaaaaaa9946hhhhhh144b55544664nnn4444b555411hhhhhh54aaaaaaaaaaaaaaaaaa9999944444444bbbbb55544444444bbb5555jb4444444aaaaaaaaaaaaaaaaa999999999999994b66bb555511hhhhh66bb666jbaaaaaaaaaaaaaaaaaaaaaaa999999999999999944bbb65551hhhhhh66bb664aaaaaaaajjjjjjjjaaaaaaaa99999999999999999994b666551111111bbbbbbaaaaaaaajjjjjjjjjjaaaaaa999999999999999999994bb6651hhhhhhhhbbbbbaaaaaajjjjeeeeeejjjjaa99999999999999999999994bb6611hhhhhhhhbbbbbaaaaaajjjeeeeeeeejjjaa99999999999999999999994bb6b111111111hhbbbbaaaaajjjeeeeeeeeeejjja99999999999999999999994bbbb11hh1111111bbbbaaaajjjeeeeeeeeeeeejjj99999999999999999333345556711177711177765544aajjeeeeeeeeeeeeeejj9999999933399933333334666671117e71117e76666499jjeeeeeeeeeeeeeejj999993333333333333333466667777eee777ee76666433333333333333333333999333333333333333333467677eeeeeeeeeee7767643333333333333333333333333333333333333333774f4f4fffffffffff4444473333333333333333333333333333333333333337ifffffffffffffffiifeeee77333333333333333333333333333333333333337iffffffffffffffffffmmee773l333333333333333333333333333333333837iifmmmffffffffffffffmmeee77ll3333l333333333333333333338333888887iffmmffffffffffffffffffeee7llllllll33333333333333333338838888887iifffffffffffffffffffffeee7lllllll33333l333333333838888888888887iiffffiiiffiifmmmiffiiieei7888888lll333ll3333333388888888888887iiiiifiiiiiiiiimmiiiiiimmiii7888888lllllll33333333888888888888887iiiiiiiiiiiii7iiiiiiiimmii7888888888lllllll333388822222222288887iii77iii77ii777ii777ii77ii788888888888888lll38888222222222gg88777i77777777777777777777777igggg8888888888888ll882222222222gg77kkkgggg77gggggggg77gggggg77gg7gggg7788888888888l22222222222gg77gggg777kkkk77kkkkkkkk77gggggg7gggg77kk888888888882222222222277gggggg77gggg77kkkkkkkk77gggggg77k77kkkkk8888888888822222222222277ggggggg77kkkkkkk77ggggggg77kkkkkk77ggg8888888888882222222222222ggg77gggg77ggggggg77ggggggg77kkkkkkk77888888888888822222222222222227777777777777777777777777777777788888888888888882222222222222222222277777777777777777777777722222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222222"},{"id":"capybara-pixel","name":"Capybara hot spring","tier":3,"w":109,"h":109,"pal":[["#e39355","Fur"],["#090302","Outline"],["#fc833b","Sunset sky"],["#7f7678","Rock"],["#519e96","Water"],["#a99c9f","Rock light"],["#98553f","Muzzle"],["#81a128","Bamboo"],["#fdb536","Sun"],["#fce3c8","Steam"],["#fba7af","Blossom"],["#c1efe0","Ripple"],["#fd8404","Mandarin"],["#763d2c","Dark brown"],["#fa7f90","Blossom pink"],["#ed6e63","Blush"],["#465a2d","Deep green"],["#ea6202","Mandarin shade"],["#94cbc1","Pale water"],["#577f25","Leaf green"],["#fa9837","Gold cloud"]],"d":"1111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111111177712217771222222177712222222222222222222222222222222221aaaaeaaaa12212222222221eeee1121111121aaaaaeaaaaa1aaa177712217771222222177712222111122222222222222222222222221aaae88eaa1221d222222211eeeeee11aaaa1aaaae88aaaaa1aaa177712217771222222177712211777712222222222222222222222221aaaa2faaa1222d1222221eeee8eee1aaaaaa1aaae88eeaaa1aaa1777121111111122221777121177777711222222222222222222222221aaaaaaaa12222d112221eeee88ee1aaaaaa111ee88eee11eaaa17771k17777177122177777177711777771222222222228888888811111aaaaaaa111121dd1221eeeeeee1aaaaaaaaaa11eeeee1eee8817771k111111777121777711777711777711222222288888888881eeee11aaaa111ddd111dd11111eeee1aaaaafaaaaaa1eeeee1eee8117771k17777177712111111217777111111222222222222222kk1eeeee1211112221dddd11dddd11ee111aaae888eaaaa1eeee1eeeeea17771k1777711771217777122177712222222222222222222221eeeee1222222222111121ddddddd11111aaae888aaaaa1eee111eeeaa17771k1777112171217777122217771222222222222222222221eeeee1222222111aaa11111111dddddd1aaaaf8faaaa11ee11dd1eaaa17771k17771221112177712222217712222222222222222222221eee122222211a1aaa1aa1122211ddddd11aaaaaaaa1111111dd11aa611111k1777122212217771222222171222222222222222222222211122222221aaaaeeaaaa1222221111d1aaaaaaaaaa1222221dd111177771k1777122222217771222222211222222222222222222222222222222221aaae88aaaa122222222211aaaaa1aaaa1222221dd122277777k1777122222217771222222221222228888888222222222222222222221aaaa88eea11222222222221aaa11aaa11222221dd122211111k177712222221777122222222222222888888888882222222222222222211eeeeeee1222222222222211112111d1122222ddd122777718177712222k1111112222222288888888888888888222222222222222221eeeeeeee122222222222222222221dddd111221dd122777718177712288817777188888888888888888222222222222222222222222221eee1ee112222222221112222222211dddd1111dd12277771817771222881777718888888888888888888822222222222222222222222211121112222222111aa1222222222111dddddddd11277771817771222221111118828888888888888888822222222222222222222222222222222222221aaaaa12222222222211dddddddd117777111111122222177712221111222222222222222222222222222222222222222222222222221aaaaea12222222222222111dddddd17777117777122222177712117771112222222222222222222222222222222222222222222222221aaeee12222222222222222111ddddd77771177771222221777117717777712222222222222222222222222211112222222222222222211eee1222222222222222222211dddd7777111111122222177711777177777122222222222222222222222217777111222222222222221111122222222222222222222221ddd77771g77771222221777121777117771222222222222222222211121777777712222222222222222222222222222222221111222211dd77771g777712222177712217777111771222222222222222222171177jj77j12222222222222222222222222222222221aaa12222211d77771g77771222217771122177112211122222222222222222217177jjjjj12222222222222888888882222222222221aaaa12222221177771g77771112217771122217712221222222222222222222211111jjj112222222222228888888888882222222221aaaaa12222222111111177771111217771122221712222222222222222222211111111111222222222222888888888888888822222221aaaa122222222277777177771ggg11777112222211222222222222222222211cc111ccc112222222222288888888888888888222222211aa1122222222277777177771ggg111111122222212222222222222222211ccccccccccc11222222222888888888888888888822222211112222222222211111177771ggg17777112233222222222333222222211ccc99ccccccccc122222222888888888888888888822222222222222222222277771177771ggg1777712233332222223333333222221cccc99cccccccccc12222228888888888888888888882222222222222222222277771111111ggg111111133333322223333333332221ccc99cccccccccccc12222228888888888888888888882222223332222222111d77771155555111177713333333333233333333333221ccc99ccccccccchcc1122222888888888888888888888222223333332222177717771555555555511771333333333333333333333331cccccccccccccccccch122222888822222222222222288222333333333221777777115555555555555171333333333333333333333331cccccccccccccccccch122222888882222222222222222223333333333111777771155555555555555171333333333333111113333331cccccccccccchcccchh133222211111188888888888833333333333311777777771355555555555553311333333333311100001133331cccchccccccccccchhh1333311100001112222222233333333333333177777777733355555555553333113333333331100000001133311ccccccccchcccchhhh1333110000000011222223333333333333331777777777733335555555333333313111133331001110000113111hhhccchccccchhhhh11111100000111601222333333333331111331777777gg773333355555333333331177771331106661100001100011hhhhhccchhhhhh10011100000166660111333333333331777711177777ggggg3333333333333333333177777111066666110011000000111hhhhhhhh111000001100016666660113333333333177777717177ggggggg33333333333333333331777777716666666101100000000011111111100000000010011666666611333333311177777777771gggggggg3333333333333333333317j777716666666100000000000000000000000000000000016666666611333333177777777777777111111gg3333333333399999333317jjj7716666661100000000000000000000000000000000011666666611333331777777777777111555555113333333333999999993311111111666661100000000000000000000000000000000000016666661133333177777777771155555555555333333333399999999915555555116666600000000000000000000000000000000000000666661111111111111ggg1155555555555555333333333339999999915555555511666000000000000000000000000000000000000000066611155555555555111333555555555555533333333333399999993555555551111000000000000000000000000000000000000000001161115555555555551133333555555555533333333333339999999333555553311100000000000000000066666600000000000000000011133335555555333133333333555555333111111333339999999933333333331100001111100000000666666666600000011111100000113333333333333133333333333553333355555111339999999993333333331100011111111100000666666666666000011111111100001133333333333113333399993333333335555555119999999993333333333100011110000111000666666666666660011100000111000013333333333313333999999933333333555555551999999993333333333310001110000001100666666666666666601100000001100001333333333331333999999999333333355555533999999993333333333311000110000000006666666666666666666000000000010000111333333331333399999999993333335555333399999993333333333311000000000000000666666666666666666660000000000000001113333333133339999999999933333553333339999993333333333311000000000000000666661116666661116666000000000000000011111133113333339999999993333333333333999993333333333311000000ffff000006666661111666661116666600000fffff0000001144411133333333999999993333333333333399999333111111110000000fffff0000666666611166666116666660000fffffff000000114444133333333999999993331133333333399999911444444110000000fffff0000666666666666666666666660000fffffff000000011444113333333999999993315533333333339999944444441110000000fffff00006666666666666666666666660000fffff00000000111444441111139999999333155333333333319999944444411100000000fff000006666666666666666666666660000ffff000000000111444444411199999999333155333333333319999944444410000ddd0000000000666666666666616666666666600000000000dddd000014444444444999999933313333333333331144999444444100ddddd0000000000666666666666616666666666600000000000dddddd001444444449999999113331333333333331114499944444100dddd000000000000666666666666616666666666600000000000000ddddd1144444449999999111111333333333111ii4499944444110dd0000000000000066666666666661666666666660000000000000000ddd114444449999999iiiii11333331111iiii449994444441100000000000000000666666666666616666666666600000000000000000001144444499999944iiiiii11111iiiiii4449994444441100000000dd000000006666666666666166666666666000000000ddd000000001144444999994444444iiii3iiii444444499444444410000000dddd000000006666616666666166666616666000000000ddddd000000014444499999444444444iiiii4444444449444444441000000dd0000000000066666166666611166666166660000000000000dd0000001444444999944444444444444444444444444444444101000dd0000000000006666611666611d1666611666600000000000000dd0001014444444499944444444444444444444444444444444110000000000000000006666661111166611116666600000000000000000000114444444444994444444444444444444444444bbbbbbb11000000000000000000666666666666666666666660000000000000000000011bbbbb44444994444444444444444444bbbbbbb444441110000000000000000000666666666666666666666000000000000000000000114444bbbb44944444444444444444bbbb4444444444110100100000000000000000666666666666666666600000000000000000001001014444444444444bbbb4444444bbbbb44444444441110001166000000000000000006666666666666666660000000000000000006611001144444444444444bbbb444bbb4444444444444411000000666000000000000000000666666666666660000000000000000000666000001144444444444444444bbbb4444444444444444100000000666000000000000000000000000000000000000000000000000666600000001bbbbbbb44444444444444444444444bbbbbb1000000000006660000000000000000000000000000000000000000000066660000000001144444bbbbb44444444444444444bbb4444410000000000000666000000000000000000000000000000000000000666000000000000001144444444bbb444444444444bbbb44444410000000000000000000660000000000000000000000000000000660000000000000000000014444444444bbb444444444bbb444444411000000000000000000000000666660000000000000000000666600000000000000000000001144444444444bb4444444bbb4444444410000000000000000000000000000006000000000000006666000000000000000000000000000144444444444bbb444444bb44444444410000000000111111110000000000000000000000000660000000000001111111110000000000114444444444bbb444444bbb4444444110000000001100000001100000000000000000000000000000000000111000000011100000000014444444444bb44444444bbb4444441000000001100000000000100000000000000000000000000000000110000000000000110000000144444444bbb44444444444bbb44bb10000000110000000000000100000000000000000000000000000011000000000000000110000001bbb444bbb444444444444444444bbbb000001100000000000000110000000000000000000000000000110000000000000000011000bbbbb4444444444411111144444444444bbbbb11000000000000000011000000000000000000000000001100000000000000000001bbbbb44444444444111555555111444444444444110000000000066666661bbbbbbbbbb0000000bbbbbbbbb1666666666000000000000144444444444441155555555555511444bb4444411000000000666666666114444444bbbbbbbbbbb44444411666666666660000000000144444bbbb444155555555555555511444bbb4441100000006666666616661444444444444444444444444116616666666661100000001444bbbb4441155555555555555555514444444bbbb00000666666666616614444444444444444444444441161166611666611000009bbi44444441155555555555555555555514444444444bbbbbb1666616661611bbb444444444444444444bbb116166661666611bbbbbb44444444441555555555555555555555331144444444414144441666166611444bbbbbb4444444444bbbbbbb44116666166614411111111111111441355555555555555555553331155555555555111114166116114444444444444444444444444444444111111111115555555555555111133555555555555555533331555555555555555551111111114444444444444444444444444444444411111111555555555555555555513335555555555555533311555555555555555555551144444444444444444444444444444444444444441115555555555555555555555113335555553355533311555555555555555555555551444444444444444111111111111444444444441555555555555555555555555551133355533333333311555555555555555555555555514444444444111115555555555511114444411555555555555555555555555553313333333333333311355555555555555555555555333144444111155555555555555555551111441355555555555555555555555553331333333333333331333355555555555555555533333331441155555555555555555555555555111333335555555555555555555333333313333333333333133333555555555555555333333333111555555555555555555555555555551133333333335555555555555333333331333333333333133333333355555555533333333333311555555555555555555555555555555513333333333333355555533333333333313333333333313333333333335553333333333333331333333355555555555555555555555531333333333333333333333333333333331333333333313333333333333333333333333333331333333333333335555555555555533333313333333333333333333333333333333133333333331333333333333333333333333333333133333333333333333333555533333333331333333333333333333333333333333313333333333133333333333333333333333333333133333333333333333333333333333333333133333333333333333333333333333333133333333313333333333333333333333333333313333333333333333333333333333333333313333333333333333333333333333333313333331"}];
 
 ;
+// Moondust: what you earn by colouring and spend on Finds, Lantern, Wand and moth companions.
+// Pure rules over a per-player wallet; the app supplies storage and the date. No money ever buys any of it.
+const TM_ECO = (() => {
+  const R = {
+    tilesPerDust: 50,         // 1 dust per 50 new squares
+    colourMin: 150,           // finishing a colour pays only if it had 150+ squares
+    colourDust: 2,
+    finish: [3, 10, 25, 80],  // by tier: Warm-up, Getting good, Big ones, Masterpiece
+    moth: 10, mothMaster: 25, mothPerDay: 3,
+    daily: 10,
+    weekGoal: 4, weekDust: 20, dayTiles: 25,
+    freeFinds: 5, freeCap: 15,
+    gentleFinds: 15, gentleCap: 30,
+    plusFinds: 10,
+    chargeTiles: 25,          // one free Find charges up for every 25 squares painted (holds one)
+    lastFree: 3,              // Find is free for the last 3 squares of a colour
+    lantern: 3, wand: 6, wandMax: 60,
+  };
+  const MOTHS = [
+    { id: 'classic', name: 'Tilemoth', price: 0, pal: {} },
+    { id: 'rosy', name: 'Rosy maple', price: 60, pal: { p: '#ff8fb8', y: '#ffe36b', r: '#ff5c8a', c: '#ffd0de', k: '#7a3550' } },
+    { id: 'tiger', name: 'Garden tiger', price: 90, pal: { p: '#ff7a2b', y: '#fff3e0', r: '#2a2433', c: '#ffb03b', k: '#2a2433' } },
+    { id: 'hawk', name: 'Hummingbird hawk', price: 120, pal: { p: '#8a6a4a', y: '#ff9a3c', r: '#4a3524', c: '#c79a6b', k: '#3b2a1c' } },
+    { id: 'emperor', name: 'Emperor', price: 150, pal: { p: '#b9a7d6', y: '#2a2433', r: '#ffcf4d', c: '#e9ddff', k: '#4b3a66' } },
+    { id: 'luna', name: 'Luna', price: 200, pal: { p: '#9fe3b0', y: '#e9fff0', r: '#ff9fb8', c: '#5cc98a', k: '#2f6b4a' } },
+    { id: 'atlas', name: 'Atlas', price: 300, pal: { p: '#c2492f', y: '#ffd6a0', r: '#ffffff', c: '#7a2a1e', k: '#3a1a12' } },
+  ];
+  const weekOf = (dayNum) => Math.floor((dayNum + 3) / 7); // weeks start on Monday
+
+  function fresh() {
+    return { v: 1, dust: 0, finds: R.freeFinds, day: '', charge: 0, charged: 0, pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 0 };
+  }
+
+  function create(io) {
+    // io: { load(pid) -> wallet|null, save(pid, wallet), today() -> 'YYYY-MM-DD', dayNum() -> int, plus() -> bool, gentle(pid) -> bool }
+    const cache = new Map();
+    function wallet(pid) {
+      let w = cache.get(pid);
+      if (!w) { w = Object.assign(fresh(), io.load(pid) || {}); cache.set(pid, w); }
+      refill(pid, w);
+      return w;
+    }
+    function save(pid, w) { io.save(pid, w); }
+    // a new day tops up the free Finds; what's left over carries, up to a cap
+    function refill(pid, w) {
+      const d = io.today();
+      if (w.day === d) return;
+      const gentle = io.gentle(pid), plus = io.plus();
+      const add = (gentle ? R.gentleFinds : R.freeFinds) + (plus ? R.plusFinds : 0);
+      const cap = (gentle ? R.gentleCap : R.freeCap) + (plus ? R.plusFinds : 0);
+      // days away each top up, so coming back after a few days finds a full supply (never more than the cap)
+      const dn = io.dayNum(), gap = w.day ? Math.max(1, dn - (w.dn || dn - 1)) : 0;
+      w.finds = w.day ? Math.min(cap, Math.max(w.finds, w.finds + add * gap)) : Math.max(w.finds, add);
+      w.day = d; w.dn = dn;
+      w.mothDay = { d, n: 0 };
+      const wk = weekOf(io.dayNum());
+      if (w.week.n !== wk) w.week = { n: wk, days: [] };
+      save(pid, w);
+    }
+    const give = (w, n) => { w.dust += n; w.earned += n; return n; };
+    const pic = (w, id) => (w.pics[id] = w.pics[id] || { t: 0, c: [], f: 0, m: 0 });
+
+    // called after each stroke with how many squares the picture now has painted
+    function onTiles(pid, picId, painted, newTiles) {
+      const w = wallet(pid), p = pic(w, picId), out = { dust: 0, charged: false, week: 0 };
+      if (painted > p.t) {
+        const before = Math.floor(p.t / R.tilesPerDust), after = Math.floor(painted / R.tilesPerDust);
+        out.dust += give(w, after - before);
+        p.t = painted;
+      }
+      // charging and the weekly goal count any painting, repaints included
+      if (newTiles > 0) {
+        w.charge += newTiles;
+        if (w.charge >= R.chargeTiles) {
+          if (!w.charged) { w.charged = 1; out.charged = true; w.charge -= R.chargeTiles; }
+          w.charge = Math.min(w.charge, R.chargeTiles); // holds one charged Find; the bar stays full meanwhile
+        }
+        const d = io.today();
+        w.tiles[d] = (w.tiles[d] || 0) + newTiles;
+        for (const k of Object.keys(w.tiles)) if (k !== d) delete w.tiles[k];
+        if (w.tiles[d] >= R.dayTiles && !w.week.days.includes(d)) {
+          w.week.days.push(d);
+          if (w.week.days.length >= R.weekGoal && w.weekPaid !== w.week.n) { w.weekPaid = w.week.n; out.week = give(w, R.weekDust); out.dust += out.week; }
+        }
+      }
+      save(pid, w);
+      return out;
+    }
+    function onColourDone(pid, picId, k, size) {
+      const w = wallet(pid), p = pic(w, picId);
+      if (size < R.colourMin || p.c.includes(k)) return 0;
+      p.c.push(k); const n = give(w, R.colourDust); save(pid, w); return n;
+    }
+    function onPictureDone(pid, picId, tier, isDaily, tiles) {
+      const w = wallet(pid), p = pic(w, picId), out = { finish: 0, daily: 0 };
+      if (!p.f) {
+        p.f = 1;
+        // photo pictures pay for their squares only, so a quick small photo can't be repeated for bonuses
+        if (tier >= 0 && tier < R.finish.length) out.finish = give(w, R.finish[tier]);
+      }
+      const d = io.today();
+      if (isDaily && w.dailyPaid !== d) { w.dailyPaid = d; out.daily = give(w, R.daily); }
+      save(pid, w);
+      return out;
+    }
+    function onMoth(pid, picId, tier) {
+      const w = wallet(pid), p = pic(w, picId), out = { dust: 0, card: false };
+      if (p.m) return out;
+      p.m = 1;
+      if (!w.cards.includes(picId)) { w.cards.push(picId); out.card = true; }
+      if (w.mothDay.n < R.mothPerDay) { w.mothDay.n++; out.dust = give(w, tier === 3 ? R.mothMaster : R.moth); }
+      save(pid, w);
+      return out;
+    }
+    // what pressing Find will cost right now
+    function findCost(pid, left) {
+      const w = wallet(pid);
+      if (left <= R.lastFree) return { via: 'last', dust: 0 };
+      if (w.charged) return { via: 'charged', dust: 0 };
+      if (w.finds > 0) return { via: 'free', dust: 0 };
+      return { via: 'dust', dust: 1, short: w.dust < 1 };
+    }
+    function spendFind(pid, left) {
+      const w = wallet(pid), c = findCost(pid, left);
+      if (c.via === 'charged') { w.charged = 0; w.charge = 0; }
+      else if (c.via === 'free') w.finds--;
+      else if (c.via === 'dust') { if (c.short) return { ok: false, ...c }; w.dust -= 1; }
+      save(pid, w);
+      return { ok: true, ...c };
+    }
+    function spend(pid, n) { const w = wallet(pid); if (w.dust < n) return false; w.dust -= n; save(pid, w); return true; }
+    function buyMoth(pid, id) {
+      const w = wallet(pid), m = MOTHS.find((x) => x.id === id);
+      if (!m) return { ok: false };
+      if (w.moths.includes(id)) { w.comp = id; save(pid, w); return { ok: true, chose: true }; }
+      if (w.dust < m.price) return { ok: false, short: m.price - w.dust };
+      w.dust -= m.price; w.moths.push(id); w.comp = id; save(pid, w);
+      return { ok: true, bought: true };
+    }
+    function forget(pid) { cache.delete(pid); }
+    // turning on gentle hints tops today's Finds up straight away
+    function boost(pid, n) { const w = wallet(pid); if (w.finds < n) { w.finds = n; save(pid, w); } }
+    return { wallet, boost, onTiles, onColourDone, onPictureDone, onMoth, findCost, spendFind, spend, buyMoth, forget, availableFinds: (pid) => { const w = wallet(pid); return w.finds + (w.charged ? 1 : 0); } };
+  }
+
+  // the hidden moth sits on one square of a mid-sized colour, the same square for everyone
+  function mothCell(pic) {
+    const order = pic.counts.map((n, k) => [n, k]).filter(([n]) => n >= 6).sort((a, b) => a[0] - b[0]);
+    if (!order.length) return -1;
+    const k = order[Math.floor(order.length / 2)][1];
+    const cells = []; for (let i = 0; i < pic.cells.length; i++) if (pic.cells[i] === k) cells.push(i);
+    let h = 0; for (const ch of pic.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return cells[h % cells.length];
+  }
+  return { R, MOTHS, create, mothCell, weekOf };
+})();
+if (typeof module !== 'undefined') module.exports = TM_ECO;
+
+;
+// Tilemoth Plus: who has it, what it opens, and the hook a payment provider plugs into.
+// The switch is off until real payments are set up: with it off, everything stays free and nothing is sold.
+// Plus pays for content (all pictures, photo pictures, more players) and 10 extra Finds a day. Moondust is never sold.
+const TM_PAY = (() => {
+  const PLANS = [
+    { id: 'plus_year', label: 'Yearly', price: { AUD: 'A$54.99', USD: 'US$34.99' }, per: 'year', trialDays: 7, note: '7 days free, then A$54.99 a year' },
+    { id: 'plus_month', label: 'Monthly', price: { AUD: 'A$9.99', USD: 'US$5.99' }, per: 'month', note: 'A$9.99 a month' },
+  ];
+  const FREE = { players: 2, photos: 1, mastersPerWeek: 1, bigPerWeek: 2 };
+  const PLUS = { players: 8 };
+
+  // Providers share one shape, so the web checkout now and the App Store / Google Play later are a swap:
+  //   available() -> bool, purchase(planId) -> Promise<entitlement>, restore() -> Promise<entitlement|null>
+  // An entitlement is { plus: true, until: ms, source: 'web' | 'apple' | 'google' }.
+  const providers = {
+    none: { available: () => false, purchase: () => Promise.reject(new Error('not-available')), restore: () => Promise.resolve(null) },
+    // web: a merchant-of-record checkout (Paddle). The page loads it only when payments are switched on.
+    web: {
+      available: () => typeof window !== 'undefined' && !!window.TM_WEB_CHECKOUT,
+      purchase: (plan) => window.TM_WEB_CHECKOUT.open(plan),
+      restore: () => (window.TM_WEB_CHECKOUT.restore ? window.TM_WEB_CHECKOUT.restore() : Promise.resolve(null)),
+    },
+    // apple / google: the native app (Capacitor) with RevenueCat's Purchases plugin and a "plus" entitlement
+    native: {
+      available: () => typeof window !== 'undefined' && !!(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Purchases),
+      purchase: async (plan) => {
+        const P = window.Capacitor.Plugins.Purchases;
+        const offerings = await P.getOfferings();
+        const pkg = offerings.current.availablePackages.find((p) => p.product.identifier === plan || p.identifier === plan);
+        const res = await P.purchasePackage({ aPackage: pkg });
+        return fromRC(res.customerInfo);
+      },
+      restore: async () => fromRC((await window.Capacitor.Plugins.Purchases.restorePurchases()).customerInfo),
+    },
+  };
+  function fromRC(info) {
+    const e = info && info.entitlements && info.entitlements.active && info.entitlements.active.plus;
+    if (!e) return null;
+    return { plus: true, until: e.expirationDate ? Date.parse(e.expirationDate) : Date.now() + 365 * 864e5, source: e.store === 'PLAY_STORE' ? 'google' : 'apple' };
+  }
+
+  function create(cfg) {
+    // cfg: { enabled, provider: 'none'|'web'|'native', load() -> entitlement|null, save(e), weekNum() -> int, catalog: [{id, tier}] }
+    const prov = providers[cfg.provider] || providers.none;
+    let ent = cfg.load() || null;
+    const plus = () => !!(cfg.enabled && ent && ent.plus && ent.until > Date.now());
+    const pickWeekly = (tier, n) => {
+      const list = (cfg.catalog || []).filter((p) => p.tier === tier).map((p) => p.id);
+      if (!list.length) return [];
+      const out = [], wk = cfg.weekNum ? cfg.weekNum() : 0;
+      for (let i = 0; i < Math.min(n, list.length); i++) out.push(list[(wk * n + i) % list.length]);
+      return out;
+    };
+    function canOpen(pic) {
+      if (!cfg.enabled || plus() || pic.user || pic.tier <= 1) return true;
+      if (pic.tier === 2) return pickWeekly(2, FREE.bigPerWeek).includes(pic.id);
+      if (pic.tier === 3) return pickWeekly(3, FREE.mastersPerWeek).includes(pic.id);
+      return true;
+    }
+    const set = (e) => { ent = e; cfg.save(e); return e; };
+    return {
+      PLANS, FREE,
+      enabled: () => !!cfg.enabled,
+      plus, canOpen,
+      // a picture already started stays open, even if this week's free one moves on
+      canContinue: (pic, started) => canOpen(pic) || !!started,
+      photoAllowed: (made) => !cfg.enabled || plus() || made < FREE.photos,
+      maxPlayers: () => (!cfg.enabled ? 4 : plus() ? PLUS.players : FREE.players),
+      showUpsell: () => !!cfg.enabled && !plus(),
+      canBuy: () => !!cfg.enabled && prov.available(),
+      purchase: (plan) => prov.purchase(plan).then((e) => (e ? set(e) : null)),
+      restore: () => prov.restore().then((e) => (e ? set(e) : null)),
+      entitlement: () => ent,
+    };
+  }
+  return { create, PLANS, FREE };
+})();
+if (typeof module !== 'undefined') module.exports = TM_PAY;
+
+;
 {
 'use strict';
 // ============================================================ utilities
@@ -941,7 +1252,7 @@ function removePlayer(p) {
 }
 function playerSheet(first) {
   const list = players.map((p) => `<div class="plw"><button class="pl ${p.id === curId ? 'cur' : ''}" data-pid="${p.id}" aria-label="Colour as ${esc(p.name)}"><img src="${spriteURL(p.av, 8)}" alt=""><span>${esc(p.name)}</span></button><button class="pl-edit" data-edit="${p.id}" aria-label="Edit ${esc(p.name)}">${ICON('edit')}</button></div>`).join('');
-  const canAdd = players.length < 4;
+  const canAdd = players.length < pay.maxPlayers();
   openSheet(`
     ${first ? `<img class="moth" src="${spriteURL('moth', 8)}" alt="">` : ''}
     <h3>${first ? 'Who’s colouring?' : 'Switch player'}</h3>
@@ -951,6 +1262,7 @@ function playerSheet(first) {
       <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
       ${avatarPicker(AVATARS[players.length % AVATARS.length])}
       <button class="btn pri" id="padd">${ICON('plus')}${players.length ? 'Add player' : 'Start colouring'}</button>` : ''}
+    ${!canAdd && pay.showUpsell() ? '<button class="btn" id="pplus">More players with Plus</button>' : ''}
     ${first && !players.length ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
   `, (s) => {
     s.querySelectorAll('.pl').forEach((b) => b.addEventListener('click', () => { curId = b.dataset.pid; savePlayers(); closeSheet(); renderHome(); }));
@@ -964,6 +1276,7 @@ function playerSheet(first) {
     const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
     const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
     const k = s.querySelector('#pskip'); if (k) k.addEventListener('click', () => add(''));
+    const pp = s.querySelector('#pplus'); if (pp) pp.addEventListener('click', () => plusSheet('players'));
   }, { lock: first && !players.length });
 }
 
@@ -983,8 +1296,10 @@ function settingsSheet() {
     <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
     <div id="s-box"></div>
     ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
+    ${tog('s-gentle', !!p.gentle, 'Gentle hints', `${ER.gentleFinds} free Finds a day instead of ${ER.freeFinds}`)}
     <div class="row2"><button class="btn" id="s-rename">${ICON('edit')}Edit</button><button class="btn warn" id="s-reset">Clear progress</button></div>` : ''}
     ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
+    ${pay.enabled() ? `<div class="sect">Tilemoth Plus</div>${pay.plus() ? '<p style="text-align:left;margin:6px 0 0">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
     <button class="btn pri" id="s-close">Done</button>
     ${window.TM_VERSION ? `<p class="hint" style="margin:12px 0 0;font-size:12px">Version ${esc(window.TM_VERSION)}</p>` : ''}
   `, (s) => {
@@ -996,6 +1311,9 @@ function settingsSheet() {
     bindTog('s-sound', 'sound', () => { muteUI(); settings.sound && sound.unlock(); });
     bindTog('s-big', 'big', () => G && requestDraw());
     bindTog('s-calm', 'calm', () => document.documentElement.classList.toggle('calm', settings.calm));
+    const gt = s.querySelector('#s-gentle');
+    if (gt) gt.addEventListener('click', () => { p.gentle = !p.gentle; gt.setAttribute('aria-checked', p.gentle); savePlayers(); if (p.gentle) eco.boost(p.id, ER.gentleFinds); if (G) findUI(); });
+    const pl = s.querySelector('#s-plus'); if (pl) pl.addEventListener('click', () => plusSheet(''));
     s.querySelector('#s-close').addEventListener('click', closeSheet);
     s.querySelector('#s-backup').addEventListener('click', () => {
       G && flushSave();
@@ -1046,6 +1364,59 @@ function markKnown(pid) { if (!jget(knownKey(pid), null)) jset(knownKey(pid), BA
 function isNew(pic, pid) { const k = jget(knownKey(pid), null); return !!k && !pic.user && !k.includes(pic.id); }
 function markSeen(pic, pid) { const k = jget(knownKey(pid), null); if (k && !k.includes(pic.id)) { k.push(pic.id); jset(knownKey(pid), k); } }
 
+// ============================================================ Moondust and Tilemoth Plus
+const CFG = window.TM_CONFIG || { payments: false, provider: 'none' };
+const pay = TM_PAY.create({
+  enabled: !!CFG.payments, provider: CFG.provider, load: () => jget('tm:ent', null), save: (e) => jset('tm:ent', e),
+  weekNum: () => TM_ECO.weekOf(dayNum()), catalog: BASE.map((p) => ({ id: p.id, tier: p.tier })),
+});
+const eco = TM_ECO.create({
+  load: (pid) => jget('tm:w:' + pid, null), save: (pid, w) => { if (!jset('tm:w:' + pid, w)) storageFull(); },
+  today: () => dayKey(), dayNum: () => dayNum(), plus: () => pay.plus(),
+  gentle: (pid) => !!(players.find((x) => x.id === pid) || {}).gentle,
+});
+const ER = TM_ECO.R;
+const pid = () => (player() ? player().id : null);
+const mothURL = (id, scale = 6) => {
+  const m = TM_ECO.MOTHS.find((x) => x.id === id) || TM_ECO.MOTHS[0];
+  const key = 'moth-' + m.id;
+  if (!SPRITES[key]) SPRITES[key] = { pal: Object.assign({}, SPRITES.moth.pal, m.pal), rows: SPRITES.moth.rows };
+  return spriteURL(key, scale);
+};
+function jarUI() {
+  const id = pid(), n = id ? eco.wallet(id).dust : 0;
+  ['jar', 'jar2'].forEach((j) => { const b = $(j); if (!b) return; b.style.display = id ? '' : 'none'; b.querySelector('span').textContent = n.toLocaleString(); b.setAttribute('aria-label', `${n} Moondust. Moths and Finds`); });
+}
+// a little "+2" floats up to the jar
+function earnFx(n, label) {
+  jarUI();
+  if (!n) return;
+  const j = $('play').classList.contains('on') ? $('jar2') : $('jar');
+  if (j) { j.classList.remove('bump'); void j.offsetWidth; j.classList.add('bump'); }
+  if (calm()) { if (label) toast(label); return; }
+  const f = document.createElement('div'); f.className = 'earn'; f.innerHTML = `${n > 0 ? '+' : ''}${n}${ICON('dust')}${label ? `<small>${esc(label)}</small>` : ''}`;
+  const r = j ? j.getBoundingClientRect() : { left: innerWidth / 2, bottom: 60 };
+  f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6) + 'px';
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
+}
+function findUI() {
+  const n = $('findn'); if (!n || !G) return;
+  const id = pid(); if (!id) { n.textContent = ''; return; }
+  const c = eco.findCost(id, G.left <= 5 ? 0 : G.remain[G.sel]);
+  const avail = eco.availableFinds(id);
+  n.className = 'cnt' + (c.via === 'dust' ? ' cost' : '') + (c.via === 'last' ? ' free' : '');
+  n.innerHTML = c.via === 'last' ? 'free' : c.via === 'dust' ? `${ICON('dust')}1` : String(avail);
+  $('find').setAttribute('aria-label', c.via === 'last' ? 'Find, free for the last squares' : c.via === 'dust' ? 'Find, costs 1 Moondust' : `Find, ${avail} left today`);
+  const w = eco.wallet(id); $('find').style.setProperty('--charge', w.charged ? 1 : Math.min(1, w.charge / ER.chargeTiles));
+}
+function compUI() {
+  const c = $('comp'), id = pid(); if (!c) return;
+  if (!id) { c.style.display = 'none'; return; }
+  c.style.display = ''; c.src = mothURL(eco.wallet(id).comp, 5);
+}
+let storageWarned = false;
+function storageFull() { if (!storageWarned && store.ok) { storageWarned = true; toast('This device is out of room to save. Back up in Settings to be safe.'); } }
+
 // ============================================================ home / gallery
 function thumb(pic, order, w = pic.w, h = pic.h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -1067,6 +1438,7 @@ function renderHome() {
   const who = $('who');
   who.style.display = p ? '' : 'none';
   if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.querySelector('span').textContent = p.name; }
+  jarUI();
   // continue card
   let best = null;
   const prog = {};
@@ -1103,16 +1475,23 @@ function renderHome() {
       const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
       b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
       const fresh = p && !n && !g.done && isNew(pic, p.id);
+      const locked = !pay.canContinue(pic, n > 0 || g.done);
+      if (locked) b.classList.add('locked');
       if (fresh) b.setAttribute('aria-label', `New: ${b.getAttribute('aria-label')}`);
-      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
+      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
+      if (locked) b.setAttribute('aria-label', `${b.getAttribute('aria-label')}, with Tilemoth Plus`);
       b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
       grid.appendChild(b);
     });
     gal.appendChild(sec);
   });
 }
-$('home').addEventListener('click', (e) => { if (e.target.closest('#mk, #mk2')) { $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); go(b.dataset.id); } });
+$('home').addEventListener('click', (e) => { if (e.target.closest('#mk, #mk2')) {
+    let made = 0; try { made = JSON.parse(store.get(ukey()) || '[]').length; } catch (err) {}
+    if (!pay.photoAllowed(made)) { plusSheet('photo'); return; } $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); if (b.classList.contains('locked')) { plusSheet('picture'); return; } go(b.dataset.id); } });
 $('who').addEventListener('click', () => playerSheet(false));
+$('jar').addEventListener('click', () => shopSheet());
+$('jar2').addEventListener('click', () => shopSheet());
 $('gear').addEventListener('click', settingsSheet);
 $('gear2').addEventListener('click', settingsSheet);
 
@@ -1128,6 +1507,7 @@ let saveTimer = 0;
 
 function openPicture(id, fresh) {
   const pic = picById(id); if (!pic) return go('');
+  if (!pay.canContinue(pic, loadProgress(pic).order.length > 0)) { go(''); setTimeout(() => plusSheet('picture'), 60); return; }
   if (G && G.pic.id !== id) flushSave();
   if (player()) markSeen(pic, player().id);
   const prog = fresh ? { order: [], done: false } : loadProgress(pic);
@@ -1142,11 +1522,13 @@ function openPicture(id, fresh) {
     art: document.createElement('canvas'), dirty: true, lastFind: -1,
   };
   if (G.left === 0) G.done = true;
+  G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
+  G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.newTiles = 0; G.mothHit = false;
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
   $('ptitle').textContent = pic.name;
-  buildSwatches(); updateProgressUI();
+  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closeTools();
   $('saved').style.opacity = 0;
   show('play');
   resize();
@@ -1215,7 +1597,8 @@ let bucketOn = false;
 $('bucket').addEventListener('click', () => { bucketOn = !bucketOn; $('bucket').setAttribute('aria-pressed', bucketOn); toast(bucketOn ? 'Bucket on: one tap fills a whole patch' : 'Bucket off'); });
 function fillCell(i, animate = true) {
   if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
-  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--;
+  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--; G.newTiles++;
+  if (i === G.moth) G.mothHit = true;
   paintArtCell(i, true);
   if (animate && !calm()) G.anims.push({ i, t: now() });
   G.stroke.push(i);
@@ -1224,6 +1607,14 @@ function fillCell(i, animate = true) {
 }
 function afterFill() {
   updateProgressUI(); scheduleSave();
+  const id = pid();
+  if (id && G.newTiles) {
+    const r = eco.onTiles(id, G.pic.id, G.order.length, G.newTiles);
+    if (r.dust) earnFx(r.dust, r.week ? 'Weekly goal done!' : '');
+    if (r.charged && !calm()) { const f = $('find'); f.classList.remove('charged'); void f.offsetWidth; f.classList.add('charged'); }
+  }
+  G.newTiles = 0;
+  if (G.mothHit) { G.mothHit = false; mothFound(); }
   // a few sparkles twinkle over what was just painted
   if (!calm() && G.stroke.length) {
     const st = G.stroke, n = Math.min(st.length > 3 ? 5 : 2, st.length), t = now();
@@ -1231,6 +1622,7 @@ function afterFill() {
   }
   G.stroke = [];
   if (G.remain[G.sel] === 0) {
+    if (id) { const n = eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel]); if (n) earnFx(n); }
     if (G.left === 0) return complete();
     sound.chord();
     // auto-advance to the next unfinished colour
@@ -1238,6 +1630,7 @@ function afterFill() {
     for (let d = 1; d <= n; d++) { const k = (G.sel + d) % n; if (G.remain[k] > 0) { G.sel = k; break; } }
     updateSwatches(true);
   } else updateSwatches(false);
+  findUI();
   requestDraw();
 }
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
@@ -1338,9 +1731,16 @@ function openView() {
 
 // ============================================================ find
 function findNext() {
-  if (!G || G.left === 0) return;
+  if (!G || G.left === 0 || G.replay) return;
   sound.unlock();
   const all = G.left <= 5;
+  const id = pid();
+  if (id) {
+    const r = eco.spendFind(id, all ? 0 : G.remain[G.sel]);
+    if (!r.ok) { toast('Out of Finds for now. Paint a few more squares to charge one.'); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
+    if (r.via === 'dust') earnFx(-1);
+    findUI();
+  }
   const cand = [];
   for (let i = 0; i < G.pic.cells.length; i++) if (!G.filled[i] && G.pic.cells[i] >= 0 && (all || G.pic.cells[i] === G.sel)) cand.push(i);
   if (!cand.length) return;
@@ -1362,6 +1762,38 @@ $('fit').addEventListener('click', () => {
   centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true);
 });
 $('back').addEventListener('click', () => { flushSave(); go(''); });
+// Lantern and Wand
+function closeTools() { $('toolpop').classList.remove('on'); $('tools').setAttribute('aria-expanded', 'false'); }
+function toolsUI() {
+  const id = pid(), d = id ? eco.wallet(id).dust : 0;
+  $('t-lantern').classList.toggle('short', d < ER.lantern); $('t-wand').classList.toggle('short', d < ER.wand);
+}
+$('tools').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const on = !$('toolpop').classList.contains('on');
+  if (on) { toolsUI(); $('toolpop').classList.add('on'); $('tools').setAttribute('aria-expanded', 'true'); } else closeTools();
+});
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#toolpop, #tools')) closeTools(); });
+function useTool(cost, act) {
+  const id = pid(); closeTools();
+  if (!G || G.left === 0 || !id) return;
+  if (eco.wallet(id).dust < cost) { toast(`That needs ${cost} Moondust. You earn it by colouring.`); return; }
+  if (act() === false) return;
+  eco.spend(id, cost); earnFx(-cost);
+}
+$('t-lantern').addEventListener('click', () => useTool(ER.lantern, () => { sound.unlock(); G.lantern = { t: now(), k: G.sel }; requestDraw(); }));
+$('t-wand').addEventListener('click', () => useTool(ER.wand, () => {
+  if (view.s < numScale()) { toast('Zoom in until you can see the numbers, then use the Wand.'); return false; }
+  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s, vis = [];
+  const x0 = Math.max(0, Math.floor(-view.ox / view.s)), x1 = Math.min(W, Math.ceil((VW - view.ox) / view.s));
+  const y0 = Math.max(0, Math.floor(-view.oy / view.s)), y1 = Math.min(G.pic.h, Math.ceil((VH - view.oy) / view.s));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (matches(i)) vis.push(i); }
+  if (!vis.length) { toast('No squares of this colour on screen. Try Find first.'); return false; }
+  vis.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+  sound.unlock(); strokeN = 0;
+  vis.slice(0, ER.wandMax).forEach((i) => fillCell(i));
+  afterFill();
+}));
 // quick sound switch beside settings, so a parent can hush it mid-picture
 function muteUI() { const b = $('mute'); b.innerHTML = ICON(settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', !settings.sound); b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }
 $('mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); muteUI(); if (settings.sound) sound.unlock(); toast(settings.sound ? 'Sound on' : 'Sound off'); });
@@ -1454,6 +1886,32 @@ function draw() {
         const sz = g.width / dpr;
         ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
       }
+    }
+  }
+  if (G.lantern) {
+    const L = G.lantern, k = (t - L.t) / 10000;
+    if (k >= 1 || L.k !== G.sel || G.remain[L.k] === 0) G.lantern = null;
+    else {
+      const pulse = 0.55 + 0.45 * Math.sin((t - L.t) / 180);
+      ctx.lineWidth = Math.max(2, Math.min(4, s * 0.18)); ctx.strokeStyle = `rgba(255,194,61,${0.5 + 0.5 * pulse})`;
+      const off = [];
+      for (let i = 0; i < pic.cells.length; i++) {
+        if (G.filled[i] || pic.cells[i] !== L.k) continue;
+        const x = i % W, y = (i / W) | 0;
+        if (x >= x0 && x < x1 && y >= y0 && y < y1) { const r = Math.max(s * 0.5, 6); ctx.beginPath(); ctx.arc(ox + (x + 0.5) * s, oy + (y + 0.5) * s, r + 3 * pulse, 0, 7); ctx.stroke(); }
+        else off.push(i);
+      }
+      // up to four arrows at the edge, pointing to squares off screen
+      const cx = VW / 2, cy = VH / 2, dirs = [];
+      off.map((i) => { const px = ox + (i % W + 0.5) * s, py = oy + (((i / W) | 0) + 0.5) * s; return { a: Math.atan2(py - cy, px - cx), d: Math.hypot(px - cx, py - cy) }; })
+        .sort((p, q) => p.d - q.d).forEach((o) => { if (dirs.length < 4 && dirs.every((a) => Math.abs(Math.atan2(Math.sin(a - o.a), Math.cos(a - o.a))) > 0.7)) dirs.push(o.a); });
+      ctx.fillStyle = '#ffc23d'; ctx.strokeStyle = 'rgba(42,36,51,.5)'; ctx.lineWidth = 2;
+      for (const a of dirs) {
+        const ex = cx + Math.cos(a) * (VW / 2 - 28), ey = cy + Math.sin(a) * (VH / 2 - 28);
+        const px = clamp(ex, 24, VW - 24), py = clamp(ey, 24, VH - 24);
+        ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      more = true;
     }
   }
   // sparkles over freshly painted cells
@@ -1656,9 +2114,29 @@ addEventListener('keydown', (e) => {
 if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) resize(); }).observe(stage);
 else addEventListener('resize', () => G && resize());
 
+// ============================================================ hidden moth
+function mothFound() {
+  const id = pid(); if (!id) return;
+  const r = eco.onMoth(id, G.pic.id, G.pic.tier);
+  if (!r.card && !r.dust) return;
+  const i = G.moth, x = view.ox + (i % G.pic.w + 0.5) * view.s, y = view.oy + (((i / G.pic.w) | 0) + 0.5) * view.s;
+  if (!calm()) {
+    const sr = stage.getBoundingClientRect(), m = document.createElement('img');
+    m.className = 'flyer'; m.src = mothURL('classic', 6); m.alt = '';
+    m.style.left = (sr.left + x - 24) + 'px'; m.style.top = (sr.top + y - 24) + 'px';
+    document.body.appendChild(m); setTimeout(() => m.remove(), 1800);
+  }
+  sound.chord();
+  toast(r.dust ? `You found the hidden moth! +${r.dust} Moondust` : 'You found the hidden moth! It’s in your Mothbook.');
+  jarUI();
+}
+
 // ============================================================ completion, replay, confetti
 function complete() {
   G.done = true; flushSave(); updateSwatches(false); updateProgressUI();
+  const id = pid();
+  G.payout = id ? eco.onPictureDone(id, G.pic.id, G.pic.user ? 4 : G.pic.tier, G.daily) : null;
+  jarUI();
   sound.fanfare();
   { const b = fitBox(), s = Math.max(1, b.s); centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true); }
   G.gridFade = now(); requestDraw();
@@ -1685,8 +2163,9 @@ function nextPicture() {
 function finishSheet(fresh) {
   const pic = G.pic, nx = nextPicture(), url = finishedPNG(pic);
   openSheet(`
-    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <img class="moth" src="${pid() ? mothURL(eco.wallet(pid()).comp, 8) : spriteURL('moth', 8)}" alt="">
     <h3>${fresh ? 'You finished ' : ''}${esc(pic.name)}${fresh ? '!' : ''}</h3>
+    ${fresh && G.payout && (G.payout.finish || G.payout.daily) ? `<p class="earned">${ICON('dust')}+${G.payout.finish + G.payout.daily} Moondust${G.payout.daily ? ' (with today’s bonus)' : ''}</p>` : ''}
     ${url ? `<img class="done-art" src="${url}" alt="${esc(pic.name)}, finished">
     <p class="hint">Press and hold the picture to save it.</p>` : ''}
     ${nx ? `<button class="btn pri" id="d-next">Next: ${esc(nx.name)} ${ICON('next')}</button>` : ''}
@@ -1733,6 +2212,89 @@ function confetti(colors) {
   requestAnimationFrame(step);
 }
 
+
+// ============================================================ moths and Moondust sheet
+function shopSheet() {
+  const id = pid(); if (!id) { playerSheet(false); return; }
+  const w = eco.wallet(id), wk = w.week.days.length, goal = ER.weekGoal;
+  const totalMoths = BASE.length;
+  const moths = TM_ECO.MOTHS.map((m) => {
+    const own = w.moths.includes(m.id), cur = w.comp === m.id;
+    const btn = cur ? '<span class="tag">With you</span>' : own ? `<button class="chip" data-m="${m.id}">Take along</button>`
+      : `<button class="chip ${w.dust < m.price ? 'short' : ''}" data-m="${m.id}" aria-label="Get ${esc(m.name)} for ${m.price} Moondust">${ICON('dust')}${m.price}</button>`;
+    return `<div class="mo ${cur ? 'cur' : ''}"><img src="${mothURL(m.id, 6)}" alt=""><b>${esc(m.name)}</b>${btn}</div>`;
+  }).join('');
+  openSheet(`
+    <img class="moth" src="${mothURL(w.comp, 8)}" alt="">
+    <h3>${ICON('dust')} ${w.dust.toLocaleString()} Moondust</h3>
+    <p>You earn Moondust by colouring. It buys Finds, the Lantern and Wand, and moths to keep you company.</p>
+    <div class="sect">This week</div>
+    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: 7 }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust}`}</span></div>
+    <div class="sect">Finds today</div>
+    <p class="left">${w.finds} free${w.charged ? ' + 1 charged' : ''}. Painting ${ER.chargeTiles} squares charges another. After that a Find costs 1 Moondust, and the last ${ER.lastFree} squares of a colour are always free.</p>
+    <div class="sect">Moths</div>
+    <div class="moths">${moths}</div>
+    <div class="sect">Mothbook</div>
+    <p class="left">Hidden moths found: <b>${w.cards.length}</b> of ${totalMoths}. Every picture hides one moth on a single square. Paint it to find it.</p>
+    <details class="how"><summary>How Moondust is earned</summary><ul>
+      <li>1 for every ${ER.tilesPerDust} new squares</li>
+      <li>${ER.colourDust} for finishing a colour of ${ER.colourMin}+ squares</li>
+      <li>Finishing a picture: ${ER.finish.join(', ')} for Warm-up up to Masterpiece</li>
+      <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
+      <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
+    </ul><p class="left">Moondust can’t be bought. Nothing is random.</p></details>
+    <button class="btn pri" id="sh-close">Done</button>
+  `, (s) => {
+    s.querySelector('#sh-close').addEventListener('click', closeSheet);
+    s.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+      const r = eco.buyMoth(id, b.dataset.m), m = TM_ECO.MOTHS.find((x) => x.id === b.dataset.m);
+      if (!r.ok) { toast(`${m.name} needs ${r.short} more Moondust`); return; }
+      if (r.bought) { sound.fanfare(); toast(`${m.name} is coming with you!`); }
+      jarUI(); compUI(); shopSheet();
+    }));
+  });
+}
+// Tilemoth Plus: only reachable when payments are switched on
+function plusSheet(reason) {
+  if (!pay.enabled()) return;
+  const why = { picture: 'This picture is part of Tilemoth Plus.', photo: 'You’ve used your free photo picture.', players: 'Free Tilemoth has room for 2 players.' }[reason] || '';
+  const can = pay.canBuy();
+  openSheet(`
+    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <h3>Tilemoth Plus</h3>
+    ${why ? `<p>${why}</p>` : ''}
+    <ul class="plus-list">
+      <li>Every picture, with new packs every two weeks</li>
+      <li>Unlimited photo pictures with the detail slider</li>
+      <li>Up to 8 players on this device</li>
+      <li>10 extra Finds a day</li>
+    </ul>
+    ${TM_PAY.PLANS.map((p) => `<button class="btn ${p.trialDays ? 'pri' : ''}" data-plan="${p.id}" ${can ? '' : 'disabled'}>${p.label}: ${p.price.AUD}/${p.per}${p.trialDays ? ` · ${p.trialDays} days free` : ''}</button>`).join('')}
+    <p class="hint">${can ? 'Renews automatically until you cancel. You can cancel any time, and you’ll be told the price before you pay.' : 'Plus isn’t on sale yet.'} No ads, ever. Moondust and Finds are never sold.</p>
+    <button class="btn" id="pl-restore" ${can ? '' : 'disabled'}>Restore a purchase</button>
+    <button class="btn" id="pl-close">Not now</button>
+  `, (s) => {
+    s.querySelector('#pl-close').addEventListener('click', closeSheet);
+    s.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => grownUp(() => pay.purchase(b.dataset.plan).then((e) => { if (e) { closeSheet(); renderHome(); toast('Welcome to Tilemoth Plus!'); } }).catch(() => toast('That didn’t go through. Nothing was charged.')))));
+    s.querySelector('#pl-restore').addEventListener('click', () => pay.restore().then((e) => { toast(e ? 'Plus restored' : 'No purchase found'); if (e) { closeSheet(); renderHome(); } }).catch(() => toast('Couldn’t check right now')));
+  });
+}
+// a quick grown-up check before any purchase
+function grownUp(then) {
+  const a = 6 + ((Math.random() * 4) | 0), b = 6 + ((Math.random() * 4) | 0);
+  openSheet(`
+    <h3>Ask a grown-up</h3>
+    <p>What is ${a} × ${b}?</p>
+    <input type="text" inputmode="numeric" id="gu-in" aria-label="Answer" autocomplete="off">
+    <button class="btn pri" id="gu-go">Continue</button>
+    <button class="btn" id="gu-no">Cancel</button>
+  `, (s) => {
+    const go = () => { if (+s.querySelector('#gu-in').value.trim() === a * b) { closeSheet(); then(); } else toast('Not quite. Ask a grown-up to help.'); };
+    s.querySelector('#gu-go').addEventListener('click', go);
+    s.querySelector('#gu-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    s.querySelector('#gu-no').addEventListener('click', closeSheet);
+  });
+}
 
 // ============================================================ pictures from photos (made and kept on this device)
 const ukey = () => 'tm:u:' + (player() ? player().id : '');
@@ -1966,7 +2528,7 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; boot(); });
 else boot();
 // test hook
-window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB };
+window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB, updateSwatches, eco, pay };
 }
 
 </script>

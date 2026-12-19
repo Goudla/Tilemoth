@@ -192,3 +192,61 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .continue.daily .sub{font-weight:600}
 .continue.daily .go svg{width:18px;height:18px;stroke-width:3;display:block}
 .new{position:absolute;top:10px;left:10px;z-index:1;background:var(--coral);color:#fff;font-size:11px;font-weight:800;letter-spacing:.04em;padding:3px 7px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+
+/* ---------- Moondust ---------- */
+.jar{display:flex;align-items:center;gap:5px;height:44px;padding:0 12px 0 10px;border-radius:22px;background:var(--surface);box-shadow:var(--shadow);font-weight:800;font-size:16px;color:var(--ink)}
+.jar svg{width:20px;height:20px;color:var(--gold);fill:var(--sun);stroke:var(--gold)}
+.jar.sm{height:36px;padding:0 10px 0 8px;font-size:14px;box-shadow:none;background:var(--surface2)}
+.jar.sm svg{width:17px;height:17px}
+.jar.bump{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.18)}}
+.find{position:relative}
+.find::after{content:"";position:absolute;left:16px;right:16px;bottom:6px;height:3px;border-radius:2px;background:rgba(255,255,255,.85);transform-origin:left;transform:scaleX(var(--charge,0));transition:transform .3s}
+.find .cnt{position:absolute;top:-8px;right:-6px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--sun);color:#2a2433;font-size:13px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:2px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.find .cnt:empty{display:none}
+.find .cnt svg{width:13px;height:13px;stroke-width:2.6}
+.find .cnt.free{background:var(--mint);color:#fff}
+.find.charged{animation:bump .6s}
+.find.wiggle{animation:wig .45s}
+.toolpop{position:absolute;right:calc(76px + var(--sar));bottom:12px;width:min(300px,calc(100% - 100px));background:var(--surface);border-radius:18px;box-shadow:0 12px 32px rgba(20,16,30,.22);padding:6px;display:none;flex-direction:column;gap:4px;z-index:4}
+.toolpop.on{display:flex}
+.tool{display:flex;align-items:center;gap:10px;text-align:left;padding:10px;border-radius:14px;min-height:56px}
+.tool:active{background:var(--surface2)}
+.tool>svg{color:var(--accent)}
+.tool span{flex:1}.tool b{display:block;font-size:16px}.tool small{display:block;color:var(--ink2);font-size:12px;font-weight:600;line-height:1.3}
+.tool em{font-style:normal;font-weight:800;display:flex;align-items:center;gap:2px;background:var(--surface2);border-radius:10px;padding:4px 8px}
+.tool em svg{width:15px;height:15px;color:var(--gold)}
+.tool.short{opacity:.55}
+.comp{position:absolute;left:calc(10px + var(--sal));top:10px;width:40px;height:40px;image-rendering:pixelated;pointer-events:none;z-index:1;animation:flutter 2.4s ease-in-out infinite}
+@keyframes flutter{0%,100%{transform:translateY(0) scaleX(1)}25%{transform:translateY(-4px) scaleX(.8)}50%{transform:translateY(-1px) scaleX(1)}75%{transform:translateY(-5px) scaleX(.82)}}
+.earn{position:fixed;z-index:45;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:12px;padding:5px 10px;font-weight:800;font-size:15px;display:flex;align-items:center;gap:4px;animation:earn 1.6s ease-out forwards}
+.earn svg{width:16px;height:16px;color:var(--sun)}
+.earn small{font-size:12px;margin-left:4px;opacity:.85}
+@keyframes earn{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.flyer{position:fixed;z-index:45;width:48px;height:48px;image-rendering:pixelated;pointer-events:none;animation:fly 1.8s ease-in forwards}
+@keyframes fly{0%{transform:scale(.4)}20%{transform:scale(1.2) translateY(-20px)}100%{transform:translate(60px,-260px) scale(.8);opacity:0}}
+.earned{display:flex;justify-content:center;align-items:center;gap:6px;font-weight:800;color:var(--ink)!important}
+.earned svg{width:18px;height:18px;color:var(--gold)}
+.sheet h3 svg{width:22px;height:22px;color:var(--gold);vertical-align:-3px}
+.sheet .left{text-align:left;margin:4px 0 0}
+.week{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+.week i{width:22px;height:22px;border-radius:7px;background:var(--surface2)}
+.week i.on{background:var(--sun)}
+.week span{margin-left:6px;color:var(--ink2);font-size:14px;font-weight:700}
+.moths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.mo{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 6px;border-radius:16px;background:var(--surface2);text-align:center}
+.mo img{width:44px;height:44px;image-rendering:pixelated}
+.mo b{font-size:13px;line-height:1.2;min-height:2.4em;display:flex;align-items:center}
+.mo.cur{box-shadow:0 0 0 3px var(--accent)}
+.mo .chip{min-height:36px;padding:0 12px;font-size:14px;display:flex;align-items:center;gap:3px;background:var(--surface)}
+.mo .chip svg{width:14px;height:14px;color:var(--gold)}
+.mo .chip.short{opacity:.6}
+.mo .tag{font-size:12px;font-weight:800;color:var(--accent);min-height:36px;display:flex;align-items:center}
+.how{margin-top:14px;background:var(--surface2);border-radius:14px;padding:10px 14px}
+.how summary{font-weight:800;cursor:pointer}
+.how ul{margin:8px 0 4px;padding-left:20px;color:var(--ink2);font-size:14px}
+.card.locked .th{filter:saturate(.6)}
+.plus-tag{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:3px;background:var(--ink);color:var(--bg);font-size:12px;font-weight:800;padding:4px 8px;border-radius:10px}
+.plus-tag svg{width:13px;height:13px;stroke-width:2.6}
+.plus-list{text-align:left;margin:6px 0 8px;padding-left:22px;font-weight:700;line-height:1.7}
+.btn[disabled]{opacity:.5}

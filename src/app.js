@@ -190,7 +190,7 @@ function removePlayer(p) {
 }
 function playerSheet(first) {
   const list = players.map((p) => `<div class="plw"><button class="pl ${p.id === curId ? 'cur' : ''}" data-pid="${p.id}" aria-label="Colour as ${esc(p.name)}"><img src="${spriteURL(p.av, 8)}" alt=""><span>${esc(p.name)}</span></button><button class="pl-edit" data-edit="${p.id}" aria-label="Edit ${esc(p.name)}">${ICON('edit')}</button></div>`).join('');
-  const canAdd = players.length < 4;
+  const canAdd = players.length < pay.maxPlayers();
   openSheet(`
     ${first ? `<img class="moth" src="${spriteURL('moth', 8)}" alt="">` : ''}
     <h3>${first ? 'Who’s colouring?' : 'Switch player'}</h3>
@@ -200,6 +200,7 @@ function playerSheet(first) {
       <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
       ${avatarPicker(AVATARS[players.length % AVATARS.length])}
       <button class="btn pri" id="padd">${ICON('plus')}${players.length ? 'Add player' : 'Start colouring'}</button>` : ''}
+    ${!canAdd && pay.showUpsell() ? '<button class="btn" id="pplus">More players with Plus</button>' : ''}
     ${first && !players.length ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
   `, (s) => {
     s.querySelectorAll('.pl').forEach((b) => b.addEventListener('click', () => { curId = b.dataset.pid; savePlayers(); closeSheet(); renderHome(); }));
@@ -213,6 +214,7 @@ function playerSheet(first) {
     const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
     const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
     const k = s.querySelector('#pskip'); if (k) k.addEventListener('click', () => add(''));
+    const pp = s.querySelector('#pplus'); if (pp) pp.addEventListener('click', () => plusSheet('players'));
   }, { lock: first && !players.length });
 }
 
@@ -232,8 +234,10 @@ function settingsSheet() {
     <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
     <div id="s-box"></div>
     ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
+    ${tog('s-gentle', !!p.gentle, 'Gentle hints', `${ER.gentleFinds} free Finds a day instead of ${ER.freeFinds}`)}
     <div class="row2"><button class="btn" id="s-rename">${ICON('edit')}Edit</button><button class="btn warn" id="s-reset">Clear progress</button></div>` : ''}
     ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
+    ${pay.enabled() ? `<div class="sect">Tilemoth Plus</div>${pay.plus() ? '<p style="text-align:left;margin:6px 0 0">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
     <button class="btn pri" id="s-close">Done</button>
     ${window.TM_VERSION ? `<p class="hint" style="margin:12px 0 0;font-size:12px">Version ${esc(window.TM_VERSION)}</p>` : ''}
   `, (s) => {
@@ -245,6 +249,9 @@ function settingsSheet() {
     bindTog('s-sound', 'sound', () => { muteUI(); settings.sound && sound.unlock(); });
     bindTog('s-big', 'big', () => G && requestDraw());
     bindTog('s-calm', 'calm', () => document.documentElement.classList.toggle('calm', settings.calm));
+    const gt = s.querySelector('#s-gentle');
+    if (gt) gt.addEventListener('click', () => { p.gentle = !p.gentle; gt.setAttribute('aria-checked', p.gentle); savePlayers(); if (p.gentle) eco.boost(p.id, ER.gentleFinds); if (G) findUI(); });
+    const pl = s.querySelector('#s-plus'); if (pl) pl.addEventListener('click', () => plusSheet(''));
     s.querySelector('#s-close').addEventListener('click', closeSheet);
     s.querySelector('#s-backup').addEventListener('click', () => {
       G && flushSave();
@@ -295,6 +302,59 @@ function markKnown(pid) { if (!jget(knownKey(pid), null)) jset(knownKey(pid), BA
 function isNew(pic, pid) { const k = jget(knownKey(pid), null); return !!k && !pic.user && !k.includes(pic.id); }
 function markSeen(pic, pid) { const k = jget(knownKey(pid), null); if (k && !k.includes(pic.id)) { k.push(pic.id); jset(knownKey(pid), k); } }
 
+// ============================================================ Moondust and Tilemoth Plus
+const CFG = window.TM_CONFIG || { payments: false, provider: 'none' };
+const pay = TM_PAY.create({
+  enabled: !!CFG.payments, provider: CFG.provider, load: () => jget('tm:ent', null), save: (e) => jset('tm:ent', e),
+  weekNum: () => TM_ECO.weekOf(dayNum()), catalog: BASE.map((p) => ({ id: p.id, tier: p.tier })),
+});
+const eco = TM_ECO.create({
+  load: (pid) => jget('tm:w:' + pid, null), save: (pid, w) => { if (!jset('tm:w:' + pid, w)) storageFull(); },
+  today: () => dayKey(), dayNum: () => dayNum(), plus: () => pay.plus(),
+  gentle: (pid) => !!(players.find((x) => x.id === pid) || {}).gentle,
+});
+const ER = TM_ECO.R;
+const pid = () => (player() ? player().id : null);
+const mothURL = (id, scale = 6) => {
+  const m = TM_ECO.MOTHS.find((x) => x.id === id) || TM_ECO.MOTHS[0];
+  const key = 'moth-' + m.id;
+  if (!SPRITES[key]) SPRITES[key] = { pal: Object.assign({}, SPRITES.moth.pal, m.pal), rows: SPRITES.moth.rows };
+  return spriteURL(key, scale);
+};
+function jarUI() {
+  const id = pid(), n = id ? eco.wallet(id).dust : 0;
+  ['jar', 'jar2'].forEach((j) => { const b = $(j); if (!b) return; b.style.display = id ? '' : 'none'; b.querySelector('span').textContent = n.toLocaleString(); b.setAttribute('aria-label', `${n} Moondust. Moths and Finds`); });
+}
+// a little "+2" floats up to the jar
+function earnFx(n, label) {
+  jarUI();
+  if (!n) return;
+  const j = $('play').classList.contains('on') ? $('jar2') : $('jar');
+  if (j) { j.classList.remove('bump'); void j.offsetWidth; j.classList.add('bump'); }
+  if (calm()) { if (label) toast(label); return; }
+  const f = document.createElement('div'); f.className = 'earn'; f.innerHTML = `${n > 0 ? '+' : ''}${n}${ICON('dust')}${label ? `<small>${esc(label)}</small>` : ''}`;
+  const r = j ? j.getBoundingClientRect() : { left: innerWidth / 2, bottom: 60 };
+  f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6) + 'px';
+  document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
+}
+function findUI() {
+  const n = $('findn'); if (!n || !G) return;
+  const id = pid(); if (!id) { n.textContent = ''; return; }
+  const c = eco.findCost(id, G.left <= 5 ? 0 : G.remain[G.sel]);
+  const avail = eco.availableFinds(id);
+  n.className = 'cnt' + (c.via === 'dust' ? ' cost' : '') + (c.via === 'last' ? ' free' : '');
+  n.innerHTML = c.via === 'last' ? 'free' : c.via === 'dust' ? `${ICON('dust')}1` : String(avail);
+  $('find').setAttribute('aria-label', c.via === 'last' ? 'Find, free for the last squares' : c.via === 'dust' ? 'Find, costs 1 Moondust' : `Find, ${avail} left today`);
+  const w = eco.wallet(id); $('find').style.setProperty('--charge', w.charged ? 1 : Math.min(1, w.charge / ER.chargeTiles));
+}
+function compUI() {
+  const c = $('comp'), id = pid(); if (!c) return;
+  if (!id) { c.style.display = 'none'; return; }
+  c.style.display = ''; c.src = mothURL(eco.wallet(id).comp, 5);
+}
+let storageWarned = false;
+function storageFull() { if (!storageWarned && store.ok) { storageWarned = true; toast('This device is out of room to save. Back up in Settings to be safe.'); } }
+
 // ============================================================ home / gallery
 function thumb(pic, order, w = pic.w, h = pic.h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -316,6 +376,7 @@ function renderHome() {
   const who = $('who');
   who.style.display = p ? '' : 'none';
   if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.querySelector('span').textContent = p.name; }
+  jarUI();
   // continue card
   let best = null;
   const prog = {};
@@ -352,16 +413,23 @@ function renderHome() {
       const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
       b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
       const fresh = p && !n && !g.done && isNew(pic, p.id);
+      const locked = !pay.canContinue(pic, n > 0 || g.done);
+      if (locked) b.classList.add('locked');
       if (fresh) b.setAttribute('aria-label', `New: ${b.getAttribute('aria-label')}`);
-      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
+      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
+      if (locked) b.setAttribute('aria-label', `${b.getAttribute('aria-label')}, with Tilemoth Plus`);
       b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
       grid.appendChild(b);
     });
     gal.appendChild(sec);
   });
 }
-$('home').addEventListener('click', (e) => { if (e.target.closest('#mk, #mk2')) { $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); go(b.dataset.id); } });
+$('home').addEventListener('click', (e) => { if (e.target.closest('#mk, #mk2')) {
+    let made = 0; try { made = JSON.parse(store.get(ukey()) || '[]').length; } catch (err) {}
+    if (!pay.photoAllowed(made)) { plusSheet('photo'); return; } $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); if (b.classList.contains('locked')) { plusSheet('picture'); return; } go(b.dataset.id); } });
 $('who').addEventListener('click', () => playerSheet(false));
+$('jar').addEventListener('click', () => shopSheet());
+$('jar2').addEventListener('click', () => shopSheet());
 $('gear').addEventListener('click', settingsSheet);
 $('gear2').addEventListener('click', settingsSheet);
 
@@ -377,6 +445,7 @@ let saveTimer = 0;
 
 function openPicture(id, fresh) {
   const pic = picById(id); if (!pic) return go('');
+  if (!pay.canContinue(pic, loadProgress(pic).order.length > 0)) { go(''); setTimeout(() => plusSheet('picture'), 60); return; }
   if (G && G.pic.id !== id) flushSave();
   if (player()) markSeen(pic, player().id);
   const prog = fresh ? { order: [], done: false } : loadProgress(pic);
@@ -391,11 +460,13 @@ function openPicture(id, fresh) {
     art: document.createElement('canvas'), dirty: true, lastFind: -1,
   };
   if (G.left === 0) G.done = true;
+  G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
+  G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.newTiles = 0; G.mothHit = false;
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
   $('ptitle').textContent = pic.name;
-  buildSwatches(); updateProgressUI();
+  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closeTools();
   $('saved').style.opacity = 0;
   show('play');
   resize();
@@ -464,7 +535,8 @@ let bucketOn = false;
 $('bucket').addEventListener('click', () => { bucketOn = !bucketOn; $('bucket').setAttribute('aria-pressed', bucketOn); toast(bucketOn ? 'Bucket on: one tap fills a whole patch' : 'Bucket off'); });
 function fillCell(i, animate = true) {
   if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
-  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--;
+  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--; G.newTiles++;
+  if (i === G.moth) G.mothHit = true;
   paintArtCell(i, true);
   if (animate && !calm()) G.anims.push({ i, t: now() });
   G.stroke.push(i);
@@ -473,6 +545,14 @@ function fillCell(i, animate = true) {
 }
 function afterFill() {
   updateProgressUI(); scheduleSave();
+  const id = pid();
+  if (id && G.newTiles) {
+    const r = eco.onTiles(id, G.pic.id, G.order.length, G.newTiles);
+    if (r.dust) earnFx(r.dust, r.week ? 'Weekly goal done!' : '');
+    if (r.charged && !calm()) { const f = $('find'); f.classList.remove('charged'); void f.offsetWidth; f.classList.add('charged'); }
+  }
+  G.newTiles = 0;
+  if (G.mothHit) { G.mothHit = false; mothFound(); }
   // a few sparkles twinkle over what was just painted
   if (!calm() && G.stroke.length) {
     const st = G.stroke, n = Math.min(st.length > 3 ? 5 : 2, st.length), t = now();
@@ -480,6 +560,7 @@ function afterFill() {
   }
   G.stroke = [];
   if (G.remain[G.sel] === 0) {
+    if (id) { const n = eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel]); if (n) earnFx(n); }
     if (G.left === 0) return complete();
     sound.chord();
     // auto-advance to the next unfinished colour
@@ -487,6 +568,7 @@ function afterFill() {
     for (let d = 1; d <= n; d++) { const k = (G.sel + d) % n; if (G.remain[k] > 0) { G.sel = k; break; } }
     updateSwatches(true);
   } else updateSwatches(false);
+  findUI();
   requestDraw();
 }
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
@@ -587,9 +669,16 @@ function openView() {
 
 // ============================================================ find
 function findNext() {
-  if (!G || G.left === 0) return;
+  if (!G || G.left === 0 || G.replay) return;
   sound.unlock();
   const all = G.left <= 5;
+  const id = pid();
+  if (id) {
+    const r = eco.spendFind(id, all ? 0 : G.remain[G.sel]);
+    if (!r.ok) { toast('Out of Finds for now. Paint a few more squares to charge one.'); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
+    if (r.via === 'dust') earnFx(-1);
+    findUI();
+  }
   const cand = [];
   for (let i = 0; i < G.pic.cells.length; i++) if (!G.filled[i] && G.pic.cells[i] >= 0 && (all || G.pic.cells[i] === G.sel)) cand.push(i);
   if (!cand.length) return;
@@ -611,6 +700,38 @@ $('fit').addEventListener('click', () => {
   centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true);
 });
 $('back').addEventListener('click', () => { flushSave(); go(''); });
+// Lantern and Wand
+function closeTools() { $('toolpop').classList.remove('on'); $('tools').setAttribute('aria-expanded', 'false'); }
+function toolsUI() {
+  const id = pid(), d = id ? eco.wallet(id).dust : 0;
+  $('t-lantern').classList.toggle('short', d < ER.lantern); $('t-wand').classList.toggle('short', d < ER.wand);
+}
+$('tools').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const on = !$('toolpop').classList.contains('on');
+  if (on) { toolsUI(); $('toolpop').classList.add('on'); $('tools').setAttribute('aria-expanded', 'true'); } else closeTools();
+});
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#toolpop, #tools')) closeTools(); });
+function useTool(cost, act) {
+  const id = pid(); closeTools();
+  if (!G || G.left === 0 || !id) return;
+  if (eco.wallet(id).dust < cost) { toast(`That needs ${cost} Moondust. You earn it by colouring.`); return; }
+  if (act() === false) return;
+  eco.spend(id, cost); earnFx(-cost);
+}
+$('t-lantern').addEventListener('click', () => useTool(ER.lantern, () => { sound.unlock(); G.lantern = { t: now(), k: G.sel }; requestDraw(); }));
+$('t-wand').addEventListener('click', () => useTool(ER.wand, () => {
+  if (view.s < numScale()) { toast('Zoom in until you can see the numbers, then use the Wand.'); return false; }
+  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s, vis = [];
+  const x0 = Math.max(0, Math.floor(-view.ox / view.s)), x1 = Math.min(W, Math.ceil((VW - view.ox) / view.s));
+  const y0 = Math.max(0, Math.floor(-view.oy / view.s)), y1 = Math.min(G.pic.h, Math.ceil((VH - view.oy) / view.s));
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (matches(i)) vis.push(i); }
+  if (!vis.length) { toast('No squares of this colour on screen. Try Find first.'); return false; }
+  vis.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+  sound.unlock(); strokeN = 0;
+  vis.slice(0, ER.wandMax).forEach((i) => fillCell(i));
+  afterFill();
+}));
 // quick sound switch beside settings, so a parent can hush it mid-picture
 function muteUI() { const b = $('mute'); b.innerHTML = ICON(settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', !settings.sound); b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }
 $('mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); muteUI(); if (settings.sound) sound.unlock(); toast(settings.sound ? 'Sound on' : 'Sound off'); });
@@ -703,6 +824,32 @@ function draw() {
         const sz = g.width / dpr;
         ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
       }
+    }
+  }
+  if (G.lantern) {
+    const L = G.lantern, k = (t - L.t) / 10000;
+    if (k >= 1 || L.k !== G.sel || G.remain[L.k] === 0) G.lantern = null;
+    else {
+      const pulse = 0.55 + 0.45 * Math.sin((t - L.t) / 180);
+      ctx.lineWidth = Math.max(2, Math.min(4, s * 0.18)); ctx.strokeStyle = `rgba(255,194,61,${0.5 + 0.5 * pulse})`;
+      const off = [];
+      for (let i = 0; i < pic.cells.length; i++) {
+        if (G.filled[i] || pic.cells[i] !== L.k) continue;
+        const x = i % W, y = (i / W) | 0;
+        if (x >= x0 && x < x1 && y >= y0 && y < y1) { const r = Math.max(s * 0.5, 6); ctx.beginPath(); ctx.arc(ox + (x + 0.5) * s, oy + (y + 0.5) * s, r + 3 * pulse, 0, 7); ctx.stroke(); }
+        else off.push(i);
+      }
+      // up to four arrows at the edge, pointing to squares off screen
+      const cx = VW / 2, cy = VH / 2, dirs = [];
+      off.map((i) => { const px = ox + (i % W + 0.5) * s, py = oy + (((i / W) | 0) + 0.5) * s; return { a: Math.atan2(py - cy, px - cx), d: Math.hypot(px - cx, py - cy) }; })
+        .sort((p, q) => p.d - q.d).forEach((o) => { if (dirs.length < 4 && dirs.every((a) => Math.abs(Math.atan2(Math.sin(a - o.a), Math.cos(a - o.a))) > 0.7)) dirs.push(o.a); });
+      ctx.fillStyle = '#ffc23d'; ctx.strokeStyle = 'rgba(42,36,51,.5)'; ctx.lineWidth = 2;
+      for (const a of dirs) {
+        const ex = cx + Math.cos(a) * (VW / 2 - 28), ey = cy + Math.sin(a) * (VH / 2 - 28);
+        const px = clamp(ex, 24, VW - 24), py = clamp(ey, 24, VH - 24);
+        ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+      }
+      more = true;
     }
   }
   // sparkles over freshly painted cells
@@ -905,9 +1052,29 @@ addEventListener('keydown', (e) => {
 if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) resize(); }).observe(stage);
 else addEventListener('resize', () => G && resize());
 
+// ============================================================ hidden moth
+function mothFound() {
+  const id = pid(); if (!id) return;
+  const r = eco.onMoth(id, G.pic.id, G.pic.tier);
+  if (!r.card && !r.dust) return;
+  const i = G.moth, x = view.ox + (i % G.pic.w + 0.5) * view.s, y = view.oy + (((i / G.pic.w) | 0) + 0.5) * view.s;
+  if (!calm()) {
+    const sr = stage.getBoundingClientRect(), m = document.createElement('img');
+    m.className = 'flyer'; m.src = mothURL('classic', 6); m.alt = '';
+    m.style.left = (sr.left + x - 24) + 'px'; m.style.top = (sr.top + y - 24) + 'px';
+    document.body.appendChild(m); setTimeout(() => m.remove(), 1800);
+  }
+  sound.chord();
+  toast(r.dust ? `You found the hidden moth! +${r.dust} Moondust` : 'You found the hidden moth! It’s in your Mothbook.');
+  jarUI();
+}
+
 // ============================================================ completion, replay, confetti
 function complete() {
   G.done = true; flushSave(); updateSwatches(false); updateProgressUI();
+  const id = pid();
+  G.payout = id ? eco.onPictureDone(id, G.pic.id, G.pic.user ? 4 : G.pic.tier, G.daily) : null;
+  jarUI();
   sound.fanfare();
   { const b = fitBox(), s = Math.max(1, b.s); centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true); }
   G.gridFade = now(); requestDraw();
@@ -934,8 +1101,9 @@ function nextPicture() {
 function finishSheet(fresh) {
   const pic = G.pic, nx = nextPicture(), url = finishedPNG(pic);
   openSheet(`
-    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <img class="moth" src="${pid() ? mothURL(eco.wallet(pid()).comp, 8) : spriteURL('moth', 8)}" alt="">
     <h3>${fresh ? 'You finished ' : ''}${esc(pic.name)}${fresh ? '!' : ''}</h3>
+    ${fresh && G.payout && (G.payout.finish || G.payout.daily) ? `<p class="earned">${ICON('dust')}+${G.payout.finish + G.payout.daily} Moondust${G.payout.daily ? ' (with today’s bonus)' : ''}</p>` : ''}
     ${url ? `<img class="done-art" src="${url}" alt="${esc(pic.name)}, finished">
     <p class="hint">Press and hold the picture to save it.</p>` : ''}
     ${nx ? `<button class="btn pri" id="d-next">Next: ${esc(nx.name)} ${ICON('next')}</button>` : ''}
@@ -982,6 +1150,89 @@ function confetti(colors) {
   requestAnimationFrame(step);
 }
 
+
+// ============================================================ moths and Moondust sheet
+function shopSheet() {
+  const id = pid(); if (!id) { playerSheet(false); return; }
+  const w = eco.wallet(id), wk = w.week.days.length, goal = ER.weekGoal;
+  const totalMoths = BASE.length;
+  const moths = TM_ECO.MOTHS.map((m) => {
+    const own = w.moths.includes(m.id), cur = w.comp === m.id;
+    const btn = cur ? '<span class="tag">With you</span>' : own ? `<button class="chip" data-m="${m.id}">Take along</button>`
+      : `<button class="chip ${w.dust < m.price ? 'short' : ''}" data-m="${m.id}" aria-label="Get ${esc(m.name)} for ${m.price} Moondust">${ICON('dust')}${m.price}</button>`;
+    return `<div class="mo ${cur ? 'cur' : ''}"><img src="${mothURL(m.id, 6)}" alt=""><b>${esc(m.name)}</b>${btn}</div>`;
+  }).join('');
+  openSheet(`
+    <img class="moth" src="${mothURL(w.comp, 8)}" alt="">
+    <h3>${ICON('dust')} ${w.dust.toLocaleString()} Moondust</h3>
+    <p>You earn Moondust by colouring. It buys Finds, the Lantern and Wand, and moths to keep you company.</p>
+    <div class="sect">This week</div>
+    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: 7 }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust}`}</span></div>
+    <div class="sect">Finds today</div>
+    <p class="left">${w.finds} free${w.charged ? ' + 1 charged' : ''}. Painting ${ER.chargeTiles} squares charges another. After that a Find costs 1 Moondust, and the last ${ER.lastFree} squares of a colour are always free.</p>
+    <div class="sect">Moths</div>
+    <div class="moths">${moths}</div>
+    <div class="sect">Mothbook</div>
+    <p class="left">Hidden moths found: <b>${w.cards.length}</b> of ${totalMoths}. Every picture hides one moth on a single square. Paint it to find it.</p>
+    <details class="how"><summary>How Moondust is earned</summary><ul>
+      <li>1 for every ${ER.tilesPerDust} new squares</li>
+      <li>${ER.colourDust} for finishing a colour of ${ER.colourMin}+ squares</li>
+      <li>Finishing a picture: ${ER.finish.join(', ')} for Warm-up up to Masterpiece</li>
+      <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
+      <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
+    </ul><p class="left">Moondust can’t be bought. Nothing is random.</p></details>
+    <button class="btn pri" id="sh-close">Done</button>
+  `, (s) => {
+    s.querySelector('#sh-close').addEventListener('click', closeSheet);
+    s.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
+      const r = eco.buyMoth(id, b.dataset.m), m = TM_ECO.MOTHS.find((x) => x.id === b.dataset.m);
+      if (!r.ok) { toast(`${m.name} needs ${r.short} more Moondust`); return; }
+      if (r.bought) { sound.fanfare(); toast(`${m.name} is coming with you!`); }
+      jarUI(); compUI(); shopSheet();
+    }));
+  });
+}
+// Tilemoth Plus: only reachable when payments are switched on
+function plusSheet(reason) {
+  if (!pay.enabled()) return;
+  const why = { picture: 'This picture is part of Tilemoth Plus.', photo: 'You’ve used your free photo picture.', players: 'Free Tilemoth has room for 2 players.' }[reason] || '';
+  const can = pay.canBuy();
+  openSheet(`
+    <img class="moth" src="${spriteURL('moth', 8)}" alt="">
+    <h3>Tilemoth Plus</h3>
+    ${why ? `<p>${why}</p>` : ''}
+    <ul class="plus-list">
+      <li>Every picture, with new packs every two weeks</li>
+      <li>Unlimited photo pictures with the detail slider</li>
+      <li>Up to 8 players on this device</li>
+      <li>10 extra Finds a day</li>
+    </ul>
+    ${TM_PAY.PLANS.map((p) => `<button class="btn ${p.trialDays ? 'pri' : ''}" data-plan="${p.id}" ${can ? '' : 'disabled'}>${p.label}: ${p.price.AUD}/${p.per}${p.trialDays ? ` · ${p.trialDays} days free` : ''}</button>`).join('')}
+    <p class="hint">${can ? 'Renews automatically until you cancel. You can cancel any time, and you’ll be told the price before you pay.' : 'Plus isn’t on sale yet.'} No ads, ever. Moondust and Finds are never sold.</p>
+    <button class="btn" id="pl-restore" ${can ? '' : 'disabled'}>Restore a purchase</button>
+    <button class="btn" id="pl-close">Not now</button>
+  `, (s) => {
+    s.querySelector('#pl-close').addEventListener('click', closeSheet);
+    s.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => grownUp(() => pay.purchase(b.dataset.plan).then((e) => { if (e) { closeSheet(); renderHome(); toast('Welcome to Tilemoth Plus!'); } }).catch(() => toast('That didn’t go through. Nothing was charged.')))));
+    s.querySelector('#pl-restore').addEventListener('click', () => pay.restore().then((e) => { toast(e ? 'Plus restored' : 'No purchase found'); if (e) { closeSheet(); renderHome(); } }).catch(() => toast('Couldn’t check right now')));
+  });
+}
+// a quick grown-up check before any purchase
+function grownUp(then) {
+  const a = 6 + ((Math.random() * 4) | 0), b = 6 + ((Math.random() * 4) | 0);
+  openSheet(`
+    <h3>Ask a grown-up</h3>
+    <p>What is ${a} × ${b}?</p>
+    <input type="text" inputmode="numeric" id="gu-in" aria-label="Answer" autocomplete="off">
+    <button class="btn pri" id="gu-go">Continue</button>
+    <button class="btn" id="gu-no">Cancel</button>
+  `, (s) => {
+    const go = () => { if (+s.querySelector('#gu-in').value.trim() === a * b) { closeSheet(); then(); } else toast('Not quite. Ask a grown-up to help.'); };
+    s.querySelector('#gu-go').addEventListener('click', go);
+    s.querySelector('#gu-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    s.querySelector('#gu-no').addEventListener('click', closeSheet);
+  });
+}
 
 // ============================================================ pictures from photos (made and kept on this device)
 const ukey = () => 'tm:u:' + (player() ? player().id : '');
@@ -1215,5 +1466,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; boot(); });
 else boot();
 // test hook
-window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB };
+window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB, updateSwatches, eco, pay };
 }

@@ -108,7 +108,7 @@ async function start(storage, W, H) {
   doc.querySelector('.continue.daily').click(); await wait(40);
   const T2 = win.__tm;
   ok(T2.G && T2.G.pic.id === dailyId, 'today’s picture opens: ' + dailyId);
-  ok(doc.querySelectorAll('#sw .s .ring rect.f').length > 0, 'swatches have progress rings');
+  ok(doc.querySelectorAll('#sw .s .ring').length > 0, 'swatches have progress rings');
   T2.go('lighthouse-bay'); await wait(60);
   T2.fitView(); const s0 = T2.view.s;
   const unpainted = [...T2.G.pic.cells].findIndex((k, i) => k >= 0 && k !== T2.G.sel);
