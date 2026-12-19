@@ -135,14 +135,65 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
 let sheetClose = null;
+// iOS-style sheet: grabber, a top bar with Done (or Cancel), swipe down or tap outside to close.
+// opts.lock: no way out (first player). opts.cancel: Cancel on the left instead of Done on the right (for forms).
 function openSheet(html, onBind, opts = {}) {
-  $('sheet').innerHTML = html; $('veil').classList.add('on'); updShow(); sheetClose = opts.onClose || null;
-  $('veil').dataset.lock = opts.lock ? '1' : '';
-  onBind && onBind($('sheet'));
-  const f = $('sheet').querySelector('[autofocus]'); if (f && opts.focus) f.focus();
+  const sh = $('sheet'), lock = !!opts.lock;
+  sh.style.transform = ''; sh.style.transition = ''; $('veil').style.background = '';
+  const left = opts.cancel ? '<button class="sh-btn" id="sh-cancel">Cancel</button>' : '';
+  const right = lock || opts.cancel ? '' : `<button class="sh-btn b" id="sh-done">${opts.done || 'Done'}</button>`;
+  sh.innerHTML = `<div class="sh-top${lock ? ' lock' : ''}"><i class="grab" aria-hidden="true"></i>${left}${right}</div><div class="sh-body">${html}</div>`;
+  $('veil').classList.add('on'); updShow(); sheetClose = opts.onClose || null;
+  $('veil').dataset.lock = lock ? '1' : '';
+  const d = sh.querySelector('#sh-done'); if (d) d.addEventListener('click', () => dismissSheet());
+  const c = sh.querySelector('#sh-cancel'); if (c) c.addEventListener('click', () => dismissSheet());
+  onBind && onBind(sh);
+  const f = sh.querySelector('[autofocus]'); if (f && opts.focus) f.focus();
 }
-function closeSheet() { $('veil').classList.remove('on'); updShow(); $('sheet').innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
-$('veil').addEventListener('click', (e) => { if (e.target === $('veil') && !$('veil').dataset.lock) closeSheet(); });
+function closeSheet() { const sh = $('sheet'); $('veil').classList.remove('on'); $('veil').style.background = ''; sh.style.transform = ''; sh.style.transition = ''; updShow(); sh.innerHTML = ''; const c = sheetClose; sheetClose = null; c && c(); }
+// the person closed it (Done, Cancel, swipe, outside tap or Escape): slide down, then close
+function dismissSheet(fromDrag) {
+  if ($('veil').dataset.lock || !$('veil').classList.contains('on')) return;
+  const sh = $('sheet'), fin = () => { if ($('veil').classList.contains('on')) closeSheet(); };
+  if (calm() || !sh.animate) { fin(); return; }
+  sh.style.transition = 'transform .2s ease-in'; sh.style.transform = 'translateY(105%)'; $('veil').style.background = 'rgba(20,16,28,0)';
+  setTimeout(fin, fromDrag ? 160 : 200);
+}
+$('veil').addEventListener('click', (e) => { if (e.target === $('veil')) dismissSheet(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('veil').classList.contains('on')) dismissSheet(); });
+// swipe down to close: from the top bar any time, or from the content when it is scrolled to the top
+(() => {
+  const sh = $('sheet'); let d = null;
+  const start = (x, y, t) => {
+    if (!$('veil').classList.contains('on')) return;
+    const top = t.closest && t.closest('.sh-top'), body = sh.querySelector('.sh-body');
+    if (!top && (t.closest && t.closest('input,textarea,select,.rng') || (body && body.scrollTop > 0))) return;
+    d = { x, y, t0: now(), dy: 0, on: false, top: !!top };
+  };
+  const move = (x, y, e) => {
+    if (!d) return;
+    const dy = y - d.y, dx = x - d.x;
+    if (!d.on) { if (dy > 8 && dy > Math.abs(dx)) { d.on = true; d.y = y - 1; sh.style.transition = 'none'; } else if (dy < -6 || Math.abs(dx) > 10) { d = null; return; } else return; }
+    if (e && e.cancelable) e.preventDefault();
+    d.dy = Math.max(0, y - d.y);
+    const lock = !!$('veil').dataset.lock, off = lock ? Math.min(30, d.dy * 0.2) : d.dy;
+    sh.style.transform = `translateY(${off}px)`;
+    if (!lock) $('veil').style.background = `rgba(20,16,28,${(0.45 * Math.max(0, 1 - d.dy / (sh.offsetHeight || 600))).toFixed(3)})`;
+  };
+  const end = () => {
+    if (!d) return; const was = d; d = null; if (!was.on) return;
+    const v = was.dy / Math.max(1, now() - was.t0);
+    if (!$('veil').dataset.lock && (was.dy > Math.min(140, (sh.offsetHeight || 400) * 0.3) || (v > 0.5 && was.dy > 30))) { dismissSheet(true); return; }
+    sh.style.transition = 'transform .25s cubic-bezier(.2,.9,.3,1.1)'; sh.style.transform = ''; $('veil').style.background = '';
+  };
+  sh.addEventListener('touchstart', (e) => { const p = e.touches[0]; if (e.touches.length === 1) start(p.clientX, p.clientY, e.target); else d = null; }, { passive: true });
+  sh.addEventListener('touchmove', (e) => { const p = e.touches[0]; move(p.clientX, p.clientY, e); }, { passive: false });
+  sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', () => { d = null; sh.style.transform = ''; $('veil').style.background = ''; });
+  // mouse and pen: drag the top bar
+  sh.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch' && e.target.closest && e.target.closest('.sh-top') && !e.target.closest('button')) start(e.clientX, e.clientY, e.target); });
+  addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') move(e.clientX, e.clientY, null); });
+  addEventListener('pointerup', (e) => { if (e.pointerType !== 'touch') end(); });
+})();
 // two-step confirm on a button: first tap arms, second tap acts
 function armed(btn, label, act) {
   let armedAt = -1e9; const orig = btn.innerHTML;
@@ -166,7 +217,6 @@ function editPlayerSheet(p) {
     ${avatarPicker(p.av)}
     <button class="btn pri" id="e-save">Save</button>
     ${players.length > 1 ? '<button class="btn warn" id="e-remove">Remove this player</button>' : ''}
-    <button class="btn" id="e-cancel">Cancel</button>
   `, (s) => {
     s.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
     const save = () => {
@@ -176,10 +226,9 @@ function editPlayerSheet(p) {
     };
     s.querySelector('#e-save').addEventListener('click', save);
     s.querySelector('#e-nm').addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
-    s.querySelector('#e-cancel').addEventListener('click', () => playerSheet(false));
     const rm = s.querySelector('#e-remove');
     if (rm) armed(rm, 'Tap again to remove ' + esc(p.name), () => removePlayer(p));
-  });
+  }, { cancel: true });
 }
 function removePlayer(p) {
   store.keys().forEach((k) => { if (k.startsWith(`tm:p:${p.id}:`)) store.del(k); });
@@ -238,7 +287,6 @@ function settingsSheet() {
     <div class="row2"><button class="btn" id="s-rename">${ICON('edit')}Edit</button><button class="btn warn" id="s-reset">Clear progress</button></div>` : ''}
     ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
     ${pay.enabled() ? `<div class="sect">Tilemoth Plus</div>${pay.plus() ? '<p style="text-align:left;margin:6px 0 0">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
-    <button class="btn pri" id="s-close">Done</button>
     <p class="hint" style="margin:12px 0 0;font-size:12px">${window.TM_SW ? '<a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · ' : ''}${window.TM_VERSION ? `Version ${esc(window.TM_VERSION)}` : ''}</p>
   `, (s) => {
     const dp = s.querySelector('#s-delpic');
@@ -252,7 +300,6 @@ function settingsSheet() {
     const gt = s.querySelector('#s-gentle');
     if (gt) gt.addEventListener('click', () => { p.gentle = !p.gentle; gt.setAttribute('aria-checked', p.gentle); savePlayers(); if (p.gentle) eco.boost(p.id, ER.gentleFinds); if (G) findUI(); });
     const pl = s.querySelector('#s-plus'); if (pl) pl.addEventListener('click', () => plusSheet(''));
-    s.querySelector('#s-close').addEventListener('click', closeSheet);
     s.querySelector('#s-backup').addEventListener('click', () => {
       G && flushSave();
       const data = {}; store.keys().forEach((k) => (data[k] = store.get(k)));
@@ -348,10 +395,38 @@ function findUI() {
   $('find').setAttribute('aria-label', c.via === 'last' ? 'Find, free for the last squares' : c.via === 'dust' ? 'Find, costs 1 Moondust' : `Find, ${avail} left today`);
   const w = eco.wallet(id); $('find').style.setProperty('--charge', w.charged ? 1 : Math.min(1, w.charge / ER.chargeTiles));
 }
+// the companion moth rests on the top edge of the picture card, flies to whatever Find picks,
+// and hops when a colour is finished. It hides when its perch is off screen.
+const comp = { busy: 0 };
 function compUI() {
   const c = $('comp'), id = pid(); if (!c) return;
-  if (!id) { c.style.display = 'none'; return; }
-  c.style.display = ''; c.src = mothURL(eco.wallet(id).comp, 5);
+  if (!id) { c.classList.remove('on'); c.style.display = 'none'; return; }
+  c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
+}
+function compPerch() {
+  const x = view.ox + 10, y = view.oy - 8 - 26;
+  return { x, y, ok: x > -4 && x < VW - 32 && y > -4 && y < VH - 40 };
+}
+function compPlace() {
+  if (!G || comp.busy || !pid()) return;
+  const c = $('comp'), p = compPerch();
+  c.classList.remove('fly'); c.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+  c.classList.toggle('on', p.ok && !G.replay);
+}
+function compFly(x, y, stay) {
+  if (calm() || !pid() || !G) return;
+  const c = $('comp'), tok = ++comp.busy;
+  c.classList.add('fly', 'on'); c.style.transform = `translate(${(x - 18).toFixed(1)}px,${(y - 30).toFixed(1)}px)`;
+  setTimeout(() => {
+    if (comp.busy !== tok || !G) return;
+    const p = compPerch();
+    c.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; if (!p.ok) c.classList.remove('on');
+    setTimeout(() => { if (comp.busy === tok) { comp.busy = 0; compPlace(); } }, 600);
+  }, 600 + stay);
+}
+function compHop() {
+  if (calm()) return; const c = $('comp'); if (!c.classList.contains('on')) return;
+  c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop'); setTimeout(() => c.classList.remove('hop'), 950);
 }
 let storageWarned = false;
 function storageFull() { if (!storageWarned && store.ok) { storageWarned = true; toast('This device is out of room to save. Back up in Settings to be safe.'); } }
@@ -513,8 +588,8 @@ function updateSwatches(scroll) {
     // a ring round the swatch fills as the colour gets painted
     b.innerHTML = done ? ICON('check') : `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="11" pathLength="100"/>${pct > 0.5 ? `<rect class="f" x="3" y="3" width="50" height="50" rx="11" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>${k + 1}${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
   });
-  const c = pic.colors[G.sel], r = G.remain[G.sel];
-  $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `<i style="background:${c}"></i>${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
+  const r = G.remain[G.sel];
+  $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
   if (scroll) { const s = $('sw').querySelector(`[data-k="${G.sel}"]`); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
 }
 $('sw').addEventListener('click', (e) => {
@@ -564,7 +639,7 @@ function afterFill() {
   if (G.remain[G.sel] === 0) {
     if (id) { const n = eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel]); if (n) earnFx(n); }
     if (G.left === 0) return complete();
-    sound.chord();
+    sound.chord(); compHop();
     // auto-advance to the next unfinished colour
     const n = G.pic.colors.length;
     for (let d = 1; d <= n; d++) { const k = (G.sel + d) % n; if (G.remain[k] > 0) { G.sel = k; break; } }
@@ -610,29 +685,22 @@ function resize() {
   const big = Math.min(innerWidth, innerHeight) >= 700;
   dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 3);
   const cx = G ? (VW / 2 - view.ox) / view.s : 0, cy = G ? (VH / 2 - view.oy) / view.s : 0, had = VW > 0;
-  VW = r.width; VH = r.height; measureFab();
+  VW = r.width; VH = r.height;
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   ctx = cv.getContext('2d');
   if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
   requestDraw();
 }
-// the floating buttons sit bottom right; a fitted picture goes beside them or above them, whichever is bigger
-let FAB = { w: 64, h: 190 };
-function measureFab() { const f = $('fab'), r = f && f.getBoundingClientRect(); if (r && r.width) FAB = { w: r.width + 12, h: r.height + 12 }; }
-function fitBox() {
-  const W = G.pic.w, H = G.pic.h;
-  const side = Math.min((VW - 40 - FAB.w) / W, (VH - 40) / H), below = Math.min((VW - 40) / W, (VH - 40 - FAB.h) / H);
-  return side >= below ? { s: side, w: VW - FAB.w, h: VH } : { s: below, w: VW, h: VH - FAB.h };
-}
+// the whole stage is free for the picture: the tools live in the bar below it
+function fitBox() { return { s: Math.min((VW - 40) / G.pic.w, (VH - 40) / G.pic.h), w: VW, h: VH }; }
 const fitScale = () => Math.max(1, fitBox().s);
 const minScale = () => Math.min(fitScale() * 0.85, 6);
 const maxScale = () => Math.max(64, fitScale());
 function fitView() { const b = fitBox(), s = Math.max(1, b.s); view.s = s; view.ox = (b.w - G.pic.w * s) / 2; view.oy = (b.h - G.pic.h * s) / 2; }
 function clampView() {
-  // a big picture can be pulled far enough that its bottom-right corner clears the floating buttons
-  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 80, mr = Math.max(m, FAB.w + 16), mb = Math.max(m, FAB.h + 16);
-  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - mr, m);
-  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, VH - H - mb, m);
+  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 60;
+  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - m, m);
+  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, VH - H - m, m);
 }
 function zoomAt(s, px, py) {
   s = clamp(s, minScale(), maxScale());
@@ -645,30 +713,8 @@ function centreOn(cx, cy, s, animate) {
   G.cam = { from: { ...view }, to: tgt, t: now(), dur: 320 };
   requestDraw();
 }
-function largestPatch(k) {
-  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length);
-  let best = null, bestN = 0;
-  for (let i = 0; i < pic.cells.length; i++) {
-    if (seen[i] || pic.cells[i] !== k || G.filled[i]) continue;
-    const q = [i]; seen[i] = 1; let n = 0, sx = 0, sy = 0;
-    while (q.length) {
-      const c = q.pop(); n++; sx += c % W; sy += (c / W) | 0;
-      const x = c % W, y = (c / W) | 0;
-      for (const [nx, ny] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) {
-        if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
-        const j = ny * W + nx; if (seen[j] || pic.cells[j] !== k || G.filled[j]) continue; seen[j] = 1; q.push(j);
-      }
-    }
-    if (n > bestN) { bestN = n; best = [sx / n, sy / n]; }
-  }
-  return best;
-}
-function openView() {
-  const f = fitScale();
-  if (f >= 16) { fitView(); requestDraw(); return; }
-  const p = largestPatch(G.sel) || [G.pic.w / 2, G.pic.h / 2];
-  centreOn(p[0], p[1], Math.max(20, f), false);
-}
+// every picture opens whole; tapping zooms in where you tap
+function openView() { fitView(); requestDraw(); }
 
 // ============================================================ find
 function findNext() {
@@ -678,7 +724,7 @@ function findNext() {
   const id = pid();
   if (id) {
     const r = eco.spendFind(id, all ? 0 : G.remain[G.sel]);
-    if (!r.ok) { toast('Out of Finds for now. Paint a few more squares to charge one.'); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
+    if (!r.ok) { toast('Out of Finds for now. Paint a few more squares to earn one.'); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
     if (r.via === 'dust') earnFx(-1);
     findUI();
   }
@@ -696,6 +742,8 @@ function findNext() {
   centreOn(i % W, (i / W) | 0, Math.max(view.s, 28), true);
   G.ring = { i, t: now() + (calm() ? 0 : 320) };
   requestDraw();
+  // the moth flies over and lands just above the square, then goes back
+  const fs = Math.max(view.s, 28); setTimeout(() => compFly(VW / 2, VH / 2 - fs * 0.5, 900), calm() ? 0 : 330);
 }
 $('find').addEventListener('click', findNext);
 $('fit').addEventListener('click', () => {
@@ -770,6 +818,7 @@ function draw() {
     if (k >= 1) { G.cam = null; clampView(); } else more = true;
   }
   if (G.replay) more = stepReplay(t) || more;
+  compPlace();
   const { pic } = G, s = view.s, W = pic.w, H = pic.h;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = backdrop();
@@ -1089,7 +1138,7 @@ function complete() {
   { const b = fitBox(), s = Math.max(1, b.s); centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true); }
   G.gridFade = now(); requestDraw();
   if (calm()) { setTimeout(() => { if (G && G.done && $('play').classList.contains('on')) finishSheet(true); }, 300); return; }
-  confetti(G.pic.colors);
+  confetti(G.pic.colors); setTimeout(compHop, 350);
   // then the whole picture paints itself again, start to finish, before the finished sheet
   const pic = G.pic;
   setTimeout(() => { if (G && G.pic === pic && G.done && $('play').classList.contains('on') && !$('veil').classList.contains('on')) startReplay(true); }, 1100);
@@ -1177,9 +1226,9 @@ function shopSheet() {
     <h3>${ICON('dust')} ${w.dust.toLocaleString()} Moondust</h3>
     <p>You earn Moondust by colouring. It buys Finds, the Lantern and Wand, and moths to keep you company.</p>
     <div class="sect">This week</div>
-    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: goal }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust}`}</span></div>
+    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: goal }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust} Moondust`}</span></div>
     <div class="sect">Finds today</div>
-    <p class="left">${w.finds} free${w.charged ? ' + 1 charged' : ''}. Painting ${ER.chargeTiles} squares charges another. After that a Find costs 1 Moondust, and the last ${ER.lastFree} squares of a colour are always free.</p>
+    <p class="left"><b>${eco.availableFinds(id)} left today.</b> You get ${((player() || {}).gentle ? ER.gentleFinds : ER.freeFinds) + (pay.plus() ? ER.plusFinds : 0)} free each day, and every ${ER.chargeTiles} squares you paint earns another. When you run out, a Find costs 1 Moondust. The last ${ER.lastFree} squares of a colour are always free to find.</p>
     <div class="sect">Moths</div>
     <div class="moths">${moths}</div>
     <div class="sect">Mothbook</div>
@@ -1191,9 +1240,7 @@ function shopSheet() {
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
     </ul><p class="left">Moondust can’t be bought. Nothing is random.</p></details>
-    <button class="btn pri" id="sh-close">Done</button>
   `, (s) => {
-    s.querySelector('#sh-close').addEventListener('click', closeSheet);
     s.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       const r = eco.buyMoth(id, b.dataset.m), m = TM_ECO.MOTHS.find((x) => x.id === b.dataset.m);
       if (!r.ok) { toast(`${m.name} needs ${r.short} more Moondust`); return; }
@@ -1220,12 +1267,10 @@ function plusSheet(reason) {
     ${TM_PAY.PLANS.map((p) => `<button class="btn ${p.trialDays ? 'pri' : ''}" data-plan="${p.id}" ${can ? '' : 'disabled'}>${p.label}: ${p.price.AUD}/${p.per}${p.trialDays ? ` · ${p.trialDays} days free` : ''}</button>`).join('')}
     <p class="hint">${can ? 'Renews automatically until you cancel. You can cancel any time, and you’ll be told the price before you pay.' : 'Plus isn’t on sale yet.'} No ads, ever. Moondust and Finds are never sold.</p>
     <button class="btn" id="pl-restore" ${can ? '' : 'disabled'}>Restore a purchase</button>
-    <button class="btn" id="pl-close">Not now</button>
   `, (s) => {
-    s.querySelector('#pl-close').addEventListener('click', closeSheet);
     s.querySelectorAll('[data-plan]').forEach((b) => b.addEventListener('click', () => grownUp(() => pay.purchase(b.dataset.plan).then((e) => { if (e) { closeSheet(); renderHome(); toast('Welcome to Tilemoth Plus!'); } }).catch(() => toast('That didn’t go through. Nothing was charged.')))));
     s.querySelector('#pl-restore').addEventListener('click', () => pay.restore().then((e) => { toast(e ? 'Plus restored' : 'No purchase found'); if (e) { closeSheet(); renderHome(); } }).catch(() => toast('Couldn’t check right now')));
-  });
+  }, { done: 'Close' });
 }
 // a quick grown-up check before any purchase
 function grownUp(then) {
@@ -1235,13 +1280,11 @@ function grownUp(then) {
     <p>What is ${a} × ${b}?</p>
     <input type="text" inputmode="numeric" id="gu-in" aria-label="Answer" autocomplete="off">
     <button class="btn pri" id="gu-go">Continue</button>
-    <button class="btn" id="gu-no">Cancel</button>
   `, (s) => {
     const go = () => { if (+s.querySelector('#gu-in').value.trim() === a * b) { closeSheet(); then(); } else toast('Not quite. Ask a grown-up to help.'); };
     s.querySelector('#gu-go').addEventListener('click', go);
     s.querySelector('#gu-in').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-    s.querySelector('#gu-no').addEventListener('click', closeSheet);
-  });
+  }, { cancel: true });
 }
 
 // ============================================================ pictures from photos (made and kept on this device)
@@ -1392,18 +1435,16 @@ $('photo').addEventListener('change', () => {
       <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="96" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
       <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="24" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
       <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>
-      <button class="btn" id="mk-no">Cancel</button>
     `, (sh) => {
       sh.querySelector('#mk-long').addEventListener('input', (e) => { opt.long = +e.target.value; rebuild(); });
       sh.querySelector('#mk-k').addEventListener('input', (e) => { opt.k = +e.target.value; rebuild(); });
-      sh.querySelector('#mk-no').addEventListener('click', closeSheet);
       sh.querySelector('#mk-go').addEventListener('click', () => {
         clearTimeout(buildT); try { build(); } catch (e) {}
         if (!made) return;
         if (!saveUserPic(made) && store.ok) toast('There’s no room left to keep this one');
         closeSheet(); go(made.id);
       });
-    });
+    }, { cancel: true });
     try { build(); } catch (e) { closeSheet(); toast('That photo couldn’t be used. Try another one.'); }
   };
   img.src = url;
@@ -1506,5 +1547,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB, updateSwatches, eco, pay };
+window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
 }

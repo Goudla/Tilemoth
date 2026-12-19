@@ -88,7 +88,7 @@ const wallet = (win) => { const id = JSON.parse(win.localStorage.getItem('tm:pla
   ok(doc.querySelector('[data-plan]').disabled, 'with no checkout set up, buy buttons are off');
   // pretend checkout
   win.TM_WEB_CHECKOUT = { open: () => Promise.resolve({ plus: true, until: Date.now() + 864e5, source: 'web' }) };
-  doc.getElementById('pl-close').click();
+  doc.getElementById('sh-done').click(); await wait(250);
   ok(!errors.length, 'no errors (plus): ' + errors.join(' | '));
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);

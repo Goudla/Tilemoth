@@ -25,7 +25,7 @@ async function start(storage, W, H) {
   doc.getElementById('gear').click(); await wait(10);
   doc.getElementById('s-rename').click(); await wait(10);
   ok(!!doc.getElementById('e-nm'), 'settings Edit opens the edit sheet');
-  doc.getElementById('e-cancel').click(); await wait(10);
+  doc.getElementById('sh-cancel').click(); await wait(250);
   // remove a second player and its progress
   doc.getElementById('veil').click();
   doc.getElementById('who').click(); await wait(10);
@@ -59,14 +59,13 @@ async function start(storage, W, H) {
   tapCell(win, T, first);
   ok(before - G.remain[wk] > 1, 'one bucket tap follows the corners: filled ' + (before - G.remain[wk]));
 
-  // ---- bottom-right corner can be pulled clear of the buttons (phone)
+  // ---- the bottom-right corner can be pulled into view, and a fitted picture is whole and centred
   T.view.s = 30; T.view.ox = -1e6; T.view.oy = -1e6; T.clampView();
   const br = { x: T.view.ox + G.pic.w * T.view.s, y: T.view.oy + G.pic.h * T.view.s };
-  ok(br.x <= T.VW() - T.FAB().w - 8 && br.y <= T.VH() - T.FAB().h - 8, `bottom-right corner clears the buttons (${br.x.toFixed(0)},${br.y.toFixed(0)} in ${T.VW()}x${T.VH()})`);
-  // fitted picture does not sit under the buttons
+  ok(br.x <= T.VW() - 20 && br.y <= T.VH() - 20, `bottom-right corner can be reached (${br.x.toFixed(0)},${br.y.toFixed(0)} in ${T.VW()}x${T.VH()})`);
   T.fitView();
-  const fx = T.view.ox + G.pic.w * T.view.s, fy = T.view.oy + G.pic.h * T.view.s;
-  ok(fx <= T.VW() - T.FAB().w + 1 || fy <= T.VH() - T.FAB().h + 1, `fitted picture stays clear of the buttons (${fx.toFixed(0)},${fy.toFixed(0)})`);
+  const fx0 = T.view.ox, fx = T.view.ox + G.pic.w * T.view.s, fy = T.view.oy + G.pic.h * T.view.s;
+  ok(fx0 >= 19 && fx <= T.VW() - 19 && fy <= T.VH() - 19 && Math.abs(fx0 - (T.VW() - fx)) < 1, `fitted picture is whole and centred (${fx0.toFixed(0)}..${fx.toFixed(0)})`);
   // drag along a diagonal line paints it
   doc.getElementById('bucket').click();
   const diag = [];
@@ -117,6 +116,31 @@ async function start(storage, W, H) {
   ok(!T2.G.filled[unpainted], 'that tap paints nothing');
   ok(!errors.length, 'no errors (daily/new): ' + errors.join(' | '));
 
+  // ---- sheets follow iOS: grabber, Done, outside tap, swipe down; the first player sheet can't be closed
+  ({ win, doc, errors } = make(null, 390, 844)); await wait(40);
+  ok(doc.querySelector('#sheet .sh-top.lock') && !doc.getElementById('sh-done'), 'first player sheet has no way out');
+  doc.getElementById('veil').click(); ok(doc.getElementById('veil').classList.contains('on'), 'outside tap leaves the first sheet open');
+  doc.getElementById('pskip').click(); await wait(20);
+  const sheetOpen = () => doc.getElementById('veil').classList.contains('on');
+  for (const [btn, name] of [['gear', 'Settings'], ['jar', 'Moondust'], ['who', 'players']]) {
+    doc.getElementById(btn).click(); await wait(10);
+    ok(sheetOpen() && doc.querySelector('#sheet .grab') && doc.getElementById('sh-done'), name + ' sheet has a grabber and Done');
+    doc.getElementById('sh-done').click(); await wait(10);
+    ok(!sheetOpen(), name + ' sheet closes with Done');
+  }
+  doc.getElementById('gear').click(); await wait(10);
+  doc.getElementById('veil').click(); ok(!sheetOpen(), 'tapping outside closes a sheet');
+  doc.getElementById('gear').click(); await wait(10);
+  const top = doc.querySelector('#sheet .sh-top'), pe = (t, el, y) => el.dispatchEvent(new win.MouseEvent(t, { bubbles: true, clientX: 200, clientY: y }));
+  const P = (t, el, y) => { const e = new win.Event(t, { bubbles: true }); e.pointerType = 'mouse'; e.clientX = 200; e.clientY = y; el.dispatchEvent(e); };
+  P('pointerdown', top, 100); P('pointermove', win, 120); P('pointermove', win, 200); P('pointermove', win, 320); P('pointerup', win, 320); await wait(10);
+  ok(!sheetOpen(), 'dragging the top bar down closes a sheet');
+  doc.getElementById('gear').click(); await wait(10);
+  P('pointerdown', doc.querySelector('#sheet .sh-top'), 100); P('pointermove', win, 115); P('pointermove', win, 120); P('pointerup', win, 120); await wait(300);
+  ok(sheetOpen(), 'a small drag springs back');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })); await wait(10);
+  ok(!sheetOpen(), 'Escape closes a sheet');
+  ok(!errors.length, 'no errors (sheets): ' + errors.join(' | '));
 
   // ---- storage version and errors
   ({ win, doc, errors } = await start());

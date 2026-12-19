@@ -138,7 +138,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   doc.getElementById('s-big').click(); ok(win.__tm.settings.big === true, 'big numbers toggles');
   doc.getElementById('s-backup').click(); const code = doc.getElementById('s-code').value;
   ok(code.length > 20, 'backup code made');
-  doc.getElementById('s-close').click();
+  doc.getElementById('sh-done').click();
   ok(errors.length === 0, 'no errors (iPad run): ' + errors.join(' | '));
   win.close();
   ({ win, doc, errors } = make(null, 390, 844)); await wait(40);
@@ -148,7 +148,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(doc.querySelector('#who span').textContent === 'Ava', 'restore brings back player Ava');
   ok(doc.querySelector('.continue[data-id="lift-off"]'), 'restore brings back progress');
   win.location.hash = 'neon-nights'; await wait(80);
-  ok(win.__tm.view.s >= 16, 'phone opens big picture at working zoom: ' + win.__tm.view.s.toFixed(1));
+  { const v = win.__tm.view, P = win.__tm.G.pic; ok(v.ox >= 19 && v.ox + P.w * v.s <= win.__tm.VW() - 19, 'phone opens big picture whole, fitted to the width: ' + v.s.toFixed(1)); }
   ok(errors.length === 0, 'no errors (restore run): ' + errors.join(' | '));
   win.close();
   // ---- picture from a photo (synthetic pixels)
@@ -173,7 +173,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     win.location.hash = id; await wait(80);
     const T2 = win.__tm, G2 = T2.G, v2 = T2.view, P = G2.pic;
     const nsw = doc.querySelectorAll('#sw [data-k], #sw button').length;
-    ok(G2.pic.id === id && v2.s >= 16, id + ': opens at working zoom ' + v2.s.toFixed(1) + ', ' + P.w + 'x' + P.h + ', ' + P.colors.length + ' colours, ' + nsw + ' swatches');
+    ok(G2.pic.id === id && v2.ox >= 19 && v2.ox + P.w * v2.s <= T2.VW() - 19 && v2.oy >= 19, id + ': opens whole at ' + v2.s.toFixed(1) + ', ' + P.w + 'x' + P.h + ', ' + P.colors.length + ' colours, ' + nsw + ' swatches');
     doc.getElementById('bucket').click();
     const tb = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i]);
     // pan so that cell is on screen, then bucket it
