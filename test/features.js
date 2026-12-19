@@ -142,6 +142,20 @@ async function start(storage, W, H) {
   ok(!sheetOpen(), 'Escape closes a sheet');
   ok(!errors.length, 'no errors (sheets): ' + errors.join(' | '));
 
+  // ---- the companion moth perches on the card, flies to what Find picks, then goes back
+  ({ win, doc, errors } = await start());
+  win.__tm.go('lighthouse-bay'); await wait(60);
+  const cm = doc.getElementById('comp'), Tm = win.__tm;
+  const xy = () => (cm.style.transform.match(/-?[\d.]+/g) || []).map(Number);
+  const [px, py] = xy();
+  ok(cm.classList.contains('on') && Math.abs(px - (Tm.view.ox + 10)) < 1 && py < Tm.view.oy, `moth perches on the card (${px},${py})`);
+  Tm.findNext(); await wait(500);
+  const [fx2, fy2] = xy();
+  ok(cm.classList.contains('fly') && Math.abs(fx2 + 18 - Tm.VW() / 2) < 2 && fy2 < Tm.VH() / 2, `moth flies to the found square (${fx2},${fy2})`);
+  await wait(2300);
+  ok(!cm.classList.contains('fly'), 'moth goes back to its perch');
+  ok(!errors.length, 'no errors (moth): ' + errors.join(' | '));
+
   // ---- storage version and errors
   ({ win, doc, errors } = await start());
   ok(win.localStorage.getItem('tm:v') === '2', 'storage version recorded');
