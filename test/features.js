@@ -1,0 +1,96 @@
+// flow tests for features added after the first build. node test/features.js (after node tools/build.js)
+const { make, wait, ptr } = require('./harness');
+let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) fails++; };
+const tapCell = (win, T, i) => { const G = T.G, v = T.view; const x = v.ox + (i % G.pic.w + 0.5) * v.s, y = v.oy + (((i / G.pic.w) | 0) + 0.5) * v.s; ptr(win, 'pointerdown', x, y); ptr(win, 'pointerup', x, y); };
+async function start(storage, W, H) {
+  const env = make(storage, W, H); await wait(40);
+  const { doc } = env;
+  if (doc.getElementById('pname')) { doc.getElementById('pname').value = 'Ava'; doc.getElementById('padd').click(); await wait(20); }
+  return env;
+}
+(async () => {
+  // ---- edit a player from the player sheet
+  let { win, doc, errors } = await start();
+  doc.getElementById('who').click(); await wait(10);
+  ok(!!doc.querySelector('.pl-edit'), 'player sheet shows an edit button per player');
+  doc.querySelector('.pl-edit').click(); await wait(10);
+  ok(!!doc.getElementById('e-nm'), 'edit sheet opens with name box');
+  doc.getElementById('e-nm').value = 'Ava B';
+  doc.querySelector('.av[data-av="owl"]').click();
+  doc.getElementById('e-save').click(); await wait(10);
+  const p = JSON.parse(win.localStorage.getItem('tm:players'))[0];
+  ok(p.name === 'Ava B' && p.av === 'owl', 'name and picture saved: ' + p.name + '/' + p.av);
+  ok(doc.querySelector('#who span').textContent === 'Ava B', 'player chip shows new name');
+  // settings Edit goes to the same sheet
+  doc.getElementById('gear').click(); await wait(10);
+  doc.getElementById('s-rename').click(); await wait(10);
+  ok(!!doc.getElementById('e-nm'), 'settings Edit opens the edit sheet');
+  doc.getElementById('e-cancel').click(); await wait(10);
+  // remove a second player and its progress
+  doc.getElementById('veil').click();
+  doc.getElementById('who').click(); await wait(10);
+  doc.getElementById('pname').value = 'Leo'; doc.getElementById('padd').click(); await wait(10);
+  const leo = JSON.parse(win.localStorage.getItem('tm:players')).find((x) => x.name === 'Leo');
+  win.localStorage.setItem(`tm:p:${leo.id}:lift-off`, '{"h":"x","o":"","d":0,"t":1}');
+  doc.getElementById('who').click(); await wait(10);
+  doc.querySelector(`.pl-edit[data-edit="${leo.id}"]`).click(); await wait(10);
+  doc.getElementById('e-remove').click(); doc.getElementById('e-remove').click(); await wait(10);
+  ok(JSON.parse(win.localStorage.getItem('tm:players')).length === 1 && !win.localStorage.getItem(`tm:p:${leo.id}:lift-off`), 'removing a player removes their progress');
+  ok(!!doc.getElementById('mk2'), 'photo button sits near the top of the pictures screen');
+  ok(!errors.length, 'no errors (players): ' + errors.join(' | '));
+
+  // ---- bucket follows diagonal outlines (8-connected) on the capybara
+  ({ win, doc, errors } = await start());
+  const T = win.__tm;
+  T.go('capybara-pixel'); await wait(60);
+  const G = T.G;
+  // find the colour with the most diagonal-only links and test the bucket on it
+  const W = G.pic.w, cells = G.pic.cells;
+  const patches = (k, n8) => { const seen = new Uint8Array(cells.length); let n = 0; for (let i = 0; i < cells.length; i++) { if (seen[i] || cells[i] !== k) continue; n++; const q = [i]; seen[i] = 1; while (q.length) { const c = q.pop(), x = c % W, y = (c / W) | 0; for (const [dx, dy] of n8 ? [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]] : [[1,0],[-1,0],[0,1],[0,-1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= G.pic.h) continue; const j = ny * W + nx; if (!seen[j] && cells[j] === k) { seen[j] = 1; q.push(j); } } } } return n; };
+  let worst = 0, wk = 0;
+  for (let k = 0; k < G.pic.colors.length; k++) { const d = patches(k, false) - patches(k, true); if (d > worst) { worst = d; wk = k; } }
+  console.log(`  ${G.pic.names[wk]}: ${patches(wk, false)} patches side-to-side, ${patches(wk, true)} counting corners`);
+  ok(worst > 0, 'capybara has a colour whose bits join only at corners');
+  G.sel = wk;
+  const before = G.remain[wk];
+  doc.getElementById('bucket').click();
+  const first = [...cells].findIndex((k, i) => k === wk && !G.filled[i]);
+  T.centreOn(first % W, (first / W) | 0, 24, false);
+  tapCell(win, T, first);
+  ok(before - G.remain[wk] > 1, 'one bucket tap follows the corners: filled ' + (before - G.remain[wk]));
+
+  // ---- bottom-right corner can be pulled clear of the buttons (phone)
+  T.view.s = 30; T.view.ox = -1e6; T.view.oy = -1e6; T.clampView();
+  const br = { x: T.view.ox + G.pic.w * T.view.s, y: T.view.oy + G.pic.h * T.view.s };
+  ok(br.x <= T.VW() - T.FAB().w - 8 && br.y <= T.VH() - T.FAB().h - 8, `bottom-right corner clears the buttons (${br.x.toFixed(0)},${br.y.toFixed(0)} in ${T.VW()}x${T.VH()})`);
+  // fitted picture does not sit under the buttons
+  T.fitView();
+  const fx = T.view.ox + G.pic.w * T.view.s, fy = T.view.oy + G.pic.h * T.view.s;
+  ok(fx <= T.VW() - T.FAB().w + 1 || fy <= T.VH() - T.FAB().h + 1, `fitted picture stays clear of the buttons (${fx.toFixed(0)},${fy.toFixed(0)})`);
+  // drag along a diagonal line paints it
+  doc.getElementById('bucket').click();
+  const diag = [];
+  for (let i = 0; i < cells.length && !diag.length; i++) {
+    if (G.filled[i]) continue; const k = cells[i], x = i % W, y = (i / W) | 0;
+    const j = (y + 1) * W + x + 1;
+    if (x + 1 < W && y + 1 < G.pic.h && cells[j] === k && !G.filled[j] && cells[i + 1] !== k && cells[i + W] !== k) diag.push(i, j);
+  }
+  if (diag.length) {
+    G.sel = cells[diag[0]]; T.centreOn(diag[0] % W, (diag[0] / W) | 0, 24, false);
+    const v = T.view, pt = (i) => ({ x: v.ox + (i % W + 0.5) * v.s, y: v.oy + (((i / W) | 0) + 0.5) * v.s });
+    const a = pt(diag[0]), b = pt(diag[1]);
+    // trace slightly off the true diagonal, as a finger does
+    ptr(win, 'pointerdown', a.x, a.y); ptr(win, 'pointermove', (a.x + b.x) / 2 + v.s * 0.3, (a.y + b.y) / 2); ptr(win, 'pointermove', b.x, b.y); ptr(win, 'pointerup', b.x, b.y);
+    ok(G.filled[diag[0]] && G.filled[diag[1]], 'dragging along a diagonal step paints both squares');
+  }
+  ok(!errors.length, 'no errors (capybara): ' + errors.join(' | '));
+
+  // ---- iPad landscape: fit and corner
+  ({ win, doc, errors } = await start(null, 1180, 820));
+  win.__tm.go('lighthouse-bay'); await wait(60);
+  ok(win.__tm.G && win.__tm.G.pic.id === 'lighthouse-bay', 'iPad: opens a Masterpiece');
+  ok(!errors.length, 'no errors (iPad): ' + errors.join(' | '));
+
+  console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
+  process.exit(fails ? 1 : 0);
+})();
