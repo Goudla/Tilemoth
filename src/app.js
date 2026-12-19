@@ -334,7 +334,8 @@ function earnFx(n, label) {
   if (calm()) { if (label) toast(label); return; }
   const f = document.createElement('div'); f.className = 'earn'; f.innerHTML = `${n > 0 ? '+' : ''}${n}${ICON('dust')}${label ? `<small>${esc(label)}</small>` : ''}`;
   const r = j ? j.getBoundingClientRect() : { left: innerWidth / 2, bottom: 60 };
-  f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6) + 'px';
+  const stack = document.querySelectorAll('.earn').length; // several at once line up instead of overlapping
+  f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
 function findUI() {
@@ -847,9 +848,13 @@ function draw() {
         .sort((p, q) => p.d - q.d).forEach((o) => { if (dirs.length < 4 && dirs.every((a) => Math.abs(Math.atan2(Math.sin(a - o.a), Math.cos(a - o.a))) > 0.7)) dirs.push(o.a); });
       ctx.fillStyle = '#ffc23d'; ctx.strokeStyle = 'rgba(42,36,51,.5)'; ctx.lineWidth = 2;
       for (const a of dirs) {
-        const ex = cx + Math.cos(a) * (VW / 2 - 28), ey = cy + Math.sin(a) * (VH / 2 - 28);
-        const px = clamp(ex, 24, VW - 24), py = clamp(ey, 24, VH - 24);
-        ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(14, 0); ctx.lineTo(-8, -11); ctx.lineTo(-3, 0); ctx.lineTo(-8, 11); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+        // place each arrow on the screen's edge, in the direction of the squares
+        const hw = VW / 2 - 30, hh = VH / 2 - 30, c = Math.cos(a), sn = Math.sin(a);
+        const k2 = Math.min(Math.abs(c) > 1e-6 ? hw / Math.abs(c) : 1e9, Math.abs(sn) > 1e-6 ? hh / Math.abs(sn) : 1e9);
+        const px = cx + c * k2, py = cy + sn * k2, bob = 4 * Math.sin((t - G.lantern.t) / 160);
+        ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.translate(bob, 0);
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-10, -15); ctx.lineTo(-4, 0); ctx.lineTo(-10, 15); ctx.closePath();
+        ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(42,36,51,.6)'; ctx.stroke(); ctx.restore();
       }
       more = true;
     }
@@ -1172,7 +1177,7 @@ function shopSheet() {
     <h3>${ICON('dust')} ${w.dust.toLocaleString()} Moondust</h3>
     <p>You earn Moondust by colouring. It buys Finds, the Lantern and Wand, and moths to keep you company.</p>
     <div class="sect">This week</div>
-    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: 7 }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust}`}</span></div>
+    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: goal }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust}`}</span></div>
     <div class="sect">Finds today</div>
     <p class="left">${w.finds} free${w.charged ? ' + 1 charged' : ''}. Painting ${ER.chargeTiles} squares charges another. After that a Find costs 1 Moondust, and the last ${ER.lastFree} squares of a colour are always free.</p>
     <div class="sect">Moths</div>
