@@ -208,7 +208,7 @@ function playerSheet(first) {
     const add = (name) => {
       const av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || 'fox';
       const p = { id: Math.random().toString(36).slice(2, 8), name: (name || '').trim().slice(0, 16) || `Player ${players.length + 1}`, av };
-      players.push(p); curId = p.id; savePlayers(); closeSheet(); renderHome();
+      players.push(p); curId = p.id; savePlayers(); markKnown(p.id); closeSheet(); if (location.hash) route(); else renderHome();
     };
     const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
     const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
@@ -279,6 +279,22 @@ function settingsSheet() {
   });
 }
 
+// ============================================================ daily picture and new pictures
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
+// one built-in picture a day, the same for everyone on that date, skipping ones this player has finished
+function dailyPicture(pid) {
+  const pool = BASE.filter((p) => p.tier <= 3);
+  const start = (dayNum() * 7919) % pool.length;
+  for (let d = 0; d < pool.length; d++) { const p = pool[(start + d) % pool.length]; if (!loadProgress(p, pid).done) return p; }
+  return pool[start];
+}
+// pictures this player hasn't seen yet are marked NEW; a new player starts having seen everything
+const knownKey = (pid) => 'tm:k:' + pid;
+function markKnown(pid) { if (!jget(knownKey(pid), null)) jset(knownKey(pid), BASE.map((p) => p.id)); }
+function isNew(pic, pid) { const k = jget(knownKey(pid), null); return !!k && !pic.user && !k.includes(pic.id); }
+function markSeen(pic, pid) { const k = jget(knownKey(pid), null); if (k && !k.includes(pic.id)) { k.push(pic.id); jset(knownKey(pid), k); } }
+
 // ============================================================ home / gallery
 function thumb(pic, order, w = pic.w, h = pic.h) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -310,6 +326,14 @@ function renderHome() {
     cont.innerHTML = `<button class="continue" data-id="${best.id}"><div class="th" style="background:${mix(dominant(best), '#ffffff', 0.78)}"></div><div style="flex:1"><small>Keep going</small><b>${esc(best.name)}</b><div class="bar"><i style="width:${pct}%"></i></div></div><span class="go">${pct}%</span></button>`;
     cont.querySelector('.th').appendChild(thumb(best, g.order));
   }
+  // today's picture
+  if (p) {
+    const dp = dailyPicture(p.id), dg = prog[dp.id] || loadProgress(dp);
+    const done = dg.done && (dg.t && dayKey(new Date(dg.t)) === dayKey());
+    const pct = Math.floor((dg.order.length / paintable(dp)) * 100);
+    cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div style="flex:1"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${TIERS[dp.tier].name} · ${dp.colors.length} colours`}</small></div><span class="go">${done ? ICON('check') : pct ? pct + '%' : 'Start'}</span></button>`);
+    const th = cont.querySelector('.daily .th'); th.style.background = mix(dominant(dp), '#ffffff', 0.78); th.appendChild(thumb(dp, dg.done ? [...Array(dp.cells.length).keys()] : dg.order));
+  }
   // photo pictures are a favourite, so they get their own button near the top, not only at the bottom
   if (p) cont.insertAdjacentHTML('beforeend', `<button class="promo" id="mk2"><span class="pi">${ICON('photo')}</span><span><b>Turn a photo into a picture</b><small>Pick any photo, choose the detail, colour it in</small></span>${ICON('next')}</button>`);
   // gallery
@@ -327,7 +351,9 @@ function renderHome() {
       b.className = 'card'; b.dataset.id = pic.id; b.style.setProperty('--tc', t.c);
       const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
       b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
-      b.innerHTML = `<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
+      const fresh = p && !n && !g.done && isNew(pic, p.id);
+      if (fresh) b.setAttribute('aria-label', `New: ${b.getAttribute('aria-label')}`);
+      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}`;
       b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
       grid.appendChild(b);
     });
@@ -352,6 +378,7 @@ let saveTimer = 0;
 function openPicture(id, fresh) {
   const pic = picById(id); if (!pic) return go('');
   if (G && G.pic.id !== id) flushSave();
+  if (player()) markSeen(pic, player().id);
   const prog = fresh ? { order: [], done: false } : loadProgress(pic);
   const n = pic.cells.length;
   const filled = new Uint8Array(n);
@@ -411,7 +438,8 @@ function updateSwatches(scroll) {
     else b.classList.add('gone');
     b.disabled = done; b.setAttribute('aria-pressed', k === G.sel);
     const pct = 100 - (r / pic.counts[k]) * 100;
-    b.innerHTML = done ? ICON('check') : `${k + 1}<span class="p"><i style="width:${pct}%"></i></span>${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
+    // a ring round the swatch fills as the colour gets painted
+    b.innerHTML = done ? ICON('check') : `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="11" pathLength="100"/><rect class="f" x="3" y="3" width="50" height="50" rx="11" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/></svg>${k + 1}${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
   });
   const c = pic.colors[G.sel], r = G.remain[G.sel];
   $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `<i style="background:${c}"></i>${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
@@ -666,8 +694,7 @@ function draw() {
     ctx.fillStyle = 'rgba(16,12,24,.22)';
     for (const i of hl) ctx.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s);
     // numbers
-    const minS = settings.big ? 12 : 14;
-    if (s >= minS) {
+    if (s >= numScale()) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
         const two = k >= 9, f = settings.big ? (two ? 0.64 : 0.78) : (two ? 0.52 : 0.64);
@@ -739,6 +766,7 @@ function draw() {
   }
   if (more) requestDraw();
 }
+function numScale() { return settings.big ? 12 : 14; }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // ============================================================ input
@@ -841,6 +869,13 @@ function endPointer(e, cancelled) {
   if (ptrs.size) return;
   if (mode === 'bucket') afterFill();
   else if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < numScale() && !bucketOn) {
+    // numbers are hidden this far out, so a tap zooms in on that spot instead of guessing a square
+    const p = gest.start, s = numScale() * 1.5;
+    const wx = (p.x - view.ox) / view.s, wy = (p.y - view.oy) / view.s;
+    if (calm()) { zoomAt(s, p.x, p.y); }
+    else { G.cam = { from: { ...view }, to: { s, ox: p.x - wx * s, oy: p.y - wy * s }, t: now(), dur: 280 }; requestDraw(); }
+  }
   else if (mode === 'pending' && !cancelled && G.left > 0) {
     const p = gest.start, i = snapCell(p.x, p.y);
     if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (bucketOn) floodFrom(i, 1e6); else fillCell(i); afterFill(); }
@@ -1165,6 +1200,7 @@ function pwaInit() {
 // ============================================================ boot
 function boot() {
   pwaInit();
+  players.forEach((p) => markKnown(p.id));
   document.documentElement.classList.toggle('calm', !!settings.calm);
   const logo = spriteURL('moth', 6); $('logo').src = logo;
   // home-screen icon generated from the moth sprite

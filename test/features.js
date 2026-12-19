@@ -91,6 +91,32 @@ async function start(storage, W, H) {
   ok(win.__tm.G && win.__tm.G.pic.id === 'lighthouse-bay', 'iPad: opens a Masterpiece');
   ok(!errors.length, 'no errors (iPad): ' + errors.join(' | '));
 
+
+  // ---- daily picture, NEW badges, swatch rings, tap-to-zoom
+  ({ win, doc, errors } = await start());
+  ok(!!doc.querySelector('.continue.daily'), 'today’s picture card shows');
+  ok(!doc.querySelector('.card .new'), 'a new player sees no NEW badges');
+  const pid = JSON.parse(win.localStorage.getItem('tm:players'))[0].id;
+  const known = JSON.parse(win.localStorage.getItem('tm:k:' + pid)).filter((id) => id !== 'puff');
+  win.localStorage.setItem('tm:k:' + pid, JSON.stringify(known));
+  doc.getElementById('who').click(); await wait(5); doc.querySelector('.pl').click(); await wait(10);
+  ok(!!doc.querySelector('.card[data-id="puff"] .new'), 'a picture the player hasn’t seen gets a NEW badge');
+  doc.querySelector('.card[data-id="puff"]').click(); await wait(40);
+  win.__tm.go(''); await wait(30);
+  ok(!doc.querySelector('.card[data-id="puff"] .new'), 'NEW goes away once opened');
+  const dailyId = doc.querySelector('.continue.daily').dataset.id;
+  doc.querySelector('.continue.daily').click(); await wait(40);
+  const T2 = win.__tm;
+  ok(T2.G && T2.G.pic.id === dailyId, 'today’s picture opens: ' + dailyId);
+  ok(doc.querySelectorAll('#sw .s .ring rect.f').length > 0, 'swatches have progress rings');
+  T2.go('lighthouse-bay'); await wait(60);
+  T2.fitView(); const s0 = T2.view.s;
+  const unpainted = [...T2.G.pic.cells].findIndex((k, i) => k >= 0 && k !== T2.G.sel);
+  tapCell(win, T2, unpainted); await wait(400);
+  ok(s0 < 14 && T2.view.s >= 14, `tap while zoomed out zooms in (${s0.toFixed(1)} -> ${T2.view.s.toFixed(1)})`);
+  ok(!T2.G.filled[unpainted], 'that tap paints nothing');
+  ok(!errors.length, 'no errors (daily/new): ' + errors.join(' | '));
+
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();
