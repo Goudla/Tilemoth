@@ -1,11 +1,11 @@
 # Tilemoth
 
-A free colour-by-number web app for kids. Works on iPhone and iPad, no ads, no accounts, no tracking. Everything runs in the browser and progress is saved on the device.
+A colour-by-number web app for kids and adults. Works on iPhone and iPad, no ads, no accounts, no tracking. Everything runs in the browser and progress is saved on the device.
 
 ## Layout
 
 - `site/` is the built app that Cloudflare Pages serves (index.html, manifest, icons). It is committed, so Pages needs no build step.
-- `src/` is the source: `app.js`, `app.css`, the picture data (`pictures.js`, `scenes.js`, `images.js`), `raster.js` and `index.template.html`.
+- `src/` is the source: `app.js`, `app.css`, `economy.js` (Moondust, Finds, tools, moths), `pay.js` (Tilemoth Plus switch), the picture data (`pictures.js`, `scenes.js`, `images.js`), `raster.js` and `index.template.html`.
 - `tools/` holds the build and picture tools. `build.js` joins `src/` into one `index.html`.
 - `images/` holds the source pixel art that `tools/convert.js` turns into `src/images.js`.
 - `test/` holds the jsdom flow tests and render scripts.
@@ -15,7 +15,7 @@ A free colour-by-number web app for kids. Works on iPhone and iPad, no ads, no a
 
 ```
 node tools/build.js site   # writes site/index.html, site/sw.js, site/_headers
-node test/pwa.js           # checks the service worker and update banner
+tools/test.sh              # builds, then runs unit, features, economy-ui, run and pwa tests
 ```
 
 `build.js` needs only Node. Cloudflare Pages runs the same command on every push, so the deployed site always matches `src/`. `node tools/build.js` (no argument) writes the single-file version to `out/` for the Claude artifact. The picture tools and tests (`convert.js`, `pixelart.js`, `scenes.js`, `test/`) also need `jsdom` and `@napi-rs/canvas`, which they currently load from `/tmp/jsd/node_modules`.
@@ -27,6 +27,18 @@ node test/pwa.js           # checks the service worker and update banner
 - Installed copies check for a new version every 2 minutes and whenever the app comes back to the front. When one is waiting, a banner on the pictures screen offers Update (never mid-picture). Update saves progress, tells the new service worker to take over, and reloads. Same pattern as CallDibs (prompt mode, SKIP_WAITING, reload on controllerchange).
 - Progress is in localStorage, which updates don't touch. On iPhone and iPad the Home Screen app keeps its own storage, separate from Safari, so Back up and Restore move progress across.
 
+## Moondust and Finds
+
+`src/economy.js` holds the rules, one wallet per player in `tm:w:<player>`. Colouring earns Moondust (1 per 50 new squares, bonuses for big colours, finished pictures, the hidden moth, today's picture and a 4-day weekly goal). Finds are 5 free a day (carry over to 15), plus one charged by every 25 squares painted, then cost 1 dust; always free when 3 or fewer squares of a colour are left. Lantern costs 3 dust, Wand 6. Moondust buys moth companions. Moondust and Finds are never sold for money.
+
+## Tilemoth Plus (switched off)
+
+`src/pay.js` decides what Plus opens. The build reads `TM_PAYMENTS`: unset means off, so nothing is locked or sold. `TM_PAYMENTS=web` expects a checkout script to set `window.TM_WEB_CHECKOUT` (planned: Paddle); `TM_PAYMENTS=native` uses RevenueCat's Capacitor plugin with a `plus` entitlement. Prices: A$9.99 a month or A$54.99 a year with a 7-day trial. Checkout sits behind a grown-up check. See the plan doc for the account steps.
+
+## Storage
+
+`tm:v` is the storage version (2); `migrate()` upgrades older data on start. The app asks the browser to keep storage, saves before showing any error, and shows a reload screen if start-up fails. `site/privacy.html` is the privacy page (its contact line still needs filling in).
+
 ## Deploy
 
-Cloudflare Pages project `tilemoth` builds from `main` with build command `node tools/build.js site` and output directory `site`. Pushing to `main` deploys.
+Cloudflare Pages project `tilemoth` builds from `main` with build command `node tools/build.js site` and output directory `site`. Pushing to `main` deploys. Branches named `claude/*` get preview deployments.
