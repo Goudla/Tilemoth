@@ -30,7 +30,7 @@ if (!SITE) {
 }
 
 const site = path.join(ROOT, 'site');
-const statics = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const statics = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html'];
 // The version is a hash of everything the app ships, so any change makes a new
 // sw.js, which is what tells installed copies that an update is waiting.
 const h = crypto.createHash('sha256').update(html);

@@ -253,3 +253,6 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .btn[disabled]{opacity:.5}
 
 @media(max-width:420px){.brand b{display:none}.who{max-width:40vw}}
+.fail{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
+.fail button{min-height:48px;padding:0 22px;border-radius:14px;background:var(--accent);color:var(--accent-ink);font-weight:800}
+.sheet a{color:var(--accent)}

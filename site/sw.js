@@ -2,9 +2,9 @@
 // It caches the app so it opens offline, and waits to take over until the
 // page asks (the "Update" button), so a new version never swaps in mid-picture.
 // Progress lives in localStorage, which updates never touch.
-const VERSION = '37198157ce';
+const VERSION = '20fc2f84ed';
 const CACHE = 'tilemoth-' + VERSION;
-const ASSETS = ["./","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png"];
+const ASSETS = ["./","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","privacy.html"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' })))));

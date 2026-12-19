@@ -209,7 +209,7 @@ function playerSheet(first) {
     const add = (name) => {
       const av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || 'fox';
       const p = { id: Math.random().toString(36).slice(2, 8), name: (name || '').trim().slice(0, 16) || `Player ${players.length + 1}`, av };
-      players.push(p); curId = p.id; savePlayers(); markKnown(p.id); closeSheet(); if (location.hash) route(); else renderHome();
+      players.push(p); curId = p.id; savePlayers(); markKnown(p.id); keepData(); closeSheet(); if (location.hash) route(); else renderHome();
     };
     const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
     const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
@@ -239,7 +239,7 @@ function settingsSheet() {
     ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
     ${pay.enabled() ? `<div class="sect">Tilemoth Plus</div>${pay.plus() ? '<p style="text-align:left;margin:6px 0 0">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
     <button class="btn pri" id="s-close">Done</button>
-    ${window.TM_VERSION ? `<p class="hint" style="margin:12px 0 0;font-size:12px">Version ${esc(window.TM_VERSION)}</p>` : ''}
+    <p class="hint" style="margin:12px 0 0;font-size:12px">${window.TM_SW ? '<a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · ' : ''}${window.TM_VERSION ? `Version ${esc(window.TM_VERSION)}` : ''}</p>
   `, (s) => {
     const dp = s.querySelector('#s-delpic');
     if (dp) armed(dp, 'Tap again to delete', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
@@ -526,6 +526,7 @@ function wiggle(k) {
 }
 function updateProgressUI() {
   const tot = paintable(G.pic), pct = Math.floor(((tot - G.left) / tot) * 100);
+  cv.setAttribute('aria-label', `${G.pic.name}, ${pct}% coloured`);
   $('pbar').style.width = pct + '%'; $('ppct').textContent = pct + '%';
 }
 
@@ -596,6 +597,7 @@ function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!G || !player()) return;
   const ok = saveProgress(G.pic, G.order, G.done);
+  if (!ok) storageFull();
   const s = $('saved');
   if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
 }
@@ -769,7 +771,7 @@ function draw() {
   if (G.replay) more = stepReplay(t) || more;
   const { pic } = G, s = view.s, W = pic.w, H = pic.h;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da';
+  ctx.fillStyle = backdrop();
   ctx.fillRect(0, 0, VW, VH);
   const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
   const pw = W * s, ph = H * s;
@@ -913,6 +915,9 @@ function draw() {
   }
   if (more) requestDraw();
 }
+let backdropC = '';
+const backdrop = () => backdropC || (backdropC = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da');
+if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => { backdropC = ''; requestDraw(); }); }
 function numScale() { return settings.big ? 12 : 14; }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
@@ -1448,8 +1453,31 @@ function pwaInit() {
   }).catch(() => {});
 }
 
+// ============================================================ storage version and keeping data safe
+// progress lives in localStorage under tm:*; updates never clear it. When the shape of saved data changes,
+// a step is added here and runs once.
+const STORE_VERSION = 2;
+function migrate() {
+  const v = +store.get('tm:v') || 1;
+  if (v < 2) { /* v2 added wallets (tm:w:*) and known pictures (tm:k:*); both start fresh, nothing to convert */ }
+  if (v !== STORE_VERSION) store.set('tm:v', String(STORE_VERSION));
+}
+// ask the browser not to clear Tilemoth's data when space runs low (Safari honours this for Home Screen apps)
+function keepData() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }
+// if something breaks, save first, then say so once without stopping play
+let errShown = false;
+function onError(msg) {
+  try { if (G) flushSave(); } catch (e) {}
+  if (!errShown) { errShown = true; try { toast('Something went wrong. Your colouring is saved.'); } catch (e) {} }
+  try { console.error('[tilemoth]', msg); } catch (e) {}
+}
+addEventListener('error', (e) => onError(e.message || e.error));
+addEventListener('unhandledrejection', (e) => onError(e.reason && e.reason.message || 'rejection'));
+
 // ============================================================ boot
 function boot() {
+  migrate();
+  if (players.length) keepData();
   pwaInit();
   players.forEach((p) => markKnown(p.id));
   document.documentElement.classList.toggle('calm', !!settings.calm);
@@ -1462,9 +1490,16 @@ function boot() {
   else { if (!player()) curId = players[0].id; route(); }
   if (!store.ok) setTimeout(() => toast('Heads up: this browser won’t keep progress after closing.'), 800);
 }
+const safeBoot = () => {
+  try { boot(); }
+  catch (e) {
+    console.error('[tilemoth] boot', e);
+    document.body.insertAdjacentHTML('beforeend', '<div class="fail"><b>Tilemoth couldn’t start.</b><p>Your pictures are still saved on this device.</p><button onclick="location.reload()">Try again</button></div>');
+  }
+};
 const hot = window.claude && window.claude.hot;
-if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; boot(); });
-else boot();
+if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
+else safeBoot();
 // test hook
 window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, FAB: () => FAB, updateSwatches, eco, pay };
 }

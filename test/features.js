@@ -117,6 +117,17 @@ async function start(storage, W, H) {
   ok(!T2.G.filled[unpainted], 'that tap paints nothing');
   ok(!errors.length, 'no errors (daily/new): ' + errors.join(' | '));
 
+
+  // ---- storage version and errors
+  ({ win, doc, errors } = await start());
+  ok(win.localStorage.getItem('tm:v') === '2', 'storage version recorded');
+  win.__tm.go('lift-off'); await wait(40);
+  const T3 = win.__tm; const c = [...T3.G.pic.cells].findIndex((k) => k === T3.G.sel); T3.fillCell(c); T3.afterFill();
+  win.dispatchEvent(new win.ErrorEvent('error', { message: 'boom' }));
+  await wait(5);
+  ok(/Your colouring is saved/.test(doc.getElementById('toast').textContent), 'an error says progress is saved');
+  ok(JSON.parse(win.localStorage.getItem(Object.keys(win.localStorage).find((k) => /^tm:p:.*:lift-off$/.test(k)))).o.length > 0, 'and the picture really was saved');
+
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
   process.exit(fails ? 1 : 0);
 })();

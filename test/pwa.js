@@ -34,7 +34,7 @@ ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholder
   S.stores.set('tilemoth-old', new Map()); S.stores.set('other-app', new Map());
   await S.fire('install');
   const c = S.stores.get('tilemoth-' + ver);
-  ok(c && c.has('https://t.example/') && c.has('https://t.example/icon-512.png') && c.has('https://t.example/manifest.webmanifest'), 'install caches the app shell, manifest and icons');
+  ok(c && c.has('https://t.example/') && c.has('https://t.example/icon-512.png') && c.has('https://t.example/manifest.webmanifest') && c.has('https://t.example/privacy.html'), 'install caches the app shell, manifest, icons and privacy page');
   ok(!S.self.skipped, 'new version waits instead of taking over by itself');
   await S.fire('activate');
   ok(!S.stores.has('tilemoth-old') && S.stores.has('other-app') && S.self.claimed, 'activate drops old Tilemoth caches only');
@@ -61,7 +61,7 @@ ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholder
   const reg = { waiting: null, installing: null, l: {}, addEventListener(t, f) { this.l[t] = f; }, update: async () => {} };
   const ctx = {
     $: (id) => els[id], G: null, flushSave: () => saved++, matchMedia: () => ({ matches: false }),
-    location: { reload: () => reloads++ }, setTimeout: (f) => f(), setInterval: () => intervals++,
+    location: { reload: () => reloads++ }, setTimeout: (f) => f(), setInterval: () => intervals++, addEventListener() {}, store: { get: () => null, set() {} }, toast() {}, console,
     document: { hidden: false, addEventListener() {} }, window: { TM_SW: 'sw.js' },
     navigator: { serviceWorker: { controller: {}, register: async () => reg, addEventListener: (t, f) => (swl[t] = f) } },
   };
