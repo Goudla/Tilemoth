@@ -1341,7 +1341,7 @@ function showFinish(fresh) {
     ${pay0 && pay0.helped ? `<p class="helped">${pay0.helped >= 100 ? 'Painted with power-ups, so no Moondust this time' : `${pay0.helped}% painted with power-ups, so it earned a bit less`}</p>` : ''}
     ${pay0 && pay0.daily ? '<p class="helped">With today’s picture bonus</p>' : ''}
     <div class="dbtns">
-      ${nx ? `<button class="btn pri" id="d-next"><span>Next: ${esc(nx.name)}</span>${ICON('next')}</button>` : `<button class="btn pri c" id="d-home">${ICON('grid')}All pictures</button>`}
+      ${nx ? `<button class="btn pri" id="d-next"><span>Next: ${esc(nx.name)}</span>${ICON('next')}</button>` : `<button class="btn pri" id="d-home">${ICON('grid')}All pictures</button>`}
       <div class="row2"><button class="btn" id="d-save">${ICON('save')}Save picture</button><button class="btn" id="d-replay">${ICON('replay')}Watch replay</button></div>
     </div>`;
   const art = artCanvas(pic, Math.max(2, Math.ceil(600 / Math.max(pic.w, pic.h))));
