@@ -2,7 +2,7 @@
 // It caches the app so it opens offline, and waits to take over until the
 // page asks (the "Update" button), so a new version never swaps in mid-picture.
 // Progress lives in localStorage, which updates never touch.
-const VERSION = '0f4df89919';
+const VERSION = 'a10f3d6315';
 const CACHE = 'tilemoth-' + VERSION;
 const ASSETS = ["./","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","privacy.html"];
 
@@ -27,8 +27,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.endsWith('/sw.js')) return;
-  // Pages turns /index.html into /, so the app shell is cached once, as './'.
-  const key = req.mode === 'navigate' ? new URL('./', self.registration.scope).href : req;
+  // Pages turns /index.html into /, so the app shell is cached once, as './'. Other pages, like the
+  // privacy page, are their own files.
+  const scope = new URL(self.registration.scope).pathname;
+  const shell = req.mode === 'navigate' && (url.pathname === scope || url.pathname === scope + 'index.html');
+  const key = shell ? new URL('./', self.registration.scope).href : req;
   e.respondWith(
     caches.open(CACHE)
       .then((c) => c.match(key, { ignoreSearch: true }))

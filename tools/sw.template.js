@@ -27,8 +27,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin || url.pathname.endsWith('/sw.js')) return;
-  // Pages turns /index.html into /, so the app shell is cached once, as './'.
-  const key = req.mode === 'navigate' ? new URL('./', self.registration.scope).href : req;
+  // Pages turns /index.html into /, so the app shell is cached once, as './'. Other pages, like the
+  // privacy page, are their own files.
+  const scope = new URL(self.registration.scope).pathname;
+  const shell = req.mode === 'navigate' && (url.pathname === scope || url.pathname === scope + 'index.html');
+  const key = shell ? new URL('./', self.registration.scope).href : req;
   e.respondWith(
     caches.open(CACHE)
       .then((c) => c.match(key, { ignoreSearch: true }))

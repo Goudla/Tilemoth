@@ -40,6 +40,10 @@ ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholder
   ok(!S.stores.has('tilemoth-old') && S.stores.has('other-app') && S.self.claimed, 'activate drops old Tilemoth caches only');
   let r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/?x=1#pic' } });
   ok(r && r.body.startsWith('cached'), 'opening the app offline serves the cached page');
+  r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/privacy.html' } });
+  ok(r && r.body.includes('privacy'), 'the privacy page opens as itself, not as the app');
+  r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/other.html' } });
+  ok(r && r.body.startsWith('network'), 'other pages go to the network');
   r = await S.fire('fetch', { request: { method: 'GET', mode: 'no-cors', url: 'https://t.example/icon-192.png' } });
   ok(r.body.startsWith('cached'), 'icons come from the cache');
   r = await S.fire('fetch', { request: { method: 'GET', mode: 'no-cors', url: 'https://t.example/other.png' } });
