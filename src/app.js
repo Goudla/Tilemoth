@@ -406,7 +406,7 @@ function earnFx(n, label) {
   f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
-// the companion moth sits in the colour label, so it never covers the picture, flies to whatever Find picks,
+// the companion moth sits in the top bar between the buttons, off the picture, flies to whatever Find picks,
 // and hops when a colour is finished.
 const comp = { busy: 0 };
 function compUI() {
@@ -415,8 +415,8 @@ function compUI() {
   c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
 }
 function compPerch() {
-  const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  return { x: r.left - sr.left + 10, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
+  const r = $('back').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  return { x: VW / 2 - 18, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -648,7 +648,7 @@ function updateSwatches(scroll) {
 }
 $('sw').addEventListener('click', (e) => {
   const b = e.target.closest('.s'); if (!b || b.disabled) return;
-  sound.unlock(); G.sel = +b.dataset.k; updateSwatches(true); requestDraw();
+  sound.unlock(); G.sel = +b.dataset.k; updateSwatches(true); flashColour(); requestDraw();
 });
 function wiggle(k) {
   const b = $('sw').querySelector(`[data-k="${k}"]`); if (!b) return;
@@ -656,11 +656,18 @@ function wiggle(k) {
   if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' });
 }
 // the label says what you're colouring, or a short message in violet
+// The label only shows for a moment: a message, or the colour's name when you pick it.
+// The rings on the colour chips already show what's left.
 function labelUI() {
   if (!G) return;
-  const el = $('pill'), m = G.msg && G.msg.until > now() ? G.msg.text : '';
-  el.classList.toggle('msg', !!m);
-  el.textContent = m || (G.left === 0 ? 'All done!' : `${G.sel + 1} · ${G.pic.names[G.sel]} · ${G.remain[G.sel].toLocaleString()} left`);
+  const el = $('pill'), t = now(), m = G.msg && G.msg.until > t ? G.msg.text : '', f = !m && G.flash && G.flash.until > t ? G.flash.text : '';
+  el.classList.toggle('msg', !!m); el.classList.toggle('on', !!(m || f));
+  if (m || f) el.textContent = m || f;
+}
+let flashT = 0;
+function flashColour() {
+  G.flash = { text: `${G.sel + 1} · ${G.pic.names[G.sel]}`, until: now() + 1200 };
+  labelUI(); clearTimeout(flashT); flashT = setTimeout(labelUI, 1220);
 }
 function updateProgressUI() {
   const tot = paintable(G.pic), pct = Math.floor(((tot - G.left) / tot) * 100);

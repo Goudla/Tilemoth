@@ -166,29 +166,30 @@ svg.i .f{fill:currentColor;stroke:none}
 .s.gone{width:0;margin-left:-12px;opacity:0;transform:scale(.2);pointer-events:none}
 .s.wiggle{animation:wig .6s}
 @keyframes wig{0%,100%{transform:none}20%{transform:scale(1.18)}45%{transform:scale(.92)}70%{transform:scale(1.08)}}
-.label{position:absolute;left:0;bottom:82px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px 9px 52px;isolation:isolate;--caph:40px;--capbg:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;transition:left .25s,background .2s}
+.label{position:absolute;left:0;bottom:94px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px;isolation:isolate;--caph:40px;--capbg:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;opacity:0;transform:translateY(6px);pointer-events:none;transition:left .25s,opacity .2s,transform .2s}
+.label.on{opacity:1;transform:none}
 .label.msg{--capbg:var(--accent)}
 .zoomed .label{left:54px;max-width:calc(100% - 130px)}
-.zo{left:0;bottom:80px;width:44px;height:44px;--sqb:var(--glass);--sqline:transparent;--sqw:0px;filter:drop-shadow(0 3px 5px rgba(42,36,51,.14));opacity:0;pointer-events:none;transition:opacity .25s}
+.zo{left:0;bottom:92px;width:44px;height:44px;--sqb:var(--glass);--sqline:transparent;--sqw:0px;filter:drop-shadow(0 3px 5px rgba(42,36,51,.14));opacity:0;pointer-events:none;transition:opacity .25s}
 .zo svg{width:20px;height:20px}
 .zoomed .zo{opacity:1;pointer-events:auto}
 .act{right:0;width:52px;height:52px;filter:drop-shadow(0 4px 7px rgba(42,36,51,.16))}
-#bucket{bottom:144px}
+#bucket{bottom:156px}
 #bucket[aria-pressed=true]{--sqb:var(--accent-soft);--sqline:var(--accent);--sqw:2.5px;color:var(--accent)}
-#find{bottom:76px;--sqb:var(--accent);--sqline:var(--accent);--sqw:0px;color:#fff;filter:drop-shadow(0 6px 8px rgba(91,61,240,.35))}
+#find{bottom:88px;--sqb:var(--accent);--sqline:var(--accent);--sqw:0px;color:#fff;filter:drop-shadow(0 6px 8px rgba(91,61,240,.35))}
 #find>svg{width:26px;height:26px}
 #find.wiggle{animation:wig .6s}
 .cnt{position:absolute;top:-6px;right:-6px;height:24px;min-width:24px;padding:0 6px;border-radius:12px;border:2px solid #fff;background:var(--sun);color:#2a2433;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:1px}
 .cnt.cost{background:var(--sun-soft);right:-10px;padding:0 6px 0 3px}
 .cnt svg{width:16px;height:16px}
 .cnt:empty{display:none}
-.more{right:46px;bottom:68px;width:28px;height:28px;color:var(--accent);filter:drop-shadow(0 2px 4px rgba(42,36,51,.22))}
+.more{right:34px;bottom:80px;width:28px;height:28px;--sqb:#fff;--sqline:transparent;--sqw:0px;color:var(--accent);filter:drop-shadow(0 2px 5px rgba(42,36,51,.22))}
 .more svg{width:14px;height:14px;stroke-width:2.6}
-.tip{position:absolute;right:74px;bottom:155px;height:30px;padding:0 12px;border-radius:15px;background:rgba(42,36,51,.9);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;opacity:0;transition:opacity .2s;pointer-events:none}
+.tip{position:absolute;right:74px;bottom:167px;height:30px;padding:0 12px;border-radius:15px;background:rgba(42,36,51,.9);color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;opacity:0;transition:opacity .2s;pointer-events:none}
 .tip.on{opacity:1}
 .pveil{position:absolute;inset:0;z-index:4;background:rgba(20,16,28,.18);display:none}
 .pveil.on{display:block}
-.power{position:absolute;z-index:5;right:calc(12px + var(--sar));bottom:calc(max(12px,var(--sab)) + 138px);width:min(300px,calc(100% - 24px));background:var(--surface);border-radius:22px;box-shadow:0 12px 32px rgba(42,36,51,.22);padding:4px 0 8px;display:none;animation:pop .22s cubic-bezier(.2,.9,.3,1)}
+.power{position:absolute;z-index:5;right:calc(12px + var(--sar));bottom:calc(max(12px,var(--sab)) + 150px);width:min(300px,calc(100% - 24px));background:var(--surface);border-radius:22px;box-shadow:0 12px 32px rgba(42,36,51,.22);padding:4px 0 8px;display:none;animation:pop .22s cubic-bezier(.2,.9,.3,1)}
 .power.on{display:block}
 @keyframes pop{from{opacity:0;transform:translateY(16px)}}
 .pw-h{display:flex;align-items:center;justify-content:space-between;padding:10px 18px 8px}

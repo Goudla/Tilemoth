@@ -153,8 +153,8 @@ async function start(storage, W, H) {
   const cm = doc.getElementById('comp'), Tm = win.__tm;
   const xy = () => (cm.style.transform.match(/-?[\d.]+/g) || []).map(Number);
   const [px, py] = xy();
-  const pr = doc.getElementById('pill').getBoundingClientRect(), sr = doc.getElementById('stage').getBoundingClientRect();
-  ok(cm.classList.contains('on') && Math.abs(px - (pr.left - sr.left + 10)) < 1 && Math.abs(py - (pr.top - sr.top + (pr.height - 30) / 2)) < 1, `moth sits in the label, off the picture (${px},${py})`);
+  const pr = doc.getElementById('back').getBoundingClientRect(), sr = doc.getElementById('stage').getBoundingClientRect();
+  ok(cm.classList.contains('on') && Math.abs(px - (Tm.VW() / 2 - 18)) < 1 && Math.abs(py - (pr.top - sr.top + (pr.height - 30) / 2)) < 1, `moth sits in the top bar, off the picture (${px},${py})`);
   Tm.findNext(); await wait(500);
   const [fx2, fy2] = xy();
   ok(cm.classList.contains('fly') && Math.abs(fx2 + 18 - Tm.VW() / 2) < 2 && fy2 < Tm.VH() / 2, `moth flies to the found square (${fx2},${fy2})`);
@@ -179,7 +179,12 @@ async function start(storage, W, H) {
   const cz = [...Gz.pic.cells].findIndex((k, i) => k === Gz.sel && !Gz.filled[i]);
   Tz.centreOn(cz % Gz.pic.w, (cz / Gz.pic.w) | 0, 30, false); await wait(40);
   ok(doc.getElementById('play').classList.contains('zoomed'), 'and shown once zoomed in');
-  ok(new RegExp(`^${Gz.sel + 1} · .+ left$`).test(doc.getElementById('pill').textContent), 'label names the colour and how many are left: ' + doc.getElementById('pill').textContent);
+  const pl = doc.getElementById('pill');
+  ok(!pl.classList.contains('on'), 'no label sits over the picture while colouring');
+  doc.querySelector(`#sw .s[data-k="${Gz.sel}"]`).click(); await wait(20);
+  ok(pl.classList.contains('on') && new RegExp(`^${Gz.sel + 1} · .+$`).test(pl.textContent) && !/left/.test(pl.textContent), 'picking a colour flashes its name: ' + pl.textContent);
+  await wait(1300);
+  ok(!pl.classList.contains('on'), 'and the name goes again');
   const two = () => { ptr(win, 'pointerdown', 100, 200, 1); ptr(win, 'pointerdown', 200, 200, 2); ptr(win, 'pointerup', 100, 200, 1); ptr(win, 'pointerup', 200, 200, 2); };
   two(); await wait(60); two(); await wait(500);
   ok(Math.abs(Tz.view.s - sFit) < 0.01, `two-finger double tap zooms out to the whole picture (${Tz.view.s.toFixed(1)} vs ${sFit.toFixed(1)})`);
