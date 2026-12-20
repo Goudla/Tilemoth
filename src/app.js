@@ -88,12 +88,14 @@ const savePlayers = () => { jset('tm:players', players); store.set('tm:cur', cur
 const pkey = (picId, pid = player() && player().id) => `tm:p:${pid}:${picId}`;
 function loadProgress(pic, pid) {
   const d = jget(pkey(pic.id, pid), null);
-  if (!d || d.h !== pic.hash) return { order: [], done: false, t: 0 };
-  const order = d.o ? d.o.split('.').map((s) => parseInt(s, 36)).filter((n) => n >= 0 && n < pic.cells.length && pic.cells[n] >= 0) : [];
-  return { order, done: !!d.d, t: d.t || 0 };
+  if (!d || d.h !== pic.hash) return { order: [], helped: [], done: false, t: 0 };
+  const list = (v) => (v ? v.split('.').map((s) => parseInt(s, 36)).filter((n) => n >= 0 && n < pic.cells.length && pic.cells[n] >= 0) : []);
+  // x: squares a power-up showed or painted (saves from before power-ups were tracked have none)
+  return { order: list(d.o), helped: list(d.x), done: !!d.d, t: d.t || 0 };
 }
-function saveProgress(pic, order, done) {
-  return jset(pkey(pic.id), { h: pic.hash, o: order.map((n) => n.toString(36)).join('.'), d: done ? 1 : 0, t: Date.now() });
+function saveProgress(pic, order, done, helped) {
+  const pack = (a) => a.map((n) => n.toString(36)).join('.');
+  return jset(pkey(pic.id), { h: pic.hash, o: pack(order), x: pack(helped || []), d: done ? 1 : 0, t: Date.now() });
 }
 const paintable = (pic) => pic.counts.reduce((a, b) => a + b, 0);
 
@@ -133,7 +135,11 @@ document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: fals
 
 // ============================================================ toast and sheets
 let toastT = 0;
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+// while colouring, messages show in the label above the colours, where the eyes already are
+function toast(msg, ms = 2200) {
+  if (G && $('play').classList.contains('on') && !$('veil').classList.contains('on')) { G.msg = { text: msg, until: now() + ms }; labelUI(); clearTimeout(toastT); toastT = setTimeout(labelUI, ms + 20); return; }
+  const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms);
+}
 let sheetClose = null;
 // iOS-style sheet: grabber, a top bar with Done (or Cancel), swipe down or tap outside to close.
 // opts.lock: no way out (first player). opts.cancel: Cancel on the left instead of Done on the right (for forms).
@@ -142,7 +148,9 @@ function openSheet(html, onBind, opts = {}) {
   sh.style.transform = ''; sh.style.transition = ''; $('veil').style.background = '';
   const left = opts.cancel ? '<button class="sh-btn" id="sh-cancel">Cancel</button>' : '';
   const right = lock || opts.cancel ? '' : `<button class="sh-btn b" id="sh-done">${opts.done || 'Done'}</button>`;
-  sh.innerHTML = `<div class="sh-top${lock ? ' lock' : ''}"><i class="grab" aria-hidden="true"></i>${left}${right}</div><div class="sh-body">${html}</div>`;
+  const title = opts.title && !lock ? `<span class="ttl">${esc(opts.title)}</span>` : '';
+  sh.innerHTML = `<div class="sh-top${lock ? ' lock' : ''}"><i class="grab" aria-hidden="true"></i>${left}${title}${right}</div><div class="sh-body">${html}</div>`;
+  sh.setAttribute('aria-label', opts.title || '');
   $('veil').classList.add('on'); updShow(); sheetClose = opts.onClose || null;
   $('veil').dataset.lock = lock ? '1' : '';
   const d = sh.querySelector('#sh-done'); if (d) d.addEventListener('click', () => dismissSheet());
@@ -208,27 +216,33 @@ function armed(btn, label, act) {
 function avatarPicker(sel) {
   return `<div class="avs">${AVATARS.map((a) => `<button class="av" data-av="${a}" aria-pressed="${a === sel}" aria-label="${a}"><img src="${spriteURL(a, 8)}" alt=""></button>`).join('')}</div>`;
 }
+const pickAvatar = (s) => s.querySelectorAll('.avs .av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.avs .av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
 function editPlayerSheet(p) {
   openSheet(`
-    <h3>Edit ${esc(p.name)}</h3>
-    <div class="sect">Name</div>
+    <div class="gl">NAME</div>
     <input type="text" id="e-nm" maxlength="16" value="${esc(p.name)}" aria-label="Name" autocomplete="off">
-    <div class="sect">Picture</div>
+    <div class="gl">PICTURE</div>
     ${avatarPicker(p.av)}
     <button class="btn pri" id="e-save">Save</button>
+    <div class="gl">PROGRESS</div>
+    <button class="btn warn" id="e-reset">Clear ${esc(p.name)}’s pictures</button>
     ${players.length > 1 ? '<button class="btn warn" id="e-remove">Remove this player</button>' : ''}
   `, (s) => {
-    s.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+    pickAvatar(s);
     const save = () => {
       p.name = s.querySelector('#e-nm').value.trim().slice(0, 16) || p.name;
-      p.av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || p.av;
+      p.av = (s.querySelector('.avs .av[aria-pressed=true]') || {}).dataset?.av || p.av;
       savePlayers(); closeSheet(); renderHome(); toast('Saved');
     };
     s.querySelector('#e-save').addEventListener('click', save);
     s.querySelector('#e-nm').addEventListener('keydown', (e) => { if (e.key === 'Enter') save(); });
+    armed(s.querySelector('#e-reset'), 'Tap again to clear', () => {
+      PICS.forEach((pic) => store.del(pkey(pic.id, p.id))); closeSheet();
+      if (G && p.id === pid()) openPicture(G.pic.id, true); renderHome(); toast('Pictures cleared for ' + p.name);
+    });
     const rm = s.querySelector('#e-remove');
     if (rm) armed(rm, 'Tap again to remove ' + esc(p.name), () => removePlayer(p));
-  }, { cancel: true });
+  }, { cancel: true, title: 'Edit ' + p.name });
 }
 function removePlayer(p) {
   store.keys().forEach((k) => { if (k.startsWith(`tm:p:${p.id}:`)) store.del(k); });
@@ -237,64 +251,76 @@ function removePlayer(p) {
   if (curId === p.id) curId = players[0] && players[0].id;
   savePlayers(); closeSheet(); go(''); renderHome();
 }
+// the first player's name, or another player; switching players is in Settings
 function playerSheet(first) {
-  const list = players.map((p) => `<div class="plw"><button class="pl ${p.id === curId ? 'cur' : ''}" data-pid="${p.id}" aria-label="Colour as ${esc(p.name)}"><img src="${spriteURL(p.av, 8)}" alt=""><span>${esc(p.name)}</span></button><button class="pl-edit" data-edit="${p.id}" aria-label="Edit ${esc(p.name)}">${ICON('edit')}</button></div>`).join('');
-  const canAdd = players.length < pay.maxPlayers();
+  if (players.length >= pay.maxPlayers()) { if (pay.showUpsell()) plusSheet('players'); return; }
+  const firstRun = first && !players.length;
   openSheet(`
-    ${first ? `<img class="moth" src="${spriteURL('moth', 8)}" alt="">` : ''}
-    <h3>${first ? 'Who’s colouring?' : 'Switch player'}</h3>
-    <p>${first ? 'Each player gets their own pictures and progress.' : 'Pick who is colouring now.'}</p>
-    ${list ? `<div class="players">${list}</div>` : ''}
-    ${canAdd ? `<div class="sect">${players.length ? 'Add a player' : 'Your name'}</div>
-      <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
-      ${avatarPicker(AVATARS[players.length % AVATARS.length])}
-      <button class="btn pri" id="padd">${ICON('plus')}${players.length ? 'Add player' : 'Start colouring'}</button>` : ''}
-    ${!canAdd && pay.showUpsell() ? '<button class="btn" id="pplus">More players with Plus</button>' : ''}
-    ${first && !players.length ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
+    ${firstRun ? `<img class="moth" src="${spriteURL('moth', 8)}" alt=""><h3>Who’s colouring?</h3><p>Each player gets their own pictures and progress.</p>` : ''}
+    <div class="gl">NAME</div>
+    <input type="text" id="pname" maxlength="16" placeholder="Name" autocomplete="off" aria-label="Player name">
+    <div class="gl">PICTURE</div>
+    ${avatarPicker(AVATARS[players.length % AVATARS.length])}
+    <button class="btn pri" id="padd">${players.length ? 'Add player' : 'Start colouring'}</button>
+    ${firstRun ? '<button class="btn" id="pskip">Skip for now</button>' : ''}
   `, (s) => {
-    s.querySelectorAll('.pl').forEach((b) => b.addEventListener('click', () => { curId = b.dataset.pid; savePlayers(); closeSheet(); renderHome(); }));
-    s.querySelectorAll('.pl-edit').forEach((b) => b.addEventListener('click', () => { const p = players.find((x) => x.id === b.dataset.edit); if (p) editPlayerSheet(p); }));
-    s.querySelectorAll('.av').forEach((b) => b.addEventListener('click', () => s.querySelectorAll('.av').forEach((x) => x.setAttribute('aria-pressed', x === b))));
+    pickAvatar(s);
     const add = (name) => {
-      const av = (s.querySelector('.av[aria-pressed=true]') || {}).dataset?.av || 'fox';
+      const av = (s.querySelector('.avs .av[aria-pressed=true]') || {}).dataset?.av || 'fox';
       const p = { id: Math.random().toString(36).slice(2, 8), name: (name || '').trim().slice(0, 16) || `Player ${players.length + 1}`, av };
       players.push(p); curId = p.id; savePlayers(); markKnown(p.id); keepData(); closeSheet(); if (location.hash) route(); else renderHome();
     };
-    const b = s.querySelector('#padd'); if (b) b.addEventListener('click', () => add(s.querySelector('#pname').value));
-    const n = s.querySelector('#pname'); if (n) n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
+    s.querySelector('#padd').addEventListener('click', () => add(s.querySelector('#pname').value));
+    const n = s.querySelector('#pname'); n.addEventListener('keydown', (e) => { if (e.key === 'Enter') add(n.value); });
     const k = s.querySelector('#pskip'); if (k) k.addEventListener('click', () => add(''));
-    const pp = s.querySelector('#pplus'); if (pp) pp.addEventListener('click', () => plusSheet('players'));
-  }, { lock: first && !players.length });
+  }, firstRun ? { lock: true } : { cancel: true, title: 'Add a player' });
 }
+const onTheGo = (p) => BASE.filter((pic) => { const g = loadProgress(pic, p.id); return g.order.length && !g.done; }).length;
 
 // ============================================================ settings sheet
 function settingsSheet() {
   const p = player();
   const tog = (id, on, label, sub) => `<div class="set"><div>${label}<small>${sub}</small></div><button class="tog" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}"></button></div>`;
+  const row = (id, label, sub, cls = '') => `<button class="set ${cls}" id="${id}"><div>${label}${sub ? `<small>${sub}</small>` : ''}</div>${ICON('next')}</button>`;
+  const canAdd = players.length < pay.maxPlayers();
   openSheet(`
-    <h3>Settings</h3>
-    ${tog('s-sound', settings.sound, 'Sounds', 'Little pops while you colour')}
-    ${tog('s-big', settings.big, 'Big numbers', 'Easier to read')}
-    ${tog('s-calm', settings.calm, 'Calm mode', 'No confetti or moving camera')}
-    <div class="sect">For grown-ups</div>
-    <p style="text-align:left;margin:6px 0 0">${!store.ok ? 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'
-      : standalone() ? 'Progress is saved on this device only. Use Back up to keep a copy or move it to another device.'
-      : 'Progress is saved on this device only. To add Tilemoth to the Home Screen, tap Share in Safari, then Add to Home Screen. It then opens full screen and works offline. The Home Screen app keeps its own progress, so use Back up here and Restore there to bring pictures across.'}</p>
-    <div class="row2"><button class="btn" id="s-backup">Back up</button><button class="btn" id="s-restore">Restore</button></div>
+    ${players.length ? `<div class="gl">PLAYERS</div>
+    <div class="grp">${players.map((x) => { const n = onTheGo(x), cur = p && x.id === p.id; return `<button class="set" data-pl="${x.id}" aria-label="${cur ? `Edit ${esc(x.name)}` : `Colour as ${esc(x.name)}`}"><span class="av ${cur ? 'cur' : ''}"><img src="${spriteURL(x.av, 8)}" alt=""></span><div>${esc(x.name)}<small>${n ? `${n} picture${n > 1 ? 's' : ''} on the go` : 'Nothing on the go'}</small></div>${cur ? '<span class="now">Playing now</span>' : ''}${ICON('next')}</button>`; }).join('')}</div>` : ''}
+    ${canAdd ? `<button class="addp" id="s-add">${ICON('plus')}Add a player</button>` : pay.showUpsell() ? '<button class="addp" id="s-plusp">More players with Plus</button>' : ''}
+    <div class="gl">COLOURING</div>
+    <div class="grp">
+      ${tog('s-sound', settings.sound, 'Sounds', 'Little pops while you colour')}
+      ${tog('s-big', settings.big, 'Big numbers', 'Easier to read')}
+      ${tog('s-calm', settings.calm, 'Calm mode', 'No confetti or moving camera')}
+      ${p ? tog('s-gentle', !!p.gentle, 'Gentle hints', `${ER.gentleFinds} free Finds a day for ${esc(p.name)}`) : ''}
+    </div>
+    <div class="gl">THIS DEVICE</div>
+    <div class="grp">
+      ${row('s-backup', 'Back up', 'Keep a copy of every player’s pictures')}
+      ${row('s-restore', 'Restore', 'Bring pictures from another device')}
+      ${G && G.pic.user ? row('s-delpic', 'Delete this photo picture', '', 'warn') : ''}
+    </div>
     <div id="s-box"></div>
-    ${p ? `<div class="sect">Player: ${esc(p.name)}</div>
-    ${tog('s-gentle', !!p.gentle, 'Gentle hints', `${ER.gentleFinds} free Finds a day instead of ${ER.freeFinds}`)}
-    <div class="row2"><button class="btn" id="s-rename">${ICON('edit')}Edit</button><button class="btn warn" id="s-reset">Clear progress</button></div>` : ''}
-    ${G && G.pic.user ? '<button class="btn warn" id="s-delpic">Delete this photo picture</button>' : ''}
-    ${pay.enabled() ? `<div class="sect">Tilemoth Plus</div>${pay.plus() ? '<p style="text-align:left;margin:6px 0 0">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
-    <p class="hint" style="margin:12px 0 0;font-size:12px">${window.TM_SW ? '<a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · ' : ''}${window.TM_VERSION ? `Version ${esc(window.TM_VERSION)}` : ''}</p>
+    <p class="note">${!store.ok ? 'This browser isn’t letting Tilemoth save, so progress is lost when the page closes.'
+      : standalone() ? 'Pictures are saved on this device only. Back up to keep a copy or move them to another device.'
+      : 'To add Tilemoth to the Home Screen, tap Share in Safari, then Add to Home Screen. It then opens full screen and works offline. The Home Screen app keeps its own pictures, so Back up here and Restore there to bring them across.'}</p>
+    ${pay.enabled() ? `<div class="gl">TILEMOTH PLUS</div>${pay.plus() ? '<p class="note">Plus is on for this device. Thank you!</p>' : '<button class="btn" id="s-plus">See Tilemoth Plus</button>'}` : ''}
+    <p class="sfoot">Saved on this device only${window.TM_SW ? ' · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>' : ''}${window.TM_VERSION ? ` · Version ${esc(window.TM_VERSION)}` : ''}</p>
   `, (s) => {
+    s.querySelectorAll('[data-pl]').forEach((b) => b.addEventListener('click', () => {
+      const x = players.find((q) => q.id === b.dataset.pl); if (!x) return;
+      if (p && x.id === p.id) { editPlayerSheet(x); return; }
+      if (G) flushSave();
+      curId = x.id; savePlayers(); closeSheet(); toast(`Colouring as ${x.name}`); go(''); renderHome();
+    }));
+    const ad = s.querySelector('#s-add'); if (ad) ad.addEventListener('click', () => playerSheet(false));
+    const pp = s.querySelector('#s-plusp'); if (pp) pp.addEventListener('click', () => plusSheet('players'));
     const dp = s.querySelector('#s-delpic');
-    if (dp) armed(dp, 'Tap again to delete', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
+    if (dp) armed(dp, '<div>Tap again to delete</div>', () => { const id = G.pic.id; G = null; deleteUserPic(id); closeSheet(); go(''); });
     const bindTog = (id, key, after) => s.querySelector('#' + id).addEventListener('click', (e) => {
       settings[key] = !settings[key]; e.currentTarget.setAttribute('aria-checked', settings[key]); saveSettings(); after && after();
     });
-    bindTog('s-sound', 'sound', () => { muteUI(); settings.sound && sound.unlock(); });
+    bindTog('s-sound', 'sound', () => { settings.sound && sound.unlock(); });
     bindTog('s-big', 'big', () => G && requestDraw());
     bindTog('s-calm', 'calm', () => document.documentElement.classList.toggle('calm', settings.calm));
     const gt = s.querySelector('#s-gentle');
@@ -304,14 +330,14 @@ function settingsSheet() {
       G && flushSave();
       const data = {}; store.keys().forEach((k) => (data[k] = store.get(k)));
       const code = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
-      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Copy this code and keep it somewhere safe. Paste it into Restore on any device.</p><textarea id="s-code" readonly aria-label="Backup code">${code}</textarea><button class="btn" id="s-copy">Copy code</button>`;
+      s.querySelector('#s-box').innerHTML = `<p class="note">Copy this code and keep it somewhere safe. Paste it into Restore on any device.</p><textarea id="s-code" readonly aria-label="Backup code">${code}</textarea><button class="btn" id="s-copy">Copy code</button>`;
       s.querySelector('#s-copy').addEventListener('click', async () => {
         const ta = s.querySelector('#s-code');
         try { await navigator.clipboard.writeText(ta.value); toast('Backup code copied'); } catch (e) { ta.select(); toast('Select the code and copy it'); }
       });
     });
     s.querySelector('#s-restore').addEventListener('click', () => {
-      s.querySelector('#s-box').innerHTML = `<p class="hint" style="text-align:left;margin-top:12px">Paste a backup code. This replaces the progress on this device.</p><textarea id="s-in" aria-label="Paste backup code"></textarea><button class="btn pri" id="s-go">Restore progress</button>`;
+      s.querySelector('#s-box').innerHTML = `<p class="note">Paste a backup code. This replaces the pictures on this device.</p><textarea id="s-in" aria-label="Paste backup code"></textarea><button class="btn pri" id="s-go">Restore pictures</button>`;
       s.querySelector('#s-go').addEventListener('click', () => {
         try {
           const data = JSON.parse(decodeURIComponent(escape(atob(s.querySelector('#s-in').value.trim()))));
@@ -320,17 +346,12 @@ function settingsSheet() {
           Object.keys(data).forEach((k) => { if (k.startsWith('tm:') && typeof data[k] === 'string') store.set(k, data[k]); });
           players = jget('tm:players', []); curId = store.get('tm:cur');
           Object.assign(settings, jget('tm:settings', {}));
-          closeSheet(); go(''); renderHome(); toast('Progress restored');
+          migrate(); players.forEach((x) => eco.forget(x.id));
+          closeSheet(); go(''); renderHome(); toast('Pictures restored');
         } catch (e) { toast('That code didn’t work. Check it was copied in full.'); }
       });
     });
-    const rn = s.querySelector('#s-rename');
-    if (rn) rn.addEventListener('click', () => editPlayerSheet(p));
-    const rs = s.querySelector('#s-reset');
-    if (rs) armed(rs, 'Tap again to clear', () => {
-      PICS.forEach((pic) => store.del(pkey(pic.id))); if (G) openPicture(G.pic.id, true); closeSheet(); renderHome(); toast('Progress cleared for ' + p.name);
-    });
-  });
+  }, { title: 'Settings' });
 }
 
 // ============================================================ daily picture and new pictures
@@ -385,16 +406,6 @@ function earnFx(n, label) {
   f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
-function findUI() {
-  const n = $('findn'); if (!n || !G) return;
-  const id = pid(); if (!id) { n.textContent = ''; return; }
-  const c = eco.findCost(id, G.left <= 5 ? 0 : G.remain[G.sel]);
-  const avail = eco.availableFinds(id);
-  n.className = 'cnt' + (c.via === 'dust' ? ' cost' : '') + (c.via === 'last' ? ' free' : '');
-  n.innerHTML = c.via === 'last' ? 'free' : c.via === 'dust' ? `${ICON('dust')}1` : String(avail);
-  $('find').setAttribute('aria-label', c.via === 'last' ? 'Find, free for the last squares' : c.via === 'dust' ? 'Find, costs 1 Moondust' : `Find, ${avail} left today`);
-  const w = eco.wallet(id); $('find').style.setProperty('--charge', w.charged ? 1 : Math.min(1, w.charge / ER.chargeTiles));
-}
 // the companion moth rests on the top edge of the picture card, flies to whatever Find picks,
 // and hops when a colour is finished. It hides when its perch is off screen.
 const comp = { busy: 0 };
@@ -403,7 +414,9 @@ function compUI() {
   if (!id) { c.classList.remove('on'); c.style.display = 'none'; return; }
   c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
 }
+// it sits on the picture's top edge; zoomed in, it rides on the label instead
 function compPerch() {
+  if (zoomedIn() || view.oy - 34 < AREA.y - 14) { const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect(); return { x: r.left - sr.left + 10, y: r.top - sr.top - 26, ok: r.width > 0 }; }
   const x = view.ox + 10, y = view.oy - 8 - 26;
   return { x, y, ok: x > -4 && x < VW - 32 && y > -4 && y < VH - 40 };
 }
@@ -411,7 +424,7 @@ function compPlace() {
   if (!G || comp.busy || !pid()) return;
   const c = $('comp'), p = compPerch();
   c.classList.remove('fly'); c.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
-  c.classList.toggle('on', p.ok && !G.replay);
+  c.classList.toggle('on', p.ok);
 }
 function compFly(x, y, stay) {
   if (calm() || !pid() || !G) return;
@@ -445,22 +458,41 @@ function thumb(pic, order, w = pic.w, h = pic.h) {
   }
   x.putImageData(img, 0, 0); return c;
 }
-const dominant = (pic) => pic.colors[0];
+// sections of the pictures screen: quick ones and the next step up as rows of tiles, the big ones as cards
+const SECTIONS = [
+  { tier: 0, name: 'Quick ones', sub: '5 minutes or so', row: true },
+  { tier: 1, name: 'Getting good', sub: '15 minutes or so', row: true },
+  { tier: 2, name: 'Big ones', sub: 'Half an hour or so' },
+  { tier: 3, name: 'Masterpieces', sub: 'An hour or so' },
+  { tier: 4, name: 'Your pictures', sub: 'Made from photos' },
+];
+const allCells = (pic) => [...Array(pic.cells.length).keys()];
+let homeTab = 'pictures';
 function renderHome() {
   syncUser();
   const p = player();
   const who = $('who');
   who.style.display = p ? '' : 'none';
-  if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.querySelector('span').textContent = p.name; }
+  if (p) { who.querySelector('img').src = spriteURL(p.av, 8); who.setAttribute('aria-label', `${p.name}: players and settings`); }
   jarUI();
-  // continue card
-  let best = null;
   const prog = {};
-  PICS.forEach((pic) => { prog[pic.id] = loadProgress(pic); const g = prog[pic.id]; if (!g.done && g.order.length && (!best || g.t > prog[best.id].t)) best = pic; });
+  PICS.forEach((pic) => { prog[pic.id] = loadProgress(pic); });
+  const finished = PICS.filter((pic) => prog[pic.id].done);
+  $('tab-gal').textContent = finished.length ? `Gallery · ${finished.length}` : 'Gallery';
+  ['pics', 'gal'].forEach((t) => $('tab-' + t).setAttribute('aria-selected', (t === 'pics') === (homeTab === 'pictures')));
+  const onPics = homeTab === 'pictures';
+  $('cont').hidden = $('gal').hidden = !onPics; $('galw').hidden = onPics;
+  $('photo-cta').classList.toggle('off', !onPics || !p);
+  if (onPics) renderPictures(p, prog); else renderGallery(p, prog, finished);
+}
+function renderPictures(p, prog) {
+  // keep going: the picture coloured most recently and not finished
+  let best = null;
+  PICS.forEach((pic) => { const g = prog[pic.id]; if (!g.done && g.order.length && (!best || g.t > prog[best.id].t)) best = pic; });
   const cont = $('cont'); cont.innerHTML = '';
   if (best) {
     const g = prog[best.id], pct = Math.floor((g.order.length / paintable(best)) * 100);
-    cont.innerHTML = `<button class="continue" data-id="${best.id}"><div class="th" style="background:${mix(dominant(best), '#ffffff', 0.78)}"></div><div style="flex:1"><small>Keep going</small><b>${esc(best.name)}</b><div class="bar"><i style="width:${pct}%"></i></div></div><span class="go">${pct}%</span></button>`;
+    cont.innerHTML = `<button class="continue" data-id="${best.id}" aria-label="Keep going: ${esc(best.name)}, ${pct}%"><div class="th"></div><div class="tx"><small>Keep going</small><b>${esc(best.name)}</b><div class="pr"><div class="bar"><i style="width:${pct}%"></i></div>${pct}%</div></div><span class="go">Continue</span></button>`;
     cont.querySelector('.th').appendChild(thumb(best, g.order));
   }
   // today's picture
@@ -468,49 +500,71 @@ function renderHome() {
     const dp = dailyPicture(p.id), dg = prog[dp.id] || loadProgress(dp);
     const done = dg.done && (dg.t && dayKey(new Date(dg.t)) === dayKey());
     const pct = Math.floor((dg.order.length / paintable(dp)) * 100);
-    cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div style="flex:1"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${TIERS[dp.tier].name} · ${dp.colors.length} colours`}</small></div><span class="go">${done ? ICON('check') : pct ? pct + '%' : 'Start'}</span></button>`);
-    const th = cont.querySelector('.daily .th'); th.style.background = mix(dominant(dp), '#ffffff', 0.78); th.appendChild(thumb(dp, dg.done ? [...Array(dp.cells.length).keys()] : dg.order));
+    cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div class="tx"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${ICON('dust')}+${ER.daily} when you finish`}</small></div><span class="go">${done ? ICON('check') : pct ? 'Continue' : 'Start'}</span></button>`);
+    cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done ? allCells(dp) : dg.order));
   }
-  // photo pictures are a favourite, so they get their own button near the top, not only at the bottom
-  if (p) cont.insertAdjacentHTML('beforeend', `<button class="promo" id="mk2"><span class="pi">${ICON('photo')}</span><span><b>Turn a photo into a picture</b><small>Pick any photo, choose the detail, colour it in</small></span>${ICON('next')}</button>`);
-  // gallery
   const gal = $('gal'); gal.innerHTML = '';
-  TIERS.forEach((t, ti) => {
-    const pics = PICS.filter((p) => p.tier === ti);
-    const sec = document.createElement('section');
-    sec.style.setProperty('--tc', t.c);
-    sec.innerHTML = `<div class="tier"><h2>${t.name}</h2><span>${t.sub}</span></div><div class="grid"></div>`;
-    const grid = sec.querySelector('.grid');
-    if (ti === 4) grid.insertAdjacentHTML('beforeend', `<button class="card make" id="mk" aria-label="Make a picture from a photo"><div class="th">${ICON('photo')}</div><div class="meta"><b>From a photo</b><small>Turn any photo into a picture</small></div></button>`);
+  SECTIONS.forEach((sec) => {
+    const pics = PICS.filter((x) => x.tier === sec.tier);
+    if (sec.tier === 4 && !p) return;
+    if (!pics.length && sec.tier !== 4) return;
+    const el = document.createElement('section');
+    el.innerHTML = `<div class="tier"><h2>${sec.name}</h2><span>${sec.sub}</span></div><div class="${sec.row ? 'row' : 'grid'}"></div>`;
+    const box = el.lastChild;
+    if (sec.tier === 4 && !pics.length) box.insertAdjacentHTML('beforeend', `<button class="card make" id="mk3" aria-label="Make a picture from a photo"><div class="th">${ICON('photo')}</div><div class="meta"><b>From a photo</b><small>Turn any photo into a picture</small></div></button>`);
     pics.forEach((pic) => {
-      const g = prog[pic.id], n = g.order.length, tot = paintable(pic);
-      const b = document.createElement('button');
-      b.className = 'card'; b.dataset.id = pic.id; b.style.setProperty('--tc', t.c);
-      const status = g.done ? 'Finished' : n ? `${Math.floor((n / tot) * 100)}% done` : `${pic.colors.length} colours`;
-      b.setAttribute('aria-label', `${pic.name}, ${t.name}, ${status}`);
+      const g = prog[pic.id], n = g.order.length, tot = paintable(pic), pct = Math.floor((n / tot) * 100);
+      const status = g.done ? 'Finished' : n ? `${pct}% done` : `${pic.colors.length} colours`;
       const fresh = p && !n && !g.done && isNew(pic, p.id);
       const locked = !pay.canContinue(pic, n > 0 || g.done);
-      if (locked) b.classList.add('locked');
-      if (fresh) b.setAttribute('aria-label', `New: ${b.getAttribute('aria-label')}`);
-      b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th" style="background:${mix(dominant(pic), '#ffffff', g.done ? 0.7 : 0.82)}"></div><div class="meta"><b>${esc(pic.name)}</b><small>${t.dot ? `<span class="dots">${'<i></i>'.repeat(t.dot)}</span>` : ''}${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${(n / tot) * 100}%"></i></div>` : ''}</div>${g.done ? `<span class="badge">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
-      if (locked) b.setAttribute('aria-label', `${b.getAttribute('aria-label')}, with Tilemoth Plus`);
-      b.querySelector('.th').appendChild(thumb(pic, g.done ? [...Array(pic.cells.length).keys()] : g.order));
-      grid.appendChild(b);
+      const b = document.createElement('button');
+      b.className = (sec.row ? 'tile' : 'card') + (locked ? ' locked' : ''); b.dataset.id = pic.id;
+      b.setAttribute('aria-label', `${fresh ? 'New: ' : ''}${pic.name}, ${sec.name}, ${status}${locked ? ', with Tilemoth Plus' : ''}`);
+      const marks = `${g.done ? `<span class="ok">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
+      if (sec.row) b.innerHTML = marks;
+      else b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th"></div><div class="meta"><b>${esc(pic.name)}</b><small class="${g.done ? 'fin' : ''}">${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>${marks}`;
+      // a picture not started yet shows in full colour, so you can see what you'll make
+      const t = thumb(pic, g.done || !n ? allCells(pic) : g.order);
+      if (sec.row) b.prepend(t); else b.querySelector('.th').appendChild(t);
+      box.appendChild(b);
     });
-    gal.appendChild(sec);
+    gal.appendChild(el);
   });
 }
-$('home').addEventListener('click', (e) => { if (e.target.closest('#mk, #mk2')) {
-    let made = 0; try { made = JSON.parse(store.get(ukey()) || '[]').length; } catch (err) {}
-    if (!pay.photoAllowed(made)) { plusSheet('photo'); return; } $('photo').value = ''; $('photo').click(); return; } const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); if (b.classList.contains('locked')) { plusSheet('picture'); return; } go(b.dataset.id); } });
-$('who').addEventListener('click', () => playerSheet(false));
+// finished pictures, newest first, by when they were finished
+function renderGallery(p, prog, finished) {
+  const box = $('galw'), id = p && p.id;
+  if (!p) { box.innerHTML = ''; return; }
+  const w = eco.wallet(id), list = finished.slice().sort((a, b) => prog[b.id].t - prog[a.id].t);
+  const sq = list.reduce((a, pic) => a + paintable(pic), 0), found = list.filter((pic) => w.cards.includes(pic.id)).length;
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const when = (t) => { const d = Math.round((t0 - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? new Date(t).toLocaleDateString('en-AU', { weekday: 'long' }) : new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
+  const recent = list.filter((pic) => t0 - prog[pic.id].t < 6 * 864e5), older = list.filter((pic) => !recent.includes(pic));
+  const tiles = (arr) => `<div class="ggrid">${arr.map((pic) => `<button class="gt" data-view="${pic.id}" aria-label="${esc(pic.name)}, finished ${when(prog[pic.id].t)}"><div class="th">${w.cards.includes(pic.id) ? `<span class="mt"><img src="${mothURL('classic', 3)}" alt=""></span>` : ''}</div>${when(prog[pic.id].t)}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="ghead"><h2>${esc(p.name)}’s gallery</h2><p>${list.length} finished · ${sq.toLocaleString()} squares · ${found} moth${found === 1 ? '' : 's'} found</p></div>
+    ${list.length ? `${recent.length ? `<div class="gsec">This week</div>${tiles(recent)}` : ''}${older.length ? `<div class="gsec">Earlier</div>${tiles(older)}` : ''}`
+      : `<div class="empty"><img src="${mothURL('classic', 6)}" alt="">Finished pictures land here, ready to replay and share.</div>`}
+    <button class="mbook" id="mbook"><img src="${mothURL('classic', 4)}" alt=""><span><b>Mothbook · ${w.cards.length} of ${BASE.length} found</b><small>A moth tag means you found its moth</small></span>${ICON('next')}</button>`;
+  box.querySelectorAll('[data-view]').forEach((b) => b.querySelector('.th').appendChild(thumb(picById(b.dataset.view), allCells(picById(b.dataset.view)))));
+  box._list = list.map((pic) => pic.id); box._when = (pid2) => when(prog[pid2].t);
+}
+const photoPick = () => {
+  let made = 0; try { made = JSON.parse(store.get(ukey()) || '[]').length; } catch (err) {}
+  if (!pay.photoAllowed(made)) { plusSheet('photo'); return; } $('photo').value = ''; $('photo').click();
+};
+$('home').addEventListener('click', (e) => {
+  if (e.target.closest('#mk, #mk3')) { photoPick(); return; }
+  if (e.target.closest('#mbook')) { shopSheet(); return; }
+  const v = e.target.closest('[data-view]'); if (v) { openViewer(v.dataset.view); return; }
+  const b = e.target.closest('[data-id]'); if (b) { sound.unlock(); if (b.classList.contains('locked')) { plusSheet('picture'); return; } go(b.dataset.id); }
+});
+$('tab-pics').addEventListener('click', () => { homeTab = 'pictures'; renderHome(); $('home').scrollTop = 0; });
+$('tab-gal').addEventListener('click', () => { homeTab = 'gallery'; renderHome(); $('home').scrollTop = 0; });
+$('home').addEventListener('scroll', () => document.querySelector('#home .top').classList.toggle('edge', $('home').scrollTop > 4), { passive: true });
+$('who').addEventListener('click', () => settingsSheet());
 $('jar').addEventListener('click', () => shopSheet());
 $('jar2').addEventListener('click', () => shopSheet());
-$('gear').addEventListener('click', settingsSheet);
 $('gear2').addEventListener('click', settingsSheet);
-
-// header mosaic strip from every picture's palette
-(() => { const cols = BASE.flatMap((p) => p.colors.slice(0, 3)); $('mosaic').innerHTML = cols.map((c) => `<i style="background:${c}"></i>`).join(''); })();
 
 // ============================================================ play state
 let G = null; // current game
@@ -524,30 +578,35 @@ function openPicture(id, fresh) {
   if (!pay.canContinue(pic, loadProgress(pic).order.length > 0)) { go(''); setTimeout(() => plusSheet('picture'), 60); return; }
   if (G && G.pic.id !== id) flushSave();
   if (player()) markSeen(pic, player().id);
-  const prog = fresh ? { order: [], done: false } : loadProgress(pic);
+  const prog = fresh ? { order: [], helped: [], done: false } : loadProgress(pic);
   const n = pic.cells.length;
   const filled = new Uint8Array(n);
   prog.order.forEach((i) => (filled[i] = 1));
+  const helped = new Uint8Array(n);
+  prog.helped.forEach((i) => (helped[i] = 1));
   const remain = pic.counts.slice();
   prog.order.forEach((i) => remain[pic.cells[i]]--);
   G = {
-    pic, filled, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
-    sel: 0, greys: pic.colors.map(grey), anims: [], ring: null, hold: null, gridA: 1, replay: null, brush: null, sparks: [], stroke: [],
+    pic, filled, helped, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
+    sel: 0, greys: pic.colors.map(grey), anims: [], ring: null, hold: null, gridA: 1, brush: null, sparks: [], stroke: [],
     art: document.createElement('canvas'), dirty: true, lastFind: -1,
   };
   if (G.left === 0) G.done = true;
   G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
-  G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.newTiles = 0; G.mothHit = false;
+  G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.own = 0; G.mothHit = false;
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
-  $('ptitle').textContent = pic.name;
-  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closeTools();
+  G.msg = null; $('play').setAttribute('aria-label', pic.name);
+  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closePower();
   $('saved').style.opacity = 0;
+  if (G.done) { showFinish(false); return; }
   show('play');
   resize();
-  if (G.done) { G.gridA = 0; fitView(); requestDraw(); finishSheet(false); }
-  else openView();
+  openView();
+  // first time: say how colouring works; every time: show what the two buttons are
+  if (!settings.seenColour) { settings.seenColour = true; saveSettings(); toast(`Tap every ${G.sel + 1} to paint it`, 3200); }
+  if (!G.coached) { G.coached = true; tipUI(2600); }
 }
 function rebuildArt() {
   const { pic, actx } = G; if (!actx) return;
@@ -566,30 +625,27 @@ function paintArtCell(i, filled) {
   actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
 }
 
-// ============================================================ swatches
+// ============================================================ colour bar, label and buttons
+// the soft squircle, on a 44-square, grown by o on each side
+const SQ = (o = 0) => { const a = -o, b = 44 + o; return `M22 ${a}Q${b} ${a} ${b} 22Q${b} ${b} 22 ${b}Q${a} ${b} ${a} 22Q${a} ${a} 22 ${a}Z`; };
 function buildSwatches() {
   const { pic } = G;
-  $('sw').classList.toggle('many', pic.colors.length > 16);
-  $('sw').innerHTML = pic.colors.map((c, k) => `<button class="s" data-k="${k}" style="background:${c};color:${inkOn(c)}" aria-label="${k + 1}, ${esc(pic.names[k])}"></button>`).join('');
+  $('sw').innerHTML = pic.colors.map((c, k) => `<button class="s${k >= 9 ? ' two' : ''}" data-k="${k}" style="color:${inkOn(c)}" aria-label="${k + 1}, ${esc(pic.names[k])}"></button>`).join('');
   updateSwatches(true);
 }
+function chipSVG(k, sel) {
+  const c = G.pic.colors[k], dark = inkOn(c) === '#ffffff', pct = 100 - (G.remain[k] / G.pic.counts[k]) * 100;
+  return `<svg viewBox="-8 -8 60 60" aria-hidden="true"><path d="${SQ()}" fill="${c}" stroke="rgba(42,36,51,.14)" stroke-width="1.5"/>${sel ? `<path d="${SQ(6)}" fill="none" stroke="var(--accent)" stroke-width="3"/>` : ''}${pct > 0.5 ? `<circle cx="22" cy="22" r="17.5" fill="none" stroke="${dark ? 'rgba(255,255,255,.3)' : 'rgba(42,36,51,.14)'}" stroke-width="3"/><circle cx="22" cy="22" r="17.5" fill="none" stroke="${dark ? '#fff' : '#2a2433'}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100" transform="rotate(-90 22 22)"/>` : ''}</svg>`;
+}
 function updateSwatches(scroll) {
-  const { pic } = G;
   $('sw').querySelectorAll('.s').forEach((b) => {
-    const k = +b.dataset.k, r = G.remain[k], done = r === 0;
-    const was = b.classList.contains('done');
-    b.classList.toggle('done', done); b.classList.toggle('sel', k === G.sel && !done);
-    // a finished colour shows its tick for a moment, then leaves the palette so the rest are easy to reach
-    if (!done) b.classList.remove('gone');
-    else if (!was && G.left > 0 && !calm()) setTimeout(() => b.classList.contains('done') && b.classList.add('gone'), 700);
-    else b.classList.add('gone');
-    b.disabled = done; b.setAttribute('aria-pressed', k === G.sel);
-    const pct = 100 - (r / pic.counts[k]) * 100;
-    // a ring round the swatch fills as the colour gets painted
-    b.innerHTML = done ? ICON('check') : `<svg class="ring" viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="11" pathLength="100"/>${pct > 0.5 ? `<rect class="f" x="3" y="3" width="50" height="50" rx="11" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>${k + 1}${r <= 9 ? `<span class="n">${r}</span>` : ''}`;
+    const k = +b.dataset.k, done = G.remain[k] === 0, sel = k === G.sel && !done;
+    // a finished colour shrinks out of the bar, so the rest are easy to reach
+    b.classList.toggle('gone', done); b.disabled = done;
+    b.setAttribute('aria-pressed', sel);
+    if (!done) b.innerHTML = `${chipSVG(k, sel)}<span>${k + 1}</span>`;
   });
-  const r = G.remain[G.sel];
-  $('pill').innerHTML = G.left === 0 ? '<b>All done!</b>' : `${G.sel + 1} · ${esc(pic.names[G.sel])} <span>${r} left</span>`;
+  labelUI();
   if (scroll) { const s = $('sw').querySelector(`[data-k="${G.sel}"]`); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
 }
 $('sw').addEventListener('click', (e) => {
@@ -599,20 +655,45 @@ $('sw').addEventListener('click', (e) => {
 function wiggle(k) {
   const b = $('sw').querySelector(`[data-k="${k}"]`); if (!b) return;
   b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+  if (b.scrollIntoView) b.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' });
+}
+// the label says what you're colouring, or a short message in violet
+function labelUI() {
+  if (!G) return;
+  const el = $('pill'), m = G.msg && G.msg.until > now() ? G.msg.text : '';
+  el.classList.toggle('msg', !!m);
+  el.textContent = m || (G.left === 0 ? 'All done!' : `${G.sel + 1} · ${G.pic.names[G.sel]} · ${G.remain[G.sel].toLocaleString()} left`);
 }
 function updateProgressUI() {
   const tot = paintable(G.pic), pct = Math.floor(((tot - G.left) / tot) * 100);
   cv.setAttribute('aria-label', `${G.pic.name}, ${pct}% coloured`);
-  $('pbar').style.width = pct + '%'; $('ppct').textContent = pct + '%';
+  $('pring').setAttribute('stroke-dasharray', `${pct} 100`); $('ppct').textContent = pct + '%';
+  $('back').setAttribute('aria-label', `Back to pictures. ${G.pic.name} is ${pct}% coloured`);
+}
+// Fill on or off, said beside the button for a moment
+let tipT = 0;
+function tipUI(ms) {
+  const t = $('tip'); t.textContent = fillOn() ? 'Fill on' : 'Fill off'; t.classList.add('on');
+  clearTimeout(tipT); tipT = setTimeout(() => t.classList.remove('on'), ms);
+}
+function colourDoneFx(k, bonus) {
+  const el = $('cdone'), c = G.pic.colors[k];
+  el.innerHTML = `<i style="background:${c};color:${inkOn(c)}">${ICON('check')}</i><span>${esc(G.pic.names[k])} done</span>${bonus ? `<span class="dpill">${ICON('dust')}+${bonus}</span>` : ''}`;
+  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300);
 }
 
 // ============================================================ filling
 let strokeN = 0;
-let bucketOn = false;
-$('bucket').addEventListener('click', () => { bucketOn = !bucketOn; $('bucket').setAttribute('aria-pressed', bucketOn); toast(bucketOn ? 'Bucket on: one tap fills a whole patch' : 'Bucket off'); });
+// Fill: one tap paints a whole patch. On unless turned off, and remembered.
+const fillOn = () => settings.fill !== false;
+const fillUI = () => $('bucket').setAttribute('aria-pressed', fillOn());
+$('bucket').addEventListener('click', () => { settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400); });
+fillUI();
 function fillCell(i, animate = true) {
   if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
-  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--; G.newTiles++;
+  G.filled[i] = 1; G.order.push(i); G.remain[G.sel]--; G.left--;
+  // by hand, every square is a tap's worth of effort; a fill counts once (see floodFrom)
+  if (!G.helped[i] && !G.flooding) G.own++;
   if (i === G.moth) G.mothHit = true;
   paintArtCell(i, true);
   if (animate && !calm()) G.anims.push({ i, t: now() });
@@ -623,12 +704,11 @@ function fillCell(i, animate = true) {
 function afterFill() {
   updateProgressUI(); scheduleSave();
   const id = pid();
-  if (id && G.newTiles) {
-    const r = eco.onTiles(id, G.pic.id, G.order.length, G.newTiles);
+  if (id && G.own) {
+    const r = eco.onTiles(id, G.pic.id, G.own);
     if (r.dust) earnFx(r.dust, r.week ? 'Weekly goal done!' : '');
-    if (r.charged && !calm()) { const f = $('find'); f.classList.remove('charged'); void f.offsetWidth; f.classList.add('charged'); }
   }
-  G.newTiles = 0;
+  G.own = 0;
   if (G.mothHit) { G.mothHit = false; mothFound(); }
   // a few sparkles twinkle over what was just painted
   if (!calm() && G.stroke.length) {
@@ -637,7 +717,8 @@ function afterFill() {
   }
   G.stroke = [];
   if (G.remain[G.sel] === 0) {
-    if (id) { const n = eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel]); if (n) earnFx(n); }
+    const bonus = id ? eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel], ownShare(G.sel)) : 0;
+    jarUI(); if (G.left > 0) colourDoneFx(G.sel, bonus);
     if (G.left === 0) return complete();
     sound.chord(); compHop();
     // auto-advance to the next unfinished colour
@@ -649,30 +730,48 @@ function afterFill() {
   requestDraw();
 }
 const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
-function floodFrom(i, cap = 60) {
-  const { pic } = G, W = pic.w, seen = new Uint8Array(pic.cells.length), q = [i]; seen[i] = 1;
-  let n = 0, qi = 0;
-  while (qi < q.length && n < cap) {
-    const c = q[qi++];
-    if (!G.filled[c] && fillCell(c, false)) n++;
-    const x = c % W, y = (c / W) | 0;
+// the unpainted squares of one colour joined to square i: what one tap with Fill paints
+function patchOf(i) {
+  const { pic } = G, W = pic.w, k = pic.cells[i], seen = new Uint8Array(pic.cells.length), q = [i]; seen[i] = 1;
+  for (let qi = 0; qi < q.length; qi++) {
+    const c = q[qi], x = c % W, y = (c / W) | 0;
     for (const [dx, dy] of N8) {
       const nx = x + dx, ny = y + dy;
       if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h) continue;
-      const j = ny * W + nx; if (seen[j] || pic.cells[j] !== G.sel) continue;
+      const j = ny * W + nx; if (seen[j] || pic.cells[j] !== k || G.filled[j]) continue;
       seen[j] = 1; q.push(j);
     }
   }
+  return q;
+}
+function patchCount(k) {
+  const seen = new Uint8Array(G.pic.cells.length); let n = 0;
+  for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k && !G.filled[i] && !seen[i]) { n++; patchOf(i).forEach((j) => (seen[j] = 1)); }
+  return n;
+}
+function floodFrom(i) {
+  let n = 0, own = false;
+  G.flooding = true;
+  for (const c of patchOf(i)) { if (!G.helped[c]) own = true; if (fillCell(c, false)) n++; }
+  G.flooding = false;
+  if (own && n) G.own++;
   if (!calm()) G.anims.push({ flood: i, t: now() });
   return n;
 }
+// the part of a colour (or of the whole picture) painted without a power-up's help
+function ownShare(k) {
+  let all = 0, own = 0;
+  for (let i = 0; i < G.pic.cells.length; i++) { const c = G.pic.cells[i]; if (c < 0 || (k != null && c !== k)) continue; all++; if (!G.helped[i]) own++; }
+  return all ? own / all : 1;
+}
+const helpedList = () => { const out = []; for (let i = 0; i < G.helped.length; i++) if (G.helped[i]) out.push(i); return out; };
 
 // ============================================================ save
 function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(flushSave, 500); }
 function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!G || !player()) return;
-  const ok = saveProgress(G.pic, G.order, G.done);
+  const ok = saveProgress(G.pic, G.order, G.done, helpedList());
   if (!ok) storageFull();
   const s = $('saved');
   if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
@@ -686,17 +785,25 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 3);
   const cx = G ? (VW / 2 - view.ox) / view.s : 0, cy = G ? (VH / 2 - view.oy) / view.s : 0, had = VW > 0;
   VW = r.width; VH = r.height;
+  // the picture fits between the top buttons and Fill, so nothing covers it when it's whole
+  const top = $('back').getBoundingClientRect().bottom - r.top + 14, bot = $('bucket').getBoundingClientRect().top - r.top - 16;
+  AREA = top > 0 && bot - top > 120 ? { x: 12, y: top, w: VW - 24, h: bot - top } : { x: 20, y: 20, w: VW - 40, h: VH - 40 };
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   ctx = cv.getContext('2d');
   if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
   requestDraw();
 }
-// the whole stage is free for the picture: the tools live in the bar below it
-function fitBox() { return { s: Math.min((VW - 40) / G.pic.w, (VH - 40) / G.pic.h), w: VW, h: VH }; }
-const fitScale = () => Math.max(1, fitBox().s);
+let AREA = { x: 20, y: 20, w: 300, h: 300 };
+// the whole picture, as big as fits in the free area
+function fitBox() {
+  const s = Math.max(1, Math.min(AREA.w / G.pic.w, AREA.h / G.pic.h));
+  return { s, ox: AREA.x + (AREA.w - G.pic.w * s) / 2, oy: AREA.y + (AREA.h - G.pic.h * s) / 2 };
+}
+const fitScale = () => fitBox().s;
 const minScale = () => Math.min(fitScale() * 0.85, 6);
 const maxScale = () => Math.max(64, fitScale());
-function fitView() { const b = fitBox(), s = Math.max(1, b.s); view.s = s; view.ox = (b.w - G.pic.w * s) / 2; view.oy = (b.h - G.pic.h * s) / 2; }
+const zoomedIn = () => !!G && view.s > fitScale() * 1.3;
+function fitView() { Object.assign(view, fitBox()); }
 function clampView() {
   const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 60;
   view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - m, m);
@@ -707,8 +814,9 @@ function zoomAt(s, px, py) {
   const wx = (px - view.ox) / view.s, wy = (py - view.oy) / view.s;
   view.s = s; view.ox = px - wx * s; view.oy = py - wy * s; clampView(); requestDraw();
 }
-function centreOn(cx, cy, s, animate) {
-  const tgt = { s, ox: VW / 2 - (cx + 0.5) * s, oy: VH / 2 - (cy + 0.5) * s };
+// put square (cx, cy) in the middle of the free area
+function centreOn(cx, cy, s, animate) { moveTo({ s, ox: AREA.x + AREA.w / 2 - (cx + 0.5) * s, oy: AREA.y + AREA.h / 2 - (cy + 0.5) * s }, animate); }
+function moveTo(tgt, animate) {
   if (!animate || calm()) { Object.assign(view, tgt); clampView(); requestDraw(); return; }
   G.cam = { from: { ...view }, to: tgt, t: now(), dur: 320 };
   requestDraw();
@@ -716,77 +824,115 @@ function centreOn(cx, cy, s, animate) {
 // every picture opens whole; tapping zooms in where you tap
 function openView() { fitView(); requestDraw(); }
 
-// ============================================================ find
+// ============================================================ Find and power-ups
+// Find shows the nearest square of this colour that's off screen. The patch it shows earns no Moondust,
+// and showing the same square again is free.
 function findNext() {
-  if (!G || G.left === 0 || G.replay) return;
-  sound.unlock();
-  const all = G.left <= 5;
-  const id = pid();
-  if (id) {
-    const r = eco.spendFind(id, all ? 0 : G.remain[G.sel]);
-    if (!r.ok) { toast('Out of Finds for now. Paint a few more squares to earn one.'); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
-    if (r.via === 'dust') earnFx(-1);
-    findUI();
-  }
-  const cand = [];
-  for (let i = 0; i < G.pic.cells.length; i++) if (!G.filled[i] && G.pic.cells[i] >= 0 && (all || G.pic.cells[i] === G.sel)) cand.push(i);
-  if (!cand.length) return;
-  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s;
-  const vis = (i) => { const x = (i % W) * view.s + view.ox, y = ((i / W) | 0) * view.s + view.oy; return x > 0 && y > 0 && x + view.s < VW && y + view.s < VH && view.s >= 14; };
-  let pool = cand.filter((i) => !vis(i) && i !== G.lastFind);
-  if (!pool.length) pool = cand.filter((i) => i !== G.lastFind);
-  if (!pool.length) pool = cand;
-  pool.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
-  const i = pool[0]; G.lastFind = i;
+  if (!G || G.left === 0) return;
+  sound.unlock(); closePower();
+  const all = G.left <= 5, W = G.pic.w;
+  const again = G.lastFind >= 0 && !G.filled[G.lastFind] && (all || G.pic.cells[G.lastFind] === G.sel);
+  let i = G.lastFind;
+  if (!again) {
+    const cand = [];
+    for (let j = 0; j < G.pic.cells.length; j++) if (!G.filled[j] && G.pic.cells[j] >= 0 && (all || G.pic.cells[j] === G.sel)) cand.push(j);
+    if (!cand.length) return;
+    const cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s;
+    const vis = (j) => { const x = (j % W) * view.s + view.ox, y = ((j / W) | 0) * view.s + view.oy; return x > 0 && y > 0 && x + view.s < VW && y + view.s < VH && view.s >= 14; };
+    let pool = cand.filter((j) => !vis(j));
+    if (!pool.length) pool = cand;
+    pool.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+    i = pool[0];
+    const id = pid();
+    if (id) {
+      const r = eco.spendFind(id);
+      if (!r.ok) { toast(`A Find costs ${ER.find} Moondust. Free Finds come back tomorrow`); const f = $('find'); f.classList.remove('wiggle'); void f.offsetWidth; f.classList.add('wiggle'); findUI(); return; }
+      if (r.via === 'dust') earnFx(-r.dust);
+      toast(r.via === 'dust' ? `Here’s a ${G.pic.cells[i] + 1} for ${r.dust} Moondust` : eco.availableFinds(id) === 0 ? `Here’s a ${G.pic.cells[i] + 1}. That was today’s last free Find` : `Here’s a ${G.pic.cells[i] + 1}`, 2000);
+    }
+    G.lastFind = i;
+    patchOf(i).forEach((j) => (G.helped[j] = 1));
+    scheduleSave();
+  } else toast(`Here’s that ${G.pic.cells[i] + 1} again`, 2000);
   if (G.pic.cells[i] !== G.sel) { G.sel = G.pic.cells[i]; updateSwatches(true); }
-  centreOn(i % W, (i / W) | 0, Math.max(view.s, 28), true);
+  findUI();
+  centreOn(i % W, (i / W) | 0, Math.max(view.s, 30), true);
   G.ring = { i, t: now() + (calm() ? 0 : 320) };
   requestDraw();
   // the moth flies over and lands just above the square, then goes back
-  const fs = Math.max(view.s, 28); setTimeout(() => compFly(VW / 2, VH / 2 - fs * 0.5, 900), calm() ? 0 : 330);
+  const fs = Math.max(view.s, 30); setTimeout(() => compFly(VW / 2, VH / 2 - fs * 0.5, 900), calm() ? 0 : 330);
 }
-$('find').addEventListener('click', findNext);
-$('fit').addEventListener('click', () => {
-  if (!G) return; const b = fitBox(), s = Math.max(1, b.s);
-  centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true);
+// a free count on Find, or its price once today's free ones are used
+function findUI() {
+  const n = $('findn'); if (!n || !G) return;
+  const id = pid(); if (!id) { n.textContent = ''; return; }
+  const c = eco.findCost(id), avail = eco.availableFinds(id);
+  n.className = 'cnt' + (c.via === 'dust' ? ' cost' : '');
+  n.innerHTML = c.via === 'dust' ? `${ICON('dust')}${c.dust}` : String(avail);
+  $('find').setAttribute('aria-label', c.via === 'dust' ? `Find, costs ${c.dust} Moondust` : `Find, ${avail} free left today`);
+  if ($('power').classList.contains('on')) powerUI();
+}
+// Lantern and Wand sit behind the + on Find, or a long press on Find
+function powerUI() {
+  const id = pid(), w = id ? eco.wallet(id) : { dust: 0 }, k = G.sel + 1, wc = TM_ECO.wandCost(patchCount(G.sel)), fc = id ? eco.findCost(id) : { via: 'free' };
+  const price = (n) => `<em>${ICON('dust')}${n}</em>`;
+  const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
+  $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
+    ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
+    ${row('lantern', 'lantern', 'Lantern', `Lights up every ${k}`, price(ER.lantern), w.dust < ER.lantern)}
+    ${row('wand', 'wand', 'Wand', `Paints every ${k} left`, price(wc), w.dust < wc)}`;
+}
+function openPower() {
+  if (!G || G.left === 0) return;
+  sound.unlock(); powerUI();
+  $('power').classList.add('on'); $('pveil').classList.add('on'); $('more').setAttribute('aria-expanded', 'true');
+}
+function closePower() { $('power').classList.remove('on'); $('pveil').classList.remove('on'); $('more').setAttribute('aria-expanded', 'false'); }
+$('more').addEventListener('click', () => ($('power').classList.contains('on') ? closePower() : openPower()));
+$('pveil').addEventListener('pointerdown', (e) => { e.preventDefault(); closePower(); });
+$('power').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pw]'); if (!b) return;
+  const what = b.dataset.pw; closePower();
+  if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else wand();
 });
-$('back').addEventListener('click', () => { flushSave(); go(''); });
-// Lantern and Wand
-function closeTools() { $('toolpop').classList.remove('on'); $('tools').setAttribute('aria-expanded', 'false'); }
-function toolsUI() {
-  const id = pid(), d = id ? eco.wallet(id).dust : 0;
-  $('t-lantern').classList.toggle('short', d < ER.lantern); $('t-wand').classList.toggle('short', d < ER.wand);
+// Find: a tap finds, holding it opens the power-ups
+(() => {
+  const f = $('find'); let held = 0, fired = false;
+  f.addEventListener('pointerdown', () => { fired = false; clearTimeout(held); held = setTimeout(() => { fired = true; openPower(); }, 420); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => f.addEventListener(ev, () => clearTimeout(held)));
+  f.addEventListener('click', (e) => { if (fired) { e.preventDefault(); fired = false; return; } findNext(); });
+  f.addEventListener('contextmenu', (e) => e.preventDefault());
+})();
+function spendDust(cost, what) {
+  const id = pid(); if (!G || G.left === 0 || !id) return false;
+  if (!eco.spend(id, cost)) { toast(`The ${what} costs ${cost} Moondust here. You earn it by colouring.`); return false; }
+  earnFx(-cost); return true;
 }
-$('tools').addEventListener('click', (e) => {
-  e.stopPropagation();
-  const on = !$('toolpop').classList.contains('on');
-  if (on) { toolsUI(); $('toolpop').classList.add('on'); $('tools').setAttribute('aria-expanded', 'true'); } else closeTools();
-});
-document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#toolpop, #tools')) closeTools(); });
-function useTool(cost, act) {
-  const id = pid(); closeTools();
-  if (!G || G.left === 0 || !id) return;
-  if (eco.wallet(id).dust < cost) { toast(`That needs ${cost} Moondust. You earn it by colouring.`); return; }
-  if (act() === false) return;
-  eco.spend(id, cost); earnFx(-cost);
+// Lantern: zooms out and lights up every square left in this colour. They earn nothing when painted.
+function lantern() {
+  if (!spendDust(ER.lantern, 'Lantern')) return;
+  sound.unlock();
+  for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === G.sel && !G.filled[i]) G.helped[i] = 1;
+  scheduleSave(); zoomFit();
+  G.lantern = { t: now() + (calm() ? 0 : 320), k: G.sel };
+  toast(`Every ${G.sel + 1} is glowing`, 2400); requestDraw();
 }
-$('t-lantern').addEventListener('click', () => useTool(ER.lantern, () => { sound.unlock(); G.lantern = { t: now(), k: G.sel }; requestDraw(); }));
-$('t-wand').addEventListener('click', () => useTool(ER.wand, () => {
-  if (view.s < numScale()) { toast('Zoom in until you can see the numbers, then use the Wand.'); return false; }
-  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s, vis = [];
-  const x0 = Math.max(0, Math.floor(-view.ox / view.s)), x1 = Math.min(W, Math.ceil((VW - view.ox) / view.s));
-  const y0 = Math.max(0, Math.floor(-view.oy / view.s)), y1 = Math.min(G.pic.h, Math.ceil((VH - view.oy) / view.s));
-  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (matches(i)) vis.push(i); }
-  if (!vis.length) { toast('No squares of this colour on screen. Try Find first.'); return false; }
-  vis.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+// Wand: paints every square left in this colour. 5 Moondust plus 1 for each patch it saves you tapping.
+function wand() {
+  const k = G.sel, cost = TM_ECO.wandCost(patchCount(k));
+  if (!spendDust(cost, 'Wand')) return;
   sound.unlock(); strokeN = 0;
-  vis.slice(0, ER.wandMax).forEach((i) => fillCell(i));
+  const W = G.pic.w, cx = (VW / 2 - view.ox) / view.s, cy = (VH / 2 - view.oy) / view.s, list = [];
+  for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k && !G.filled[i]) list.push(i);
+  // nearest first, so the paint spreads out from the middle of the screen
+  list.sort((a, b) => Math.hypot(a % W - cx, ((a / W) | 0) - cy) - Math.hypot(b % W - cx, ((b / W) | 0) - cy));
+  list.forEach((i) => { G.helped[i] = 1; });
+  G.flooding = true; list.forEach((i) => fillCell(i, list.length < 400)); G.flooding = false;
   afterFill();
-}));
-// quick sound switch beside settings, so a parent can hush it mid-picture
-function muteUI() { const b = $('mute'); b.innerHTML = ICON(settings.sound ? 'sound' : 'mute'); b.setAttribute('aria-pressed', !settings.sound); b.setAttribute('aria-label', settings.sound ? 'Sound on' : 'Sound off'); }
-$('mute').addEventListener('click', () => { settings.sound = !settings.sound; saveSettings(); muteUI(); if (settings.sound) sound.unlock(); toast(settings.sound ? 'Sound on' : 'Sound off'); });
-muteUI();
+}
+function zoomFit() { if (G) moveTo(fitBox(), true); }
+$('fit').addEventListener('click', zoomFit);
+$('back').addEventListener('click', () => { flushSave(); go(''); });
 
 // ============================================================ drawing
 let rafId = 0;
@@ -802,9 +948,9 @@ function glyph(num, px, style) {
   const x = g.getContext('2d'); if (!x) return g;
   if (!glyphFont) { const f = getComputedStyle(document.body).fontFamily || ''; glyphFont = f && !f.includes('var(') ? f : 'ui-rounded,"SF Pro Rounded",system-ui,-apple-system,"Segoe UI",sans-serif'; }
   x.textAlign = 'center'; x.textBaseline = 'middle';
-  // like the popular apps: the chosen number bold and near black, the rest light and mid grey
-  if (style === 'hl') { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#141218'; }
-  else { x.font = `500 ${px}px ${glyphFont}`; x.fillStyle = '#807d86'; }
+  // the chosen number in deep violet on its tint, the rest in soft ink
+  if (style === 'hl') { x.font = `900 ${px}px ${glyphFont}`; x.fillStyle = '#4a2fd6'; }
+  else { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#625a6d'; }
   x.fillText(String(num), size / 2, size / 2 + px * 0.04);
   glyphCache.set(key, g); return g;
 }
@@ -817,7 +963,7 @@ function draw() {
     ['s', 'ox', 'oy'].forEach((p) => (view[p] = G.cam.from[p] + (G.cam.to[p] - G.cam.from[p]) * e));
     if (k >= 1) { G.cam = null; clampView(); } else more = true;
   }
-  if (G.replay) more = stepReplay(t) || more;
+  $('play').classList.toggle('zoomed', zoomedIn());
   compPlace();
   const { pic } = G, s = view.s, W = pic.w, H = pic.h;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -825,9 +971,10 @@ function draw() {
   ctx.fillRect(0, 0, VW, VH);
   const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
   const pw = W * s, ph = H * s;
-  // paper card
+  // white mat round the picture
+  const mat = clamp(s * 1.2, 4, 10);
   ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-  ctx.fillStyle = '#ffffff'; roundRect(ox - 8, oy - 8, pw + 16, ph + 16, 12); ctx.fill(); ctx.restore();
+  ctx.fillStyle = '#ffffff'; roundRect(ox - mat, oy - mat, pw + mat * 2, ph + mat * 2, 12); ctx.fill(); ctx.restore();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(G.art, ox, oy, pw, ph);
   // visible range
@@ -846,66 +993,39 @@ function draw() {
     }
     if (G.anims.length) more = true;
   }
-  // grid lines
-  if (s >= 7 && G.gridA > 0) {
-    ctx.globalAlpha = G.gridA;
-    // hairlines only round unpainted tiles; painted colour reads as one flat area, as in the popular apps
-    ctx.strokeStyle = 'rgba(40,36,48,.11)'; ctx.lineWidth = 1 / dpr; ctx.beginPath();
-    const snap = (v) => Math.round(v * dpr) / dpr + 0.5 / dpr, un = (x, y) => x >= 0 && y >= 0 && x < W && y < H && !G.filled[y * W + x] && pic.cells[y * W + x] >= 0;
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const a = un(x, y), l = un(x - 1, y), u = un(x, y - 1);
-      if (a || l) { const X = snap(ox + x * s); ctx.moveTo(X, oy + y * s); ctx.lineTo(X, oy + (y + 1) * s); }
-      if (a || u) { const Y = snap(oy + y * s); ctx.moveTo(ox + x * s, Y); ctx.lineTo(ox + (x + 1) * s, Y); }
+  if (G.left > 0) {
+    // the squares of the chosen number get a violet tint
+    ctx.fillStyle = '#dcd4ff';
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) ctx.fillRect(ox + x * s - 0.25, oy + y * s - 0.25, s + 0.5, s + 0.5); }
+  }
+  // the Lantern: every square left in its colour pulses violet for a few seconds
+  if (G.lantern) {
+    const L = G.lantern, k = (t - L.t) / 2800;
+    if (k >= 1 || L.k !== G.sel || G.remain[L.k] === 0) G.lantern = null;
+    else {
+      if (k >= 0) {
+        ctx.fillStyle = `rgba(91,61,240,${clamp(0.55 + 0.45 * Math.sin((t - L.t) / 160), 0, 1)})`;
+        for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === L.k) ctx.fillRect(ox + x * s - 0.5, oy + y * s - 0.5, s + 1, s + 1); }
+      }
+      more = true;
     }
+  }
+  // a fine outline round each square still to paint; painted colour reads as one flat area
+  if (s >= numScale() && G.gridA > 0) {
+    ctx.globalAlpha = G.gridA; ctx.strokeStyle = 'rgba(42,36,51,.07)'; ctx.lineWidth = 1; ctx.beginPath();
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.rect(ox + x * s + 0.5, oy + y * s + 0.5, s - 1, s - 1); }
     ctx.stroke(); ctx.globalAlpha = 1;
   }
-  if (G.left > 0 && !G.replay) {
-    // highlight cells of the selected number
-    const hl = [];
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) hl.push(i); }
-    // soft shade on the cells of the selected number, like most pixel colour-by-number apps
-    ctx.fillStyle = 'rgba(16,12,24,.22)';
-    for (const i of hl) ctx.fillRect(ox + (i % W) * s, oy + ((i / W) | 0) * s, s, s);
+  if (G.left > 0) {
     // numbers
     if (s >= numScale()) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
-        const two = k >= 9, f = settings.big ? (two ? 0.64 : 0.78) : (two ? 0.52 : 0.64);
-        const px = Math.round(Math.min(s * f, 30) * dpr) / dpr;
+        const px = Math.round(clamp(Math.round(s * (settings.big ? 0.62 : 0.52)), 12, settings.big ? 24 : 20) * dpr) / dpr;
         const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
         const sz = g.width / dpr;
         ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
       }
-    }
-  }
-  if (G.lantern) {
-    const L = G.lantern, k = (t - L.t) / 10000;
-    if (k >= 1 || L.k !== G.sel || G.remain[L.k] === 0) G.lantern = null;
-    else {
-      const pulse = 0.55 + 0.45 * Math.sin((t - L.t) / 180);
-      ctx.lineWidth = Math.max(2, Math.min(4, s * 0.18)); ctx.strokeStyle = `rgba(255,194,61,${0.5 + 0.5 * pulse})`;
-      const off = [];
-      for (let i = 0; i < pic.cells.length; i++) {
-        if (G.filled[i] || pic.cells[i] !== L.k) continue;
-        const x = i % W, y = (i / W) | 0;
-        if (x >= x0 && x < x1 && y >= y0 && y < y1) { const r = Math.max(s * 0.5, 6); ctx.beginPath(); ctx.arc(ox + (x + 0.5) * s, oy + (y + 0.5) * s, r + 3 * pulse, 0, 7); ctx.stroke(); }
-        else off.push(i);
-      }
-      // up to four arrows at the edge, pointing to squares off screen
-      const cx = VW / 2, cy = VH / 2, dirs = [];
-      off.map((i) => { const px = ox + (i % W + 0.5) * s, py = oy + (((i / W) | 0) + 0.5) * s; return { a: Math.atan2(py - cy, px - cx), d: Math.hypot(px - cx, py - cy) }; })
-        .sort((p, q) => p.d - q.d).forEach((o) => { if (dirs.length < 4 && dirs.every((a) => Math.abs(Math.atan2(Math.sin(a - o.a), Math.cos(a - o.a))) > 0.7)) dirs.push(o.a); });
-      ctx.fillStyle = '#ffc23d'; ctx.strokeStyle = 'rgba(42,36,51,.5)'; ctx.lineWidth = 2;
-      for (const a of dirs) {
-        // place each arrow on the screen's edge, in the direction of the squares
-        const hw = VW / 2 - 30, hh = VH / 2 - 30, c = Math.cos(a), sn = Math.sin(a);
-        const k2 = Math.min(Math.abs(c) > 1e-6 ? hw / Math.abs(c) : 1e9, Math.abs(sn) > 1e-6 ? hh / Math.abs(sn) : 1e9);
-        const px = cx + c * k2, py = cy + sn * k2, bob = 4 * Math.sin((t - G.lantern.t) / 160);
-        ctx.save(); ctx.translate(px, py); ctx.rotate(a); ctx.translate(bob, 0);
-        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(-10, -15); ctx.lineTo(-4, 0); ctx.lineTo(-10, 15); ctx.closePath();
-        ctx.lineWidth = 4; ctx.strokeStyle = '#ffffff'; ctx.stroke(); ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(42,36,51,.6)'; ctx.stroke(); ctx.restore();
-      }
-      more = true;
     }
   }
   // sparkles over freshly painted cells
@@ -936,19 +1056,19 @@ function draw() {
   // hold-to-fill ring
   if (G.hold && G.hold.show) {
     const k = clamp((t - G.hold.t - 150) / 300, 0, 1);
-    ctx.strokeStyle = '#2f6bff'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.strokeStyle = '#5b3df0'; ctx.lineWidth = 5; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.arc(G.hold.x, G.hold.y, 34, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
     if (k < 1) more = true;
   }
   // find ring
   if (G.ring) {
-    const k = (t - G.ring.t) / 1100;
-    if (k < 1) {
+    // a violet frame pulses round the square Find chose
+    const k = (t - G.ring.t) / 1800;
+    if (k < 1 && !G.filled[G.ring.i]) {
       if (k >= 0) {
-        const cx = ox + (G.ring.i % W + 0.5) * s, cy = oy + (((G.ring.i / W) | 0) + 0.5) * s;
-        const r = s * 0.7 + 26 * (1 - ((k * 2) % 1));
-        ctx.strokeStyle = 'rgba(47,107,255,' + (0.9 - 0.5 * ((k * 2) % 1)) + ')'; ctx.lineWidth = 4;
-        ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+        const x0r = ox + (G.ring.i % W) * s, y0r = oy + ((G.ring.i / W) | 0) * s, pu = 1 + 0.12 * Math.sin(k * Math.PI * 6);
+        ctx.globalAlpha = 1 - Math.max(0, k - 0.8) * 5; ctx.strokeStyle = '#5b3df0'; ctx.lineWidth = 4;
+        roundRect(x0r - 7 * pu, y0r - 7 * pu, s + 14 * pu, s + 14 * pu, 12); ctx.stroke(); ctx.globalAlpha = 1;
       }
       more = true;
     } else G.ring = null;
@@ -978,6 +1098,7 @@ function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.a
 // ============================================================ input
 const ptrs = new Map();
 let mode = null; // 'paint' | 'pending' | 'pan' | 'pinch'
+let lastTwoTap = 0;
 let gest = null;
 const local = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 const cellAt = (x, y) => {
@@ -1013,23 +1134,32 @@ function startPinch() {
   cancelHold();
   const [a, b] = [...ptrs.values()];
   mode = 'pinch';
-  gest = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s0: view.s, ox0: view.ox, oy0: view.oy };
+  gest = { d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s0: view.s, ox0: view.ox, oy0: view.oy, t0: now() };
 }
 cv.addEventListener('pointerdown', (e) => {
   if (!G) return;
-  if (G.replay) { e.preventDefault(); G.replay.t = -1e9; requestDraw(); return; } // a tap skips to the end of the replay
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = local(e); ptrs.set(e.pointerId, p);
   G.cam = null;
-  if (ptrs.size === 2) { G.brush = null; if ((mode === 'paint' && gest.n) || mode === 'bucket') afterFill(); startPinch(); return; }
+  if (ptrs.size === 2) { G.brush = null; if (mode === 'paint' && gest.n) afterFill(); startPinch(); return; }
   if (ptrs.size > 2) return;
   strokeN = 0;
   const i = cellAt(p.x, p.y);
-  if (bucketOn && G.left > 0 && matches(i)) {
-    mode = 'bucket'; strokeN = 0; floodFrom(i, 1e6); gest = {}; requestDraw(); return;
+  // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
+  if (fillOn() && G.left > 0 && view.s >= numScale() && e.button !== 2) {
+    mode = 'pending'; gest = { start: p, last: p, i };
+    gest.holdT = setTimeout(() => {
+      if (mode !== 'pending' || !G) return;
+      gest.holdT = 0; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
+      if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
+      toast(`Painting ${G.sel + 1}s: drag over them`, 1800);
+      if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
+      requestDraw();
+    }, 380);
+    return;
   }
-  if (G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+  if (!fillOn() && G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
     mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
     if (matches(i) && fillCell(i)) gest.n++;
     updateProgressUI(); requestDraw();
@@ -1058,7 +1188,7 @@ cv.addEventListener('pointermove', (e) => {
     if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } requestDraw();
     gest.last = p;
   } else if (mode === 'pending') {
-    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { mode = 'pan'; gest.last = p; }
+    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { cancelHold(); mode = 'pan'; gest.last = p; }
   } else if (mode === 'pan') {
     view.ox += p.x - gest.last.x; view.oy += p.y - gest.last.y; gest.last = p; clampView(); requestDraw();
   }
@@ -1068,23 +1198,27 @@ function endPointer(e, cancelled) {
   ptrs.delete(e.pointerId);
   if (!cancelled) sound.unlock();
   if (mode === 'pinch') {
-    if (ptrs.size === 1) { const p = [...ptrs.values()][0]; mode = 'pan'; gest = { last: p, start: p }; }
+    // a quick two-finger tap, twice, zooms out to the whole picture
+    if (!gest.tapped && now() - gest.t0 < 260 && Math.abs(view.s / gest.s0 - 1) < 0.08) {
+      gest.tapped = true;
+      if (now() - lastTwoTap < 400) { lastTwoTap = 0; zoomFit(); } else lastTwoTap = now();
+    }
+    if (ptrs.size === 1) { const p = [...ptrs.values()][0]; mode = 'pan'; gest = { last: p, start: p, tapped: true }; }
     else if (!ptrs.size) mode = null;
     return;
   }
   if (ptrs.size) return;
-  if (mode === 'bucket') afterFill();
-  else if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
-  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < numScale() && !bucketOn) {
+  if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < numScale()) {
     // numbers are hidden this far out, so a tap zooms in on that spot instead of guessing a square
-    const p = gest.start, s = numScale() * 1.5;
+    const p = gest.start, s = Math.min(maxScale(), Math.max(32, numScale() * 1.5));
     const wx = (p.x - view.ox) / view.s, wy = (p.y - view.oy) / view.s;
     if (calm()) { zoomAt(s, p.x, p.y); }
     else { G.cam = { from: { ...view }, to: { s, ox: p.x - wx * s, oy: p.y - wy * s }, t: now(), dur: 280 }; requestDraw(); }
   }
   else if (mode === 'pending' && !cancelled && G.left > 0) {
     const p = gest.start, i = snapCell(p.x, p.y);
-    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (bucketOn) floodFrom(i, 1e6); else fillCell(i); afterFill(); }
+    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) floodFrom(i); else fillCell(i); afterFill(); }
     else {
       const c = gest.i;
       if (c >= 0 && !G.filled[c] && G.pic.cells[c] >= 0) { G.nope = { i: c, t: now() }; wiggle(G.pic.cells[c]); sound.nope(); requestDraw(); }
@@ -1114,7 +1248,7 @@ else addEventListener('resize', () => G && resize());
 // ============================================================ hidden moth
 function mothFound() {
   const id = pid(); if (!id) return;
-  const r = eco.onMoth(id, G.pic.id, G.pic.tier);
+  const r = eco.onMoth(id, G.pic.id, G.pic.tier, !G.helped[G.moth]);
   if (!r.card && !r.dust) return;
   const i = G.moth, x = view.ox + (i % G.pic.w + 0.5) * view.s, y = view.oy + (((i / G.pic.w) | 0) + 0.5) * view.s;
   if (!calm()) {
@@ -1128,64 +1262,122 @@ function mothFound() {
   jarUI();
 }
 
-// ============================================================ completion, replay, confetti
+// ============================================================ finishing, the finished screen and the gallery viewer
 function complete() {
-  G.done = true; flushSave(); updateSwatches(false); updateProgressUI();
+  G.done = true; flushSave(); updateSwatches(false); updateProgressUI(); closePower();
   const id = pid();
-  G.payout = id ? eco.onPictureDone(id, G.pic.id, G.pic.user ? 4 : G.pic.tier, G.daily) : null;
+  const share = ownShare(null);
+  G.payout = id ? eco.onPictureDone(id, G.pic.id, G.pic.user ? 4 : G.pic.tier, G.daily, share) : null;
+  if (G.payout) G.payout.helped = Math.round(100 * (1 - share));
   jarUI();
   sound.fanfare();
-  { const b = fitBox(), s = Math.max(1, b.s); centreOn(G.pic.w / 2 - 0.5 + (VW - b.w) / 2 / s, G.pic.h / 2 - 0.5 + (VH - b.h) / 2 / s, s, true); }
-  G.gridFade = now(); requestDraw();
-  if (calm()) { setTimeout(() => { if (G && G.done && $('play').classList.contains('on')) finishSheet(true); }, 300); return; }
-  confetti(G.pic.colors); setTimeout(compHop, 350);
-  // then the whole picture paints itself again, start to finish, before the finished sheet
+  zoomFit(); G.gridFade = now(); requestDraw();
+  if (!calm()) { confetti(G.pic.colors); setTimeout(compHop, 350); }
   const pic = G.pic;
-  setTimeout(() => { if (G && G.pic === pic && G.done && $('play').classList.contains('on') && !$('veil').classList.contains('on')) startReplay(true); }, 1100);
+  setTimeout(() => { if (G && G.pic === pic && G.done && $('play').classList.contains('on')) showFinish(true); }, calm() ? 300 : 1300);
+}
+// a picture drawn square by square into a canvas: greys first, then the colours in the order they were painted
+function artCanvas(pic, scale) {
+  const c = document.createElement('canvas'); c.width = pic.w * scale; c.height = pic.h * scale;
+  c.style.aspectRatio = `${pic.w} / ${pic.h}`;
+  const x = c.getContext('2d'); if (x) { x.imageSmoothingEnabled = false; x.drawImage(thumb(pic, allCells(pic)), 0, 0, c.width, c.height); }
+  return c;
+}
+function replayInto(c, pic, order, done) {
+  const x = c.getContext('2d'); if (!x || c._replay) return;
+  const sc = c.width / pic.w, greys = pic.colors.map(grey), seq = order.length ? order : allCells(pic).filter((i) => pic.cells[i] >= 0);
+  for (let i = 0; i < pic.cells.length; i++) { const k = pic.cells[i]; if (k < 0) continue; x.fillStyle = greys[k]; x.fillRect((i % pic.w) * sc, ((i / pic.w) | 0) * sc, sc, sc); }
+  const t0 = now(), dur = calm() ? 1 : 3000; let k0 = 0; c._replay = true;
+  const step = () => {
+    const upto = Math.min(seq.length, Math.ceil(((now() - t0) / dur) * seq.length));
+    for (; k0 < upto; k0++) { const i = seq[k0]; x.fillStyle = pic.colors[pic.cells[i]]; x.fillRect((i % pic.w) * sc, ((i / pic.w) | 0) * sc, sc, sc); }
+    if (k0 < seq.length && c.isConnected) requestAnimationFrame(step); else { c._replay = false; done && done(); }
+  };
+  requestAnimationFrame(step);
+}
+// Save: the share sheet where there is one (Save Image on iPhone), otherwise a download
+async function savePicture(pic, shareOnly) {
+  const url = finishedPNG(pic); if (!url) return;
+  const name = `${pic.name.replace(/[^\w -]/g, '')}.png`;
+  try {
+    const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: pic.name }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  if (shareOnly && navigator.share) { try { await navigator.share({ title: pic.name, text: `I coloured ${pic.name} in Tilemoth` }); } catch (e) {} return; }
+  const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 function finishedPNG(pic) {
   const S = Math.max(8, Math.min(24, Math.floor(720 / Math.max(pic.w, pic.h))));
-  const c = document.createElement('canvas'); c.width = pic.w * S; c.height = pic.h * S;
-  const x = c.getContext('2d'); if (!x) return '';
-  x.imageSmoothingEnabled = false;
-  const t = thumb(pic, [...Array(pic.cells.length).keys()]);
-  x.drawImage(t, 0, 0, c.width, c.height);
-  try { return c.toDataURL('image/png'); } catch (e) { return ''; }
+  try { return artCanvas(pic, S).toDataURL('image/png'); } catch (e) { return ''; }
 }
 function nextPicture() {
   const i = PICS.indexOf(G.pic);
   for (let d = 1; d <= PICS.length; d++) { const p = PICS[(i + d) % PICS.length]; if (!loadProgress(p).done) return p; }
   return null;
 }
-function finishSheet(fresh) {
-  const pic = G.pic, nx = nextPicture(), url = finishedPNG(pic);
-  openSheet(`
-    <img class="moth" src="${pid() ? mothURL(eco.wallet(pid()).comp, 8) : spriteURL('moth', 8)}" alt="">
-    <h3>${fresh ? 'You finished ' : ''}${esc(pic.name)}${fresh ? '!' : ''}</h3>
-    ${fresh && G.payout && (G.payout.finish || G.payout.daily) ? `<p class="earned">${ICON('dust')}+${G.payout.finish + G.payout.daily} Moondust${G.payout.daily ? ' (with today’s bonus)' : ''}</p>` : ''}
-    ${url ? `<img class="done-art" src="${url}" alt="${esc(pic.name)}, finished">
-    <p class="hint">Press and hold the picture to save it.</p>` : ''}
-    ${nx ? `<button class="btn pri" id="d-next">Next: ${esc(nx.name)} ${ICON('next')}</button>` : ''}
-    <div class="row2"><button class="btn" id="d-replay">${ICON('replay')}Replay</button><button class="btn" id="d-home">${ICON('grid')}Pictures</button></div>
-    <button class="btn" id="d-again">Colour it again</button>
-  `, (s) => {
-    if (nx) s.querySelector('#d-next').addEventListener('click', () => { closeSheet(); go(nx.id); });
-    s.querySelector('#d-home').addEventListener('click', () => { closeSheet(); go(''); });
-    s.querySelector('#d-replay').addEventListener('click', () => { closeSheet(); startReplay(); });
-    armed(s.querySelector('#d-again'), 'Tap again to start over', () => { closeSheet(); store.del(pkey(pic.id)); openPicture(pic.id, true); flushSave(); });
-  });
+function showFinish(fresh) {
+  const pic = G.pic, nx = nextPicture(), pay0 = fresh && G.payout, earned = pay0 ? pay0.finish + pay0.daily : 0;
+  const el = $('done');
+  el.innerHTML = `<button class="x" id="d-x" aria-label="Back to pictures">${ICON('close')}</button>
+    <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1>
+    <div class="mat"><img class="mo-on" src="${pid() ? mothURL(eco.wallet(pid()).comp, 6) : spriteURL('moth', 6)}" alt=""></div>
+    <div class="pills">${earned ? `<span class="dpill">${ICON('dust')}+${earned} Moondust</span>` : ''}<span>${paintable(pic).toLocaleString()} squares</span></div>
+    ${pay0 && pay0.helped ? `<p class="helped">${pay0.helped >= 100 ? 'Painted with power-ups, so no Moondust this time' : `${pay0.helped}% painted with power-ups, so it earned a bit less`}</p>` : ''}
+    ${pay0 && pay0.daily ? '<p class="helped">With today’s picture bonus</p>' : ''}
+    <div class="dbtns">
+      ${nx ? `<button class="btn pri" id="d-next"><span>Next: ${esc(nx.name)}</span>${ICON('next')}</button>` : `<button class="btn pri c" id="d-home">${ICON('grid')}All pictures</button>`}
+      <div class="row2"><button class="btn" id="d-save">${ICON('save')}Save picture</button><button class="btn" id="d-replay">${ICON('replay')}Watch replay</button></div>
+    </div>`;
+  const art = artCanvas(pic, Math.max(2, Math.ceil(600 / Math.max(pic.w, pic.h))));
+  el.querySelector('.mat').prepend(art);
+  show('done');
+  el.querySelector('#d-x').addEventListener('click', () => go(''));
+  if (nx) el.querySelector('#d-next').addEventListener('click', () => go(nx.id)); else el.querySelector('#d-home').addEventListener('click', () => go(''));
+  el.querySelector('#d-save').addEventListener('click', () => savePicture(pic));
+  const rb = el.querySelector('#d-replay'), order = G.order.slice();
+  const replay = () => { rb.innerHTML = `${ICON('replay')}Replaying…`; replayInto(art, pic, order, () => { rb.innerHTML = `${ICON('replay')}Watch replay`; }); };
+  rb.addEventListener('click', replay);
+  if (fresh && !calm()) replay();
 }
-function startReplay(fresh) {
-  G.filled.fill(0); rebuildArt(); fitView(); G.gridA = 0; G.brush = null; G.sparks = [];
-  G.replay = { t: now(), k: 0, fresh: !!fresh }; requestDraw();
+// the gallery viewer: one finished picture at a time, swipe for the next
+const viewer = { list: [], i: 0 };
+function openViewer(id) {
+  const box = $('galw'); viewer.list = box._list && box._list.includes(id) ? box._list.slice() : [id]; viewer.when = box._when || (() => '');
+  viewer.i = Math.max(0, viewer.list.indexOf(id)); renderViewer(); show('view');
 }
-function stepReplay(t) {
-  const n = G.order.length, dur = calm() ? 1 : 3000;
-  const target = Math.min(n, Math.ceil(((t - G.replay.t) / dur) * n));
-  while (G.replay.k < target) { const i = G.order[G.replay.k++]; G.filled[i] = 1; paintArtCell(i, true); }
-  if (G.replay.k >= n) { const fresh = G.replay.fresh; G.replay = null; setTimeout(() => G && !$('veil').classList.contains('on') && finishSheet(fresh), 500); return false; }
-  return true;
+function renderViewer() {
+  const el = $('view'), id = viewer.list[viewer.i], pic = picById(id); if (!pic) { show('home'); return; }
+  const w = pid() ? eco.wallet(pid()) : { cards: [] }, n = viewer.list.length, when = viewer.when(id);
+  el.innerHTML = `<button class="x" id="v-x" aria-label="Close">${ICON('close')}</button><div class="vtop">${viewer.i + 1} of ${n}</div>
+    <div class="vtrack" id="v-track"><div class="vbox"><div></div></div></div>
+    ${n > 1 ? `<div class="dots" aria-hidden="true">${viewer.list.map((_, j) => `<i class="${j === viewer.i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
+    <div class="vinfo"><h2>${esc(pic.name)}</h2><p>Finished ${when ? (/^(Today|Yesterday)$/.test(when) ? when.toLowerCase() : 'on ' + when) : ''} · ${pic.colors.length} colours · ${paintable(pic).toLocaleString()} squares</p>
+      ${w.cards.includes(id) ? `<span class="mtag"><img src="${mothURL('classic', 3)}" alt="">You found the hidden moth</span>` : ''}</div>
+    <div class="vbtns"><button class="btn pri" id="v-replay">${ICON('replay')}Watch replay</button>
+      <div class="row2"><button class="btn" id="v-save">${ICON('save')}Save to Photos</button><button class="btn" id="v-share">${ICON('share')}Share</button></div>
+      <button class="again" id="v-again">Colour it again</button></div>`;
+  const art = artCanvas(pic, Math.max(2, Math.ceil(600 / Math.max(pic.w, pic.h))));
+  el.querySelector('.vbox>div').appendChild(art);
+  el.querySelector('#v-x').addEventListener('click', () => { show('home'); renderHome(); });
+  const rb = el.querySelector('#v-replay');
+  rb.addEventListener('click', () => { rb.innerHTML = `${ICON('replay')}Replaying…`; replayInto(art, pic, loadProgress(pic).order, () => { rb.innerHTML = `${ICON('replay')}Watch replay`; }); });
+  el.querySelector('#v-save').addEventListener('click', () => savePicture(pic));
+  el.querySelector('#v-share').addEventListener('click', () => savePicture(pic, true));
+  armed(el.querySelector('#v-again'), 'Tap again to start it over', () => { store.del(pkey(pic.id)); go(pic.id); });
+  // swipe sideways for the next or previous picture
+  const tr = el.querySelector('#v-track'); let sx = null, dx = 0;
+  tr.addEventListener('pointerdown', (e) => { sx = e.clientX; dx = 0; tr.style.transition = 'none'; });
+  tr.addEventListener('pointermove', (e) => { if (sx == null) return; dx = e.clientX - sx; tr.style.transform = `translateX(${dx}px)`; });
+  const end = () => { if (sx == null) return; sx = null; tr.style.transition = 'transform .2s'; tr.style.transform = '';
+    if (Math.abs(dx) > 60) { const j = viewer.i + (dx < 0 ? 1 : -1); if (j >= 0 && j < n) { viewer.i = j; renderViewer(); } } };
+  tr.addEventListener('pointerup', end); tr.addEventListener('pointercancel', end); tr.addEventListener('pointerleave', end);
 }
+addEventListener('keydown', (e) => {
+  if (!$('view').classList.contains('on')) return;
+  if (e.key === 'Escape') { show('home'); renderHome(); }
+  const j = viewer.i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+  if (j !== viewer.i && j >= 0 && j < viewer.list.length) { viewer.i = j; renderViewer(); }
+});
 function confetti(colors) {
   const fx = $('fx'), x = fx.getContext('2d'); if (!x) return;
   const w = innerWidth, h = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
@@ -1213,33 +1405,34 @@ function confetti(colors) {
 // ============================================================ moths and Moondust sheet
 function shopSheet() {
   const id = pid(); if (!id) { playerSheet(false); return; }
-  const w = eco.wallet(id), wk = w.week.days.length, goal = ER.weekGoal;
-  const totalMoths = BASE.length;
+  const w = eco.wallet(id), goal = ER.weekGoal, left = Math.max(0, goal - w.week.days.length);
+  // this week, Monday first; a tick for each day with some colouring
+  const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  const days = 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = w.week.days.includes(dayKey(t)); return `<span><i class="${on ? 'on' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
+  const perDay = ((player() || {}).gentle ? ER.gentleFinds : ER.freeFinds) + (pay.plus() ? ER.plusFinds : 0);
   const moths = TM_ECO.MOTHS.map((m) => {
     const own = w.moths.includes(m.id), cur = w.comp === m.id;
-    const btn = cur ? '<span class="tag">With you</span>' : own ? `<button class="chip" data-m="${m.id}">Take along</button>`
+    const btn = cur ? '<span class="tag">With you</span>' : own ? `<button class="chip take" data-m="${m.id}">Take along</button>`
       : `<button class="chip ${w.dust < m.price ? 'short' : ''}" data-m="${m.id}" aria-label="Get ${esc(m.name)} for ${m.price} Moondust">${ICON('dust')}${m.price}</button>`;
-    return `<div class="mo ${cur ? 'cur' : ''}"><img src="${mothURL(m.id, 6)}" alt=""><b>${esc(m.name)}</b>${btn}</div>`;
+    return `<div class="mo ${cur ? 'cur' : ''}"><img src="${mothURL(m.id, 4)}" alt=""><b>${esc(m.name)}</b>${btn}</div>`;
   }).join('');
   openSheet(`
-    <img class="moth" src="${mothURL(w.comp, 8)}" alt="">
-    <h3>${ICON('dust')} ${w.dust.toLocaleString()} Moondust</h3>
-    <p>You earn Moondust by colouring. It buys Finds, the Lantern and Wand, and moths to keep you company.</p>
-    <div class="sect">This week</div>
-    <div class="week" aria-label="Coloured on ${wk} of ${goal} days this week">${Array.from({ length: goal }, (_, d) => `<i class="${d < wk ? 'on' : ''}"></i>`).join('')}<span>${w.weekPaid === w.week.n ? 'Weekly goal done' : `Colour on ${goal} days this week for +${ER.weekDust} Moondust`}</span></div>
-    <div class="sect">Finds today</div>
-    <p class="left"><b>${eco.availableFinds(id)} left today.</b> You get ${((player() || {}).gentle ? ER.gentleFinds : ER.freeFinds) + (pay.plus() ? ER.plusFinds : 0)} free each day, and every ${ER.chargeTiles} squares you paint earns another. When you run out, a Find costs 1 Moondust. The last ${ER.lastFree} squares of a colour are always free to find.</p>
-    <div class="sect">Moths</div>
+    <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
+    <div class="dgrid">
+      <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${w.weekPaid === w.week.n ? 'Weekly goal done' : `${left} more day${left === 1 ? '' : 's'}: +${ER.weekDust}`}</div></div>
+      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each<br>Hold Find for power-ups</p></div>
+    </div>
+    <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>
-    <div class="sect">Mothbook</div>
-    <p class="left">Hidden moths found: <b>${w.cards.length}</b> of ${totalMoths}. Every picture hides one moth on a single square. Paint it to find it.</p>
-    <details class="how"><summary>How Moondust is earned</summary><ul>
-      <li>1 for every ${ER.tilesPerDust} new squares</li>
+    <button class="mbook" id="sh-mb" style="margin-top:12px"><img src="${mothURL('classic', 4)}" alt=""><span><b>Mothbook · ${w.cards.length} of ${BASE.length} found</b><small>Every picture hides one moth on a single square</small></span></button>
+    <details class="how"><summary>How Moondust works</summary><ul>
+      <li>1 for every ${ER.effortPerDust} taps that paint</li>
       <li>${ER.colourDust} for finishing a colour of ${ER.colourMin}+ squares</li>
-      <li>Finishing a picture: ${ER.finish.join(', ')} for Warm-up up to Masterpiece</li>
+      <li>Finishing a picture: ${ER.finish.join(', ')} from Quick ones up to Masterpieces</li>
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
-    </ul><p class="left">Moondust can’t be bought. Nothing is random.</p></details>
+      <li>${perDay} free Finds a day, then ${ER.find} each. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
+    </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
     s.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {
       const r = eco.buyMoth(id, b.dataset.m), m = TM_ECO.MOTHS.find((x) => x.id === b.dataset.m);
@@ -1247,7 +1440,7 @@ function shopSheet() {
       if (r.bought) { sound.fanfare(); toast(`${m.name} is coming with you!`); }
       jarUI(); compUI(); shopSheet();
     }));
-  });
+  }, { title: 'Moondust' });
 }
 // Tilemoth Plus: only reachable when payments are switched on
 function plusSheet(reason) {
@@ -1451,7 +1644,7 @@ $('photo').addEventListener('change', () => {
 });
 
 // ============================================================ routing
-function show(id) { ['home', 'play'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }
+function show(id) { ['home', 'play', 'done', 'view'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }
 let navDepth = 0;
 function go(id) {
   if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
