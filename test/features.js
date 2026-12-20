@@ -113,10 +113,13 @@ async function start(storage, W, H) {
   T2.fitView(); const s0 = T2.view.s;
   const unpainted = [...T2.G.pic.cells].findIndex((k, i) => k >= 0 && k !== T2.G.sel);
   tapCell(win, T2, unpainted); await wait(400);
-  ok(s0 < 8 && Math.abs(T2.view.s - s0) < 0.01, `a tap never zooms by itself (${s0.toFixed(1)} -> ${T2.view.s.toFixed(1)})`);
-  ok(!T2.G.filled[unpainted], 'and on squares too small to hit, it paints nothing');
-  T2.centreOn(20, 20, 11, false); await wait(20);
-  const mine = [...T2.G.pic.cells].findIndex((k, i) => k === T2.G.sel && !T2.G.filled[i] && Math.abs(i % T2.G.pic.w - 20) < 6 && Math.abs(((i / T2.G.pic.w) | 0) - 20) < 6);
+  ok(Math.abs(T2.view.s - s0) < 0.01, `a tap never zooms by itself (${s0.toFixed(1)} -> ${T2.view.s.toFixed(1)})`);
+  ok(!T2.G.filled[unpainted], 'a tap on another colour paints nothing');
+  const mine0 = [...T2.G.pic.cells].findIndex((k, i) => k === T2.G.sel && !T2.G.filled[i]);
+  tapCell(win, T2, mine0); await wait(60);
+  ok(T2.G.filled[mine0] && Math.abs(T2.view.s - s0) < 0.01, `zoomed right out (${s0.toFixed(1)}), a tap paints the square under the finger`);
+  const mine = [...T2.G.pic.cells].findIndex((k, i) => k === T2.G.sel && !T2.G.filled[i]);
+  T2.centreOn(mine % T2.G.pic.w, (mine / T2.G.pic.w) | 0, 11, false); await wait(20);
   if (mine >= 0) { tapCell(win, T2, mine); await wait(60); }
   ok(mine >= 0 && T2.G.filled[mine] && Math.abs(T2.view.s - 11) < 0.01, 'with squares big enough to hit but no numbers, a tap paints and stays put');
   ok(!errors.length, 'no errors (daily/new): ' + errors.join(' | '));

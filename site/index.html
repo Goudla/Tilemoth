@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.TM_SW = "sw.js"; window.TM_VERSION = "287b73d423";</script>
+<script>window.TM_SW = "sw.js"; window.TM_VERSION = "5b58e06691";</script>
 <style>
 :root{
   color-scheme:light dark;
@@ -2007,8 +2007,8 @@ function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, big ? 2 : 3);
   const cx = G ? (VW / 2 - view.ox) / view.s : 0, cy = G ? (VH / 2 - view.oy) / view.s : 0, had = VW > 0;
   VW = r.width; VH = r.height;
-  // the picture fits between the top buttons and Fill, so nothing covers it when it's whole
-  const top = $('back').getBoundingClientRect().bottom - r.top + 14, bot = $('bucket').getBoundingClientRect().top - r.top - 16;
+  // the whole picture fits between the top buttons and the colour bar, as wide as the screen allows
+  const top = $('back').getBoundingClientRect().bottom - r.top + 14, bot = $('cbar').getBoundingClientRect().top - r.top - 14;
   AREA = top > 0 && bot - top > 120 ? { x: 12, y: top, w: VW - 24, h: bot - top } : { x: 20, y: 20, w: VW - 40, h: VH - 40 };
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   ctx = cv.getContext('2d');
@@ -2319,8 +2319,6 @@ if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); 
 // Numbers show once a square is big enough for them to read clearly with room round them.
 // Pictures with 10 or more colours have two-digit numbers, so they need bigger squares.
 function numScale() { return (G && G.pic.colors.length > 9 ? 20 : 14) + (settings.big ? 4 : 0); }
-// Below this a square is too small to hit reliably, so a tap does nothing.
-const TAP_SCALE = 8;
 // how big a number is drawn: about half the square tall, and never wider than 70% of it
 const glyphW = new Map();
 function numPx(num, s) {
@@ -2383,7 +2381,7 @@ cv.addEventListener('pointerdown', (e) => {
   strokeN = 0;
   const i = cellAt(p.x, p.y);
   // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
-  if (fillOn() && G.left > 0 && view.s >= TAP_SCALE && e.button !== 2) {
+  if (fillOn() && G.left > 0 && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i };
     gest.holdT = setTimeout(() => {
       if (mode !== 'pending' || !G) return;
@@ -2395,7 +2393,7 @@ cv.addEventListener('pointerdown', (e) => {
     }, 380);
     return;
   }
-  if (!fillOn() && G.left > 0 && view.s >= TAP_SCALE && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+  if (!fillOn() && G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
     mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
     if (matches(i) && fillCell(i)) gest.n++;
     updateProgressUI(); requestDraw();
@@ -2445,12 +2443,8 @@ function endPointer(e, cancelled) {
   }
   if (ptrs.size) return;
   if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
-  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < TAP_SCALE) {
-    // squares this small can't be hit reliably, so a tap paints nothing and only says how to zoom
-    toast('Pinch to zoom in, then tap to paint', 1600);
-  }
   else if (mode === 'pending' && !cancelled && G.left > 0) {
-    // zoomed out, a tap only snaps to a square right under the finger
+    // a tap paints at any zoom; zoomed out it only snaps to a square right under the finger
     const p = gest.start, i = snapCell(p.x, p.y, clamp(view.s, 6, 22));
     if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) floodFrom(i); else fillCell(i); afterFill(); }
     else {
