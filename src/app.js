@@ -406,7 +406,7 @@ function earnFx(n, label) {
   f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
-// the companion moth rests on the colour label, off the picture, flies to whatever Find picks,
+// the companion moth sits in the colour label, so it never covers the picture, flies to whatever Find picks,
 // and hops when a colour is finished.
 const comp = { busy: 0 };
 function compUI() {
@@ -416,7 +416,7 @@ function compUI() {
 }
 function compPerch() {
   const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  return { x: r.left - sr.left + 10, y: r.top - sr.top - 26, ok: true };
+  return { x: r.left - sr.left + 10, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -1030,7 +1030,7 @@ function draw() {
     if (s >= numScale()) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
-        const px = Math.round(clamp(Math.round(s * (settings.big ? 0.62 : 0.52)), 12, settings.big ? 24 : 20) * dpr) / dpr;
+        const px = numPx(k + 1, s);
         const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
         const sz = g.width / dpr;
         ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
@@ -1101,7 +1101,19 @@ function draw() {
 let backdropC = '';
 const backdrop = () => backdropC || (backdropC = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da');
 if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => { backdropC = ''; requestDraw(); }); }
-function numScale() { return settings.big ? 12 : 14; }
+// Numbers show once a square is big enough for them to read clearly with room round them.
+// Pictures with 10 or more colours have two-digit numbers, so they need bigger squares.
+function numScale() { return (G && G.pic.colors.length > 9 ? 20 : 14) + (settings.big ? 4 : 0); }
+// Below this a square is too small to hit reliably, so a tap does nothing.
+const TAP_SCALE = 8;
+// how big a number is drawn: about half the square tall, and never wider than 70% of it
+const glyphW = new Map();
+function numPx(num, s) {
+  const d = String(num).length;
+  if (!glyphW.has(d)) { const c = document.createElement('canvas').getContext('2d'); let w = 0.62 * d; if (c) { c.font = `800 100px ${glyphFont || 'system-ui'}`; const m = c.measureText('8'.repeat(d)).width; if (m > 0) w = m / 100; } glyphW.set(d, w); }
+  const px = Math.min(s * (settings.big ? 0.62 : 0.52), (s * 0.7) / glyphW.get(d), settings.big ? 24 : 20);
+  return Math.round(px * dpr) / dpr;
+}
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // ============================================================ input
@@ -1156,7 +1168,7 @@ cv.addEventListener('pointerdown', (e) => {
   strokeN = 0;
   const i = cellAt(p.x, p.y);
   // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
-  if (fillOn() && G.left > 0 && view.s >= numScale() && e.button !== 2) {
+  if (fillOn() && G.left > 0 && view.s >= TAP_SCALE && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i };
     gest.holdT = setTimeout(() => {
       if (mode !== 'pending' || !G) return;
@@ -1168,7 +1180,7 @@ cv.addEventListener('pointerdown', (e) => {
     }, 380);
     return;
   }
-  if (!fillOn() && G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+  if (!fillOn() && G.left > 0 && view.s >= TAP_SCALE && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
     mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
     if (matches(i) && fillCell(i)) gest.n++;
     updateProgressUI(); requestDraw();
@@ -1218,15 +1230,13 @@ function endPointer(e, cancelled) {
   }
   if (ptrs.size) return;
   if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
-  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < numScale()) {
-    // numbers are hidden this far out, so a tap zooms in on that spot instead of guessing a square
-    const p = gest.start, s = Math.min(maxScale(), Math.max(32, numScale() * 1.5));
-    const wx = (p.x - view.ox) / view.s, wy = (p.y - view.oy) / view.s;
-    if (calm()) { zoomAt(s, p.x, p.y); }
-    else { G.cam = { from: { ...view }, to: { s, ox: p.x - wx * s, oy: p.y - wy * s }, t: now(), dur: 280 }; requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < TAP_SCALE) {
+    // squares this small can't be hit reliably, so a tap paints nothing and only says how to zoom
+    toast('Pinch to zoom in, then tap to paint', 1600);
   }
   else if (mode === 'pending' && !cancelled && G.left > 0) {
-    const p = gest.start, i = snapCell(p.x, p.y);
+    // zoomed out, a tap only snaps to a square right under the finger
+    const p = gest.start, i = snapCell(p.x, p.y, clamp(view.s, 6, 22));
     if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) floodFrom(i); else fillCell(i); afterFill(); }
     else {
       const c = gest.i;

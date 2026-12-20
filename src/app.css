@@ -161,7 +161,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .s.gone{width:0;margin-left:-12px;opacity:0;transform:scale(.2);pointer-events:none}
 .s.wiggle{animation:wig .6s}
 @keyframes wig{0%,100%{transform:none}20%{transform:scale(1.18)}45%{transform:scale(.92)}70%{transform:scale(1.08)}}
-.label{position:absolute;left:0;bottom:82px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px;border-radius:20px;background:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;transition:left .25s,background .2s}
+.label{position:absolute;left:0;bottom:82px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px 9px 52px;border-radius:20px;background:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;transition:left .25s,background .2s}
 .label.msg{background:var(--accent)}
 .zoomed .label{left:54px;max-width:calc(100% - 130px)}
 .zo{left:0;bottom:80px;width:44px;height:44px;--sqb:var(--glass);--sqline:transparent;--sqw:0px;filter:drop-shadow(0 3px 5px rgba(42,36,51,.14));opacity:0;pointer-events:none;transition:opacity .25s}
@@ -323,7 +323,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .jar svg{width:22px;height:22px}
 .jar.bump{animation:bump .5s}
 @keyframes bump{30%{transform:scale(1.18)}}
-.comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:1;opacity:0;transition:opacity .25s;will-change:transform}
+.comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;will-change:transform}
 .comp.on{opacity:1}
 .comp.fly{transition:transform .55s cubic-bezier(.45,0,.3,1),opacity .25s}
 .comp img{display:block;width:36px;height:27px;image-rendering:pixelated;transform-origin:50% 100%}

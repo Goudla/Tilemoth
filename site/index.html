@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.TM_SW = "sw.js"; window.TM_VERSION = "a110c7dc9a";</script>
+<script>window.TM_SW = "sw.js"; window.TM_VERSION = "082211cb40";</script>
 <style>
 :root{
   color-scheme:light dark;
@@ -179,7 +179,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .s.gone{width:0;margin-left:-12px;opacity:0;transform:scale(.2);pointer-events:none}
 .s.wiggle{animation:wig .6s}
 @keyframes wig{0%,100%{transform:none}20%{transform:scale(1.18)}45%{transform:scale(.92)}70%{transform:scale(1.08)}}
-.label{position:absolute;left:0;bottom:82px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px;border-radius:20px;background:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;transition:left .25s,background .2s}
+.label{position:absolute;left:0;bottom:82px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px 9px 52px;border-radius:20px;background:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;transition:left .25s,background .2s}
 .label.msg{background:var(--accent)}
 .zoomed .label{left:54px;max-width:calc(100% - 130px)}
 .zo{left:0;bottom:80px;width:44px;height:44px;--sqb:var(--glass);--sqline:transparent;--sqw:0px;filter:drop-shadow(0 3px 5px rgba(42,36,51,.14));opacity:0;pointer-events:none;transition:opacity .25s}
@@ -341,7 +341,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .jar svg{width:22px;height:22px}
 .jar.bump{animation:bump .5s}
 @keyframes bump{30%{transform:scale(1.18)}}
-.comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:1;opacity:0;transition:opacity .25s;will-change:transform}
+.comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;will-change:transform}
 .comp.on{opacity:1}
 .comp.fly{transition:transform .55s cubic-bezier(.45,0,.3,1),opacity .25s}
 .comp img{display:block;width:36px;height:27px;image-rendering:pixelated;transform-origin:50% 100%}
@@ -425,7 +425,6 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 <div id="play" class="screen">
   <div class="stage" id="stage">
     <canvas id="cv" aria-label="Picture to colour"></canvas>
-    <div class="comp" id="comp" aria-hidden="true"><img alt=""></div>
   </div>
   <div class="ptop">
     <button class="glass prog" id="back" aria-label="Back to pictures"><svg class="i"><use href="#i-back"/></svg><svg class="pring" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12"/><circle class="p" id="pring" cx="14" cy="14" r="12" pathLength="100" stroke-dasharray="0 100"/></svg><b id="ppct">0%</b></button>
@@ -442,6 +441,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
     <button class="sq more" id="more" aria-label="Power-ups" aria-expanded="false"><svg class="i"><use href="#i-plus"/></svg></button>
     <div class="cbar" id="cbar"><div class="sw" id="sw" role="toolbar" aria-label="Colours"></div></div>
   </div>
+  <div class="comp" id="comp" aria-hidden="true"><img alt=""></div>
   <div class="pveil" id="pveil"></div>
   <div class="power" id="power" role="menu" aria-label="Power-ups"></div>
 </div>
@@ -1601,7 +1601,7 @@ function earnFx(n, label) {
   f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
-// the companion moth rests on the colour label, off the picture, flies to whatever Find picks,
+// the companion moth sits in the colour label, so it never covers the picture, flies to whatever Find picks,
 // and hops when a colour is finished.
 const comp = { busy: 0 };
 function compUI() {
@@ -1611,7 +1611,7 @@ function compUI() {
 }
 function compPerch() {
   const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  return { x: r.left - sr.left + 10, y: r.top - sr.top - 26, ok: true };
+  return { x: r.left - sr.left + 10, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -2225,7 +2225,7 @@ function draw() {
     if (s >= numScale()) {
       for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
         const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
-        const px = Math.round(clamp(Math.round(s * (settings.big ? 0.62 : 0.52)), 12, settings.big ? 24 : 20) * dpr) / dpr;
+        const px = numPx(k + 1, s);
         const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
         const sz = g.width / dpr;
         ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
@@ -2296,7 +2296,19 @@ function draw() {
 let backdropC = '';
 const backdrop = () => backdropC || (backdropC = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da');
 if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => { backdropC = ''; requestDraw(); }); }
-function numScale() { return settings.big ? 12 : 14; }
+// Numbers show once a square is big enough for them to read clearly with room round them.
+// Pictures with 10 or more colours have two-digit numbers, so they need bigger squares.
+function numScale() { return (G && G.pic.colors.length > 9 ? 20 : 14) + (settings.big ? 4 : 0); }
+// Below this a square is too small to hit reliably, so a tap does nothing.
+const TAP_SCALE = 8;
+// how big a number is drawn: about half the square tall, and never wider than 70% of it
+const glyphW = new Map();
+function numPx(num, s) {
+  const d = String(num).length;
+  if (!glyphW.has(d)) { const c = document.createElement('canvas').getContext('2d'); let w = 0.62 * d; if (c) { c.font = `800 100px ${glyphFont || 'system-ui'}`; const m = c.measureText('8'.repeat(d)).width; if (m > 0) w = m / 100; } glyphW.set(d, w); }
+  const px = Math.min(s * (settings.big ? 0.62 : 0.52), (s * 0.7) / glyphW.get(d), settings.big ? 24 : 20);
+  return Math.round(px * dpr) / dpr;
+}
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 
 // ============================================================ input
@@ -2351,7 +2363,7 @@ cv.addEventListener('pointerdown', (e) => {
   strokeN = 0;
   const i = cellAt(p.x, p.y);
   // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
-  if (fillOn() && G.left > 0 && view.s >= numScale() && e.button !== 2) {
+  if (fillOn() && G.left > 0 && view.s >= TAP_SCALE && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i };
     gest.holdT = setTimeout(() => {
       if (mode !== 'pending' || !G) return;
@@ -2363,7 +2375,7 @@ cv.addEventListener('pointerdown', (e) => {
     }, 380);
     return;
   }
-  if (!fillOn() && G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
+  if (!fillOn() && G.left > 0 && view.s >= TAP_SCALE && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
     mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
     if (matches(i) && fillCell(i)) gest.n++;
     updateProgressUI(); requestDraw();
@@ -2413,15 +2425,13 @@ function endPointer(e, cancelled) {
   }
   if (ptrs.size) return;
   if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
-  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < numScale()) {
-    // numbers are hidden this far out, so a tap zooms in on that spot instead of guessing a square
-    const p = gest.start, s = Math.min(maxScale(), Math.max(32, numScale() * 1.5));
-    const wx = (p.x - view.ox) / view.s, wy = (p.y - view.oy) / view.s;
-    if (calm()) { zoomAt(s, p.x, p.y); }
-    else { G.cam = { from: { ...view }, to: { s, ox: p.x - wx * s, oy: p.y - wy * s }, t: now(), dur: 280 }; requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.left > 0 && view.s < TAP_SCALE) {
+    // squares this small can't be hit reliably, so a tap paints nothing and only says how to zoom
+    toast('Pinch to zoom in, then tap to paint', 1600);
   }
   else if (mode === 'pending' && !cancelled && G.left > 0) {
-    const p = gest.start, i = snapCell(p.x, p.y);
+    // zoomed out, a tap only snaps to a square right under the finger
+    const p = gest.start, i = snapCell(p.x, p.y, clamp(view.s, 6, 22));
     if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) floodFrom(i); else fillCell(i); afterFill(); }
     else {
       const c = gest.i;
