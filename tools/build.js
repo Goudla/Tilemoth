@@ -33,11 +33,12 @@ const site = path.join(ROOT, 'site');
 const statics = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html'];
 // The version is a hash of everything the app ships, so any change makes a new
 // sw.js, which is what tells installed copies that an update is waiting.
-const h = crypto.createHash('sha256').update(html);
+const swSrc = fs.readFileSync(path.join(__dirname, 'sw.template.js'), 'utf8');
+const h = crypto.createHash('sha256').update(html).update(swSrc);
 statics.forEach((f) => h.update(fs.readFileSync(path.join(site, f))));
 const version = h.digest('hex').slice(0, 10);
 fs.writeFileSync(path.join(site, 'index.html'), html.split('__VERSION__').join(version));
-const sw = fs.readFileSync(path.join(__dirname, 'sw.template.js'), 'utf8')
+const sw = swSrc
   .replace('__VERSION__', version)
   .replace('__ASSETS__', JSON.stringify(['./', ...statics]));
 fs.writeFileSync(path.join(site, 'sw.js'), sw);
