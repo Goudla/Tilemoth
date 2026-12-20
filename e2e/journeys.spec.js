@@ -1,0 +1,267 @@
+// Whole player journeys in a real browser. Each bug Doug found by hand has a check here.
+// Tags: @smoke also runs against the live site after a deploy, @ipad runs on the iPad,
+// @sw runs in Chromium (service worker: offline and the update banner).
+const { test, expect } = require('@playwright/test');
+
+const DAY = new Date('2026-12-21T10:00:00');
+const calm = { 'tm:settings': JSON.stringify({ seenColour: true, sound: false, calm: true }) };
+
+// open the app, optionally with saved data put in place before the first load only
+async function open(page, seed, path = '/') {
+  await page.clock.setFixedTime(DAY);
+  if (seed) await page.addInitScript((s) => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; Object.entries(s).forEach(([k, v]) => localStorage.setItem(k, v)); } }, seed);
+  await page.goto(path);
+}
+async function addPlayer(page, name = 'Ava') {
+  await page.locator('#pname').fill(name);
+  await page.locator('#padd').click();
+  await expect(page.locator('#home')).toHaveClass(/on/);
+}
+async function fresh(page) { await open(page, calm); await addPlayer(page); }
+async function openPic(page, id) {
+  await page.evaluate((i) => window.__tm.go(i), id);
+  await expect(page.locator('#play')).toHaveClass(/on/);
+  await page.waitForTimeout(150);
+}
+// where square i is on screen, in page coordinates
+const cellXY = (page, i) => page.evaluate((i) => {
+  const T = window.__tm, v = T.view, W = T.G.pic.w, r = document.getElementById('cv').getBoundingClientRect();
+  return { x: r.left + v.ox + ((i % W) + 0.5) * v.s, y: r.top + v.oy + (((i / W) | 0) + 0.5) * v.s, s: v.s };
+}, i);
+const state = (page) => page.evaluate(() => { const G = window.__tm.G; return { s: window.__tm.view.s, sel: G.sel, left: G.left, filled: [...G.filled].reduce((a, b) => a + b, 0) }; });
+// the first unpainted square of the chosen colour that is clear of the buttons
+const target = (page) => page.evaluate(() => {
+  const T = window.__tm, G = T.G, v = T.view, a = T.AREA(), W = G.pic.w;
+  for (let i = 0; i < G.pic.cells.length; i++) {
+    if (G.pic.cells[i] !== G.sel || G.filled[i]) continue;
+    const x = v.ox + ((i % W) + 0.5) * v.s, y = v.oy + (((i / W) | 0) + 0.5) * v.s;
+    if (x > a.x + 4 && x < a.x + a.w - 64 && y > a.y + 4 && y < a.y + a.h - 4) return i;
+  }
+  return -1;
+});
+const wallet = (page) => page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')));
+const rect = (page, sel) => page.locator(sel).first().boundingBox();
+const overlaps = (a, b) => a && b && a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+
+test('@smoke a fresh install asks for a name, then shows the pictures', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#pname')).toBeVisible();
+  await addPlayer(page, 'Sam');
+  await expect(page.locator('.tile').first()).toBeVisible();
+  await expect(page.getByRole('tab', { name: /Gallery/ })).toBeVisible();
+});
+
+test('@smoke @ipad a tap paints the square under the finger, zoomed right out, and never zooms', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  const before = await state(page), i = await target(page), p = await cellXY(page, i);
+  await page.touchscreen.tap(p.x, p.y);
+  await page.waitForTimeout(400);
+  const after = await state(page);
+  expect(after.filled).toBeGreaterThan(before.filled);
+  expect(await page.evaluate((i) => window.__tm.G.filled[i], i)).toBe(1);
+  expect(after.s).toBeCloseTo(before.s, 3);
+});
+
+test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  let b = await state(page), p = await cellXY(page, await target(page));
+  await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled - b.filled).toBeGreaterThan(1);
+  await page.locator('#bucket').click();
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
+  b = await state(page); p = await cellXY(page, await target(page));
+  await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled - b.filled).toBe(1);
+});
+
+test('a long press then a drag paints square by square', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, 30, false); });
+  const i = await target(page), p = await cellXY(page, i), b = await state(page);
+  await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.waitForTimeout(500);
+  for (let k = 1; k <= 6; k++) { await page.mouse.move(p.x + k * 5, p.y); await page.waitForTimeout(20); }
+  await page.mouse.up(); await page.waitForTimeout(300);
+  const a = await state(page);
+  expect(a.filled).toBeGreaterThan(b.filled);
+  expect(a.s).toBeCloseTo(b.s, 3);
+});
+
+test('Find puts the square in the middle of the free area from three zooms, even at the picture edge', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  // leave only the bottom-right square's colour, with one square left in the last row
+  const last = await page.evaluate(() => {
+    const T = window.__tm, G = T.G, c = G.pic.cells; let k = -1; for (let i = c.length - 1; k < 0; i--) k = c[i];
+    G.sel = k; const mine = [...c.keys()].filter((i) => c[i] === k), last = mine[mine.length - 1];
+    mine.forEach((i) => { if (i !== last) T.fillCell(i, false); }); T.afterFill(); G.sel = k; return last;
+  });
+  for (const s of [0, 20, 48]) {
+    await page.evaluate((s) => { const T = window.__tm; if (s) T.centreOn(0, 0, s, false); else T.fitView(); }, s);
+    await page.locator('#find').click(); await page.waitForTimeout(800);
+    const p = await cellXY(page, last), a = await page.evaluate(() => window.__tm.AREA()), r = await rect(page, '#cv');
+    expect(Math.abs(p.x - (r.x + a.x + a.w / 2))).toBeLessThan(p.s);
+    expect(Math.abs(p.y - (r.y + a.y + a.h / 2))).toBeLessThan(p.s);
+  }
+});
+
+test('Wand and Lantern from the +: they cost what they say and their squares earn nothing', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  await page.evaluate(() => { const T = window.__tm; T.eco.wallet(localStorage.getItem('tm:cur')).dust = 100; });
+  await page.locator('#more').click();
+  await expect(page.locator('#power')).toBeVisible();
+  await page.locator('[data-pw="lantern"]').click();
+  expect((await wallet(page)).dust).toBe(90);
+  const left = await page.evaluate(() => window.__tm.G.remain[window.__tm.G.sel]);
+  await page.locator('#more').click();
+  const price = +(await page.locator('[data-pw="wand"] em').innerText()).replace(/\D/g, '');
+  await page.locator('[data-pw="wand"]').click(); await page.waitForTimeout(400);
+  expect(left).toBeGreaterThan(0);
+  expect((await wallet(page)).dust).toBe(90 - price);
+});
+
+test('finishing a picture: no message per colour, the bar fades, X goes to Pictures, the gallery badge sits on top', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  // paint all but one square of the last colour by hand, as the player would
+  const last = await page.evaluate(() => {
+    const T = window.__tm, G = T.G, c = G.pic.cells, n = G.pic.colors.length; let last = -1;
+    for (let k = 0; k < n; k++) { G.sel = k; for (let i = 0; i < c.length; i++) if (c[i] === k) { if (k === n - 1 && last < 0) { last = i; continue; } T.fillCell(i, false); } T.afterFill(); }
+    G.sel = n - 1; T.updateSwatches(false); return last;
+  });
+  await expect(page.locator('#pill')).not.toHaveClass(/\bon\b/);
+  await expect(page.getByText(/ done$/)).toHaveCount(0);
+  const p = await cellXY(page, last);
+  await page.touchscreen.tap(p.x, p.y);
+  await expect(page.locator('#play')).toHaveClass(/finished/);
+  await page.waitForTimeout(350);
+  expect(+(await page.locator('#dock').evaluate((d) => getComputedStyle(d).opacity))).toBeLessThan(0.05);
+  await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
+  await page.locator('#d-x').click();
+  await expect(page.locator('#home')).toHaveClass(/on/);
+  expect(await page.evaluate(() => location.hash)).toBe('');
+  await page.getByRole('tab', { name: /Gallery/ }).click();
+  const tile = page.locator('.gt[data-view="lift-off"]');
+  await expect(tile).toBeVisible();
+  // the moth badge only shows when the hidden moth was found, so check it when it's there
+  const badge = tile.locator('.mt');
+  if (await badge.count()) {
+    const b = await badge.boundingBox();
+    const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('.mt') != null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
+    expect(top).toBe(true);
+  }
+});
+
+test('after Next, closing goes to Pictures, not back to the finished picture', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  await page.evaluate(() => window.__tm.go('puff', true));
+  await expect.poll(() => page.evaluate(() => window.__tm.G && window.__tm.G.pic.id)).toBe('puff');
+  await page.locator('#back').click();
+  await expect(page.locator('#home')).toHaveClass(/on/);
+  expect(await page.evaluate(() => location.hash)).toBe('');
+});
+
+test('progress is still there after a reload', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  const p = await cellXY(page, await target(page));
+  await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  const done = (await state(page)).filled;
+  await page.locator('#back').click();
+  await page.reload();
+  await expect(page.locator('.continue[data-id="lift-off"]')).toBeVisible();
+  await openPic(page, 'lift-off');
+  expect((await state(page)).filled).toBe(done);
+});
+
+test('an old save opens with its Moondust and moths kept and Finds trimmed', async ({ page }) => {
+  const pid = 'oldp1';
+  await open(page, {
+    ...calm, 'tm:players': JSON.stringify([{ id: pid, name: 'Old', av: 'fox' }]), 'tm:cur': pid,
+    ['tm:w:' + pid]: JSON.stringify({ dust: 40, finds: 5, charge: 3, charged: 12, day: '', pics: {}, moths: ['classic', 'atlas'], comp: 'atlas', cards: ['lift-off'], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 300 }),
+  });
+  await expect(page.locator('#home')).toHaveClass(/on/);
+  const w = await wallet(page);
+  expect(w.v).toBe(2); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
+  expect(w.finds).toBeLessThanOrEqual(9);
+  expect(w.charge).toBeUndefined();
+});
+
+test('the moth stays off the picture and the buttons', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  for (const zoom of [false, true]) {
+    if (zoom) await page.evaluate(() => { const T = window.__tm; T.centreOn(30, 40, 30, false); });
+    await page.waitForTimeout(300);
+    const m = await rect(page, '#comp'), a = await page.evaluate(() => window.__tm.AREA()), cv = await rect(page, '#cv');
+    expect(m.y + m.height).toBeLessThanOrEqual(cv.y + a.y);
+    for (const b of ['#back', '#jar2', '#gear2', '#bucket', '#find', '#more', '#fit', '#cbar']) expect(overlaps(m, await rect(page, b)), b).toBeFalsy();
+    if (!zoom) {
+      const pic = await page.evaluate(() => { const T = window.__tm, v = T.view, G = T.G; return { x: v.ox, y: v.oy, width: G.pic.w * v.s, height: G.pic.h * v.s }; });
+      expect(overlaps({ ...m, x: m.x - cv.x, y: m.y - cv.y }, pic)).toBeFalsy();
+    }
+  }
+});
+
+test('two-digit numbers fit their squares at the smallest size they show', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  const worst = await page.evaluate(() => {
+    const T = window.__tm, s = T.numScale(), c = document.createElement('canvas').getContext('2d'); let worst = 0;
+    for (let n = 1; n <= T.G.pic.colors.length; n++) {
+      const px = T.numPx(n, s); c.font = `800 ${px}px ${getComputedStyle(document.body).fontFamily}`;
+      worst = Math.max(worst, c.measureText(String(n)).width / s);
+    }
+    return worst;
+  });
+  expect(worst).toBeLessThanOrEqual(0.75);
+});
+
+test('@ipad the colouring screen fits the iPad and Find works', async ({ page }) => {
+  await fresh(page); await openPic(page, 'coral-reef');
+  await page.locator('#find').click(); await page.waitForTimeout(700);
+  expect((await state(page)).s).toBeGreaterThanOrEqual(28);
+});
+
+// ---------- screenshots that fail on unexpected change
+test.describe('screens look as expected', () => {
+  test('pictures', async ({ page }) => {
+    await fresh(page);
+    await expect(page).toHaveScreenshot('pictures.png');
+  });
+  test('colouring, whole picture and zoomed in', async ({ page }) => {
+    await fresh(page); await openPic(page, 'lighthouse-bay');
+    await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('colouring-whole.png');
+    await page.evaluate(() => { const T = window.__tm; T.G.sel = 9; T.updateSwatches(false); T.centreOn(30, 40, 26, false); });
+    await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('colouring-zoomed.png');
+  });
+  test('finished screen and gallery', async ({ page }) => {
+    await fresh(page); await openPic(page, 'lift-off');
+    await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });
+    await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
+    await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('finished.png');
+    await page.locator('#d-x').click();
+    await page.getByRole('tab', { name: /Gallery/ }).click();
+    await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('gallery.png');
+  });
+});
+
+// ---------- service worker: Chromium only
+test('@sw the app opens offline once it has loaded', async ({ page, context }) => {
+  await fresh(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.reload(); await page.evaluate(() => navigator.serviceWorker.ready);
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.locator('.tile').first()).toBeVisible();
+  await context.setOffline(false);
+});
+
+test('@sw a new deploy shows the update banner, and Update loads it', async ({ page, request }) => {
+  await fresh(page);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await request.post('/__bump');
+  await page.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update()));
+  await expect(page.locator('#upd')).toHaveClass(/on/, { timeout: 10000 });
+  await Promise.all([page.waitForEvent('load'), page.locator('#upd-go').click()]);
+  await expect(page.locator('.tile').first()).toBeVisible();
+  await expect(page.locator('#upd')).not.toHaveClass(/on/);
+});

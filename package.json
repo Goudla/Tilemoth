@@ -1,0 +1,13 @@
+{
+  "name": "tilemoth",
+  "private": true,
+  "description": "Tilemoth colour-by-number. No runtime dependencies; these are only for the tests.",
+  "scripts": {
+    "test": "bash tools/test.sh",
+    "e2e": "playwright test -c e2e/playwright.config.js"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "jsdom": "31.3.0"
+  }
+}

@@ -9,3 +9,9 @@ for t in test/unit.js test/features.js test/economy-ui.js test/run.js test/pwa.j
   out=$(node "$t" 2>&1) || { echo "$out" | grep -v '^PASS\|^ok ' ; echo "FAILED: $t"; exit 1; }
   echo "$t: $(echo "$out" | tail -1)"
 done
+# end-to-end tests in real browsers, where Playwright and its browsers are installed (GitHub runs them on every change)
+if node -e "require('@playwright/test')" 2>/dev/null && [ -n "$(ls "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" 2>/dev/null)" ]; then
+  npx playwright test -c e2e/playwright.config.js
+else
+  echo "e2e: skipped here (no Playwright browsers); GitHub runs them on every pull request"
+fi

@@ -1,0 +1,55 @@
+# Runs every test on each pull request and push to main, then, after a push to main,
+# waits for Cloudflare Pages to deploy it and runs the smoke tests against the live site.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: Unit and interaction tests
+        run: bash tools/test.sh
+      - run: npx playwright install --with-deps webkit chromium
+      - name: End-to-end tests (iPhone and iPad in WebKit, service worker in Chromium)
+        run: npx playwright test -c e2e/playwright.config.js --update-snapshots=missing
+        env: { CI: '1' }
+      - name: Keep the report and any new screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: |
+            e2e-report
+            e2e-results
+            e2e/snapshots
+          if-no-files-found: ignore
+  live:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - name: Wait for Cloudflare Pages to serve this version
+        run: |
+          v=$(node tools/build.js site | awk '/version/{print $4}')
+          echo "waiting for version $v"
+          for i in $(seq 1 60); do
+            curl -fsS "https://tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && { echo live; exit 0; }
+            sleep 10
+          done
+          echo "the live site never showed version $v"; exit 1
+      - run: npx playwright install --with-deps webkit
+      - name: Smoke tests against the live site
+        run: npx playwright test -c e2e/playwright.config.js
+        env: { CI: '1', E2E_URL: 'https://tilemoth-2vd.pages.dev' }
