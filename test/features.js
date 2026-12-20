@@ -9,34 +9,36 @@ async function start(storage, W, H) {
   return env;
 }
 (async () => {
-  // ---- edit a player from the player sheet
+  // ---- players live in Settings: tap yourself to edit, tap someone else to switch
   let { win, doc, errors } = await start();
   doc.getElementById('who').click(); await wait(10);
-  ok(!!doc.querySelector('.pl-edit'), 'player sheet shows an edit button per player');
-  doc.querySelector('.pl-edit').click(); await wait(10);
-  ok(!!doc.getElementById('e-nm'), 'edit sheet opens with name box');
+  const rows = () => [...doc.querySelectorAll('.set[data-pl]')];
+  ok(rows().length === 1 && /Playing now/.test(rows()[0].textContent), 'Settings lists the players, with who is playing now');
+  rows()[0].click(); await wait(10);
+  ok(!!doc.getElementById('e-nm'), 'tapping yourself opens the edit sheet');
   doc.getElementById('e-nm').value = 'Ava B';
   doc.querySelector('.av[data-av="owl"]').click();
   doc.getElementById('e-save').click(); await wait(10);
   const p = JSON.parse(win.localStorage.getItem('tm:players'))[0];
   ok(p.name === 'Ava B' && p.av === 'owl', 'name and picture saved: ' + p.name + '/' + p.av);
-  ok(doc.querySelector('#who span').textContent === 'Ava B', 'player chip shows new name');
-  // settings Edit goes to the same sheet
-  doc.getElementById('gear').click(); await wait(10);
-  doc.getElementById('s-rename').click(); await wait(10);
-  ok(!!doc.getElementById('e-nm'), 'settings Edit opens the edit sheet');
-  doc.getElementById('sh-cancel').click(); await wait(250);
-  // remove a second player and its progress
-  doc.getElementById('veil').click();
+  ok(/Ava B/.test(doc.getElementById('who').getAttribute('aria-label')), 'the avatar button names the new name');
+  // add a second player, switch to them, then remove them and their progress
   doc.getElementById('who').click(); await wait(10);
+  doc.getElementById('s-add').click(); await wait(10);
   doc.getElementById('pname').value = 'Leo'; doc.getElementById('padd').click(); await wait(10);
   const leo = JSON.parse(win.localStorage.getItem('tm:players')).find((x) => x.name === 'Leo');
+  ok(win.localStorage.getItem('tm:cur') === leo.id, 'a new player becomes the one colouring');
   win.localStorage.setItem(`tm:p:${leo.id}:lift-off`, '{"h":"x","o":"","d":0,"t":1}');
   doc.getElementById('who').click(); await wait(10);
-  doc.querySelector(`.pl-edit[data-edit="${leo.id}"]`).click(); await wait(10);
+  rows().find((r) => r.dataset.pl !== leo.id).click(); await wait(10);
+  ok(win.localStorage.getItem('tm:cur') !== leo.id, 'tapping another player switches to them');
+  doc.getElementById('who').click(); await wait(10);
+  rows().find((r) => r.dataset.pl === leo.id).click(); await wait(10);
+  doc.getElementById('who').click(); await wait(10);
+  rows().find((r) => r.dataset.pl === leo.id).click(); await wait(10);
   doc.getElementById('e-remove').click(); doc.getElementById('e-remove').click(); await wait(10);
   ok(JSON.parse(win.localStorage.getItem('tm:players')).length === 1 && !win.localStorage.getItem(`tm:p:${leo.id}:lift-off`), 'removing a player removes their progress');
-  ok(!!doc.getElementById('mk2'), 'photo button sits near the top of the pictures screen');
+  ok(!!doc.getElementById('mk'), 'Make one from a photo sits at the bottom of the pictures screen');
   ok(!errors.length, 'no errors (players): ' + errors.join(' | '));
 
   // ---- bucket follows diagonal outlines (8-connected) on the capybara
@@ -53,7 +55,6 @@ async function start(storage, W, H) {
   ok(worst > 0, 'capybara has a colour whose bits join only at corners');
   G.sel = wk;
   const before = G.remain[wk];
-  doc.getElementById('bucket').click();
   const first = [...cells].findIndex((k, i) => k === wk && !G.filled[i]);
   T.centreOn(first % W, (first / W) | 0, 24, false);
   tapCell(win, T, first);
@@ -66,7 +67,7 @@ async function start(storage, W, H) {
   T.fitView();
   const fx0 = T.view.ox, fx = T.view.ox + G.pic.w * T.view.s, fy = T.view.oy + G.pic.h * T.view.s;
   ok(fx0 >= 19 && fx <= T.VW() - 19 && fy <= T.VH() - 19 && Math.abs(fx0 - (T.VW() - fx)) < 1, `fitted picture is whole and centred (${fx0.toFixed(0)}..${fx.toFixed(0)})`);
-  // drag along a diagonal line paints it
+  // with Fill off, a drag along a diagonal line paints it
   doc.getElementById('bucket').click();
   const diag = [];
   for (let i = 0; i < cells.length && !diag.length; i++) {
@@ -94,20 +95,20 @@ async function start(storage, W, H) {
   // ---- daily picture, NEW badges, swatch rings, tap-to-zoom
   ({ win, doc, errors } = await start());
   ok(!!doc.querySelector('.continue.daily'), 'today’s picture card shows');
-  ok(!doc.querySelector('.card .new'), 'a new player sees no NEW badges');
+  ok(!doc.querySelector('.new'), 'a new player sees no NEW badges');
   const pid = JSON.parse(win.localStorage.getItem('tm:players'))[0].id;
   const known = JSON.parse(win.localStorage.getItem('tm:k:' + pid)).filter((id) => id !== 'puff');
   win.localStorage.setItem('tm:k:' + pid, JSON.stringify(known));
-  doc.getElementById('who').click(); await wait(5); doc.querySelector('.pl').click(); await wait(10);
-  ok(!!doc.querySelector('.card[data-id="puff"] .new'), 'a picture the player hasn’t seen gets a NEW badge');
-  doc.querySelector('.card[data-id="puff"]').click(); await wait(40);
+  doc.getElementById('tab-pics').click(); await wait(10);
+  ok(!!doc.querySelector('[data-id="puff"] .new'), 'a picture the player hasn’t seen gets a NEW badge');
+  doc.querySelector('[data-id="puff"]').click(); await wait(40);
   win.__tm.go(''); await wait(30);
-  ok(!doc.querySelector('.card[data-id="puff"] .new'), 'NEW goes away once opened');
+  ok(!doc.querySelector('[data-id="puff"] .new'), 'NEW goes away once opened');
   const dailyId = doc.querySelector('.continue.daily').dataset.id;
   doc.querySelector('.continue.daily').click(); await wait(40);
   const T2 = win.__tm;
   ok(T2.G && T2.G.pic.id === dailyId, 'today’s picture opens: ' + dailyId);
-  ok(doc.querySelectorAll('#sw .s .ring').length > 0, 'swatches have progress rings');
+  ok(doc.querySelectorAll('#sw .s svg').length > 0, 'colour chips are drawn as squircles');
   T2.go('lighthouse-bay'); await wait(60);
   T2.fitView(); const s0 = T2.view.s;
   const unpainted = [...T2.G.pic.cells].findIndex((k, i) => k >= 0 && k !== T2.G.sel);
@@ -122,20 +123,20 @@ async function start(storage, W, H) {
   doc.getElementById('veil').click(); ok(doc.getElementById('veil').classList.contains('on'), 'outside tap leaves the first sheet open');
   doc.getElementById('pskip').click(); await wait(20);
   const sheetOpen = () => doc.getElementById('veil').classList.contains('on');
-  for (const [btn, name] of [['gear', 'Settings'], ['jar', 'Moondust'], ['who', 'players']]) {
+  for (const [btn, name] of [['who', 'Settings'], ['jar', 'Moondust']]) {
     doc.getElementById(btn).click(); await wait(10);
     ok(sheetOpen() && doc.querySelector('#sheet .grab') && doc.getElementById('sh-done'), name + ' sheet has a grabber and Done');
     doc.getElementById('sh-done').click(); await wait(10);
     ok(!sheetOpen(), name + ' sheet closes with Done');
   }
-  doc.getElementById('gear').click(); await wait(10);
+  doc.getElementById('who').click(); await wait(10);
   doc.getElementById('veil').click(); ok(!sheetOpen(), 'tapping outside closes a sheet');
-  doc.getElementById('gear').click(); await wait(10);
+  doc.getElementById('who').click(); await wait(10);
   const top = doc.querySelector('#sheet .sh-top'), pe = (t, el, y) => el.dispatchEvent(new win.MouseEvent(t, { bubbles: true, clientX: 200, clientY: y }));
   const P = (t, el, y) => { const e = new win.Event(t, { bubbles: true }); e.pointerType = 'mouse'; e.clientX = 200; e.clientY = y; el.dispatchEvent(e); };
   P('pointerdown', top, 100); P('pointermove', win, 120); P('pointermove', win, 200); P('pointermove', win, 320); P('pointerup', win, 320); await wait(10);
   ok(!sheetOpen(), 'dragging the top bar down closes a sheet');
-  doc.getElementById('gear').click(); await wait(10);
+  doc.getElementById('who').click(); await wait(10);
   P('pointerdown', doc.querySelector('#sheet .sh-top'), 100); P('pointermove', win, 115); P('pointermove', win, 120); P('pointerup', win, 120); await wait(300);
   ok(sheetOpen(), 'a small drag springs back');
   win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' })); await wait(10);
@@ -156,6 +157,30 @@ async function start(storage, W, H) {
   ok(!cm.classList.contains('fly'), 'moth goes back to its perch');
   ok(!errors.length, 'no errors (moth): ' + errors.join(' | '));
 
+  // ---- colouring screen: zoom out appears when zoomed in, two-finger double tap zooms out, long press paints
+  ({ win, doc, errors } = await start({ 'tm:settings': JSON.stringify({ seenColour: true }) }));
+  const Tz = win.__tm; Tz.go('lighthouse-bay'); await wait(60);
+  const Gz = Tz.G; Tz.fitView(); const sFit = Tz.view.s; win.requestAnimationFrame(() => {}); await wait(40);
+  ok(!doc.getElementById('play').classList.contains('zoomed'), 'zoom out button hidden when the whole picture shows');
+  const cz = [...Gz.pic.cells].findIndex((k, i) => k === Gz.sel && !Gz.filled[i]);
+  Tz.centreOn(cz % Gz.pic.w, (cz / Gz.pic.w) | 0, 30, false); await wait(40);
+  ok(doc.getElementById('play').classList.contains('zoomed'), 'and shown once zoomed in');
+  ok(new RegExp(`^${Gz.sel + 1} · .+ left$`).test(doc.getElementById('pill').textContent), 'label names the colour and how many are left: ' + doc.getElementById('pill').textContent);
+  const two = () => { ptr(win, 'pointerdown', 100, 200, 1); ptr(win, 'pointerdown', 200, 200, 2); ptr(win, 'pointerup', 100, 200, 1); ptr(win, 'pointerup', 200, 200, 2); };
+  two(); await wait(60); two(); await wait(500);
+  ok(Math.abs(Tz.view.s - sFit) < 0.01, `two-finger double tap zooms out to the whole picture (${Tz.view.s.toFixed(1)} vs ${sFit.toFixed(1)})`);
+  Tz.centreOn(cz % Gz.pic.w, (cz / Gz.pic.w) | 0, 30, false);
+  const v = Tz.view, at = (i) => ({ x: v.ox + (i % Gz.pic.w + 0.5) * v.s, y: v.oy + (((i / Gz.pic.w) | 0) + 0.5) * v.s });
+  const p0 = at(cz), r0 = Gz.remain[Gz.sel];
+  ptr(win, 'pointerdown', p0.x, p0.y); await wait(450);
+  ok(Gz.filled[cz] && r0 - Gz.remain[Gz.sel] === 1, 'with Fill on, a long press paints just the square under the finger');
+  ptr(win, 'pointerup', p0.x, p0.y); await wait(10);
+  // the power-ups card closes when tapping outside it
+  doc.getElementById('more').click(); await wait(5);
+  doc.getElementById('pveil').dispatchEvent(new win.MouseEvent('pointerdown', { bubbles: true, cancelable: true }));
+  ok(!doc.getElementById('power').classList.contains('on'), 'tapping outside closes Power-ups');
+  ok(!errors.length, 'no errors (colouring screen): ' + errors.join(' | '));
+
   // ---- storage version and errors
   ({ win, doc, errors } = await start());
   ok(win.localStorage.getItem('tm:v') === '2', 'storage version recorded');
@@ -163,7 +188,7 @@ async function start(storage, W, H) {
   const T3 = win.__tm; const c = [...T3.G.pic.cells].findIndex((k) => k === T3.G.sel); T3.fillCell(c); T3.afterFill();
   win.dispatchEvent(new win.ErrorEvent('error', { message: 'boom' }));
   await wait(5);
-  ok(/Your colouring is saved/.test(doc.getElementById('toast').textContent), 'an error says progress is saved');
+  ok(/Your colouring is saved/.test(doc.getElementById('pill').textContent), 'an error says progress is saved, in the label while colouring');
   ok(JSON.parse(win.localStorage.getItem(Object.keys(win.localStorage).find((k) => /^tm:p:.*:lift-off$/.test(k)))).o.length > 0, 'and the picture really was saved');
 
   console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

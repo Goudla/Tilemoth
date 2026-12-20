@@ -521,7 +521,7 @@ function renderPictures(p, prog) {
       b.className = (sec.row ? 'tile' : 'card') + (locked ? ' locked' : ''); b.dataset.id = pic.id;
       b.setAttribute('aria-label', `${fresh ? 'New: ' : ''}${pic.name}, ${sec.name}, ${status}${locked ? ', with Tilemoth Plus' : ''}`);
       const marks = `${g.done ? `<span class="ok">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
-      if (sec.row) b.innerHTML = marks;
+      if (sec.row) b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}${marks}`;
       else b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th"></div><div class="meta"><b>${esc(pic.name)}</b><small class="${g.done ? 'fin' : ''}">${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>${marks}`;
       // a picture not started yet shows in full colour, so you can see what you'll make
       const t = thumb(pic, g.done || !n ? allCells(pic) : g.order);
@@ -1098,7 +1098,7 @@ function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.a
 // ============================================================ input
 const ptrs = new Map();
 let mode = null; // 'paint' | 'pending' | 'pan' | 'pinch'
-let lastTwoTap = 0;
+let lastTwoTap = -1e9;
 let gest = null;
 const local = (e) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
 const cellAt = (x, y) => {
@@ -1201,7 +1201,7 @@ function endPointer(e, cancelled) {
     // a quick two-finger tap, twice, zooms out to the whole picture
     if (!gest.tapped && now() - gest.t0 < 260 && Math.abs(view.s / gest.s0 - 1) < 0.08) {
       gest.tapped = true;
-      if (now() - lastTwoTap < 400) { lastTwoTap = 0; zoomFit(); } else lastTwoTap = now();
+      if (now() - lastTwoTap < 400) { lastTwoTap = -1e9; zoomFit(); } else lastTwoTap = now();
     }
     if (ptrs.size === 1) { const p = [...ptrs.values()][0]; mode = 'pan'; gest = { last: p, start: p, tapped: true }; }
     else if (!ptrs.size) mode = null;

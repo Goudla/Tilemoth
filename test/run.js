@@ -43,11 +43,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   doc.getElementById('padd').click();
   await wait(20);
   ok(!doc.getElementById('veil').classList.contains('on'), 'sheet closes after adding player');
-  ok(doc.querySelectorAll('.card[data-id]').length === 22, '22 gallery cards: ' + doc.querySelectorAll('.card[data-id]').length);
-  ok(!!doc.getElementById('mk'), 'make-from-photo card shown');
-  ok(doc.querySelector('#who span').textContent === 'Ava', 'player chip shows name');
+  const shown = () => doc.querySelectorAll('.tile[data-id], .card[data-id]').length;
+  ok(shown() === 22, '22 pictures on the pictures screen: ' + shown());
+  ok(!!doc.getElementById('mk'), 'Make one from a photo shown');
+  ok(/Ava/.test(doc.getElementById('who').getAttribute('aria-label')), 'player button names the player');
   // ---- open a picture
-  doc.querySelector('.card[data-id="lift-off"]').click();
+  doc.querySelector('.tile[data-id="lift-off"]').click();
   await wait(60);
   const T = win.__tm;
   ok(doc.getElementById('play').classList.contains('on') && T.G && T.G.pic.id === 'lift-off', 'opened lift-off');
@@ -59,6 +60,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const cx = v.ox + (target % G.pic.w + 0.5) * v.s, cy = v.oy + (((target / G.pic.w) | 0) + 0.5) * v.s;
   ptr(win, 'pointerdown', cx, cy); ptr(win, 'pointerup', cx, cy);
   ok(G.filled[target] === 1, 'tap fills matching cell (scale ' + v.s.toFixed(1) + ')');
+  doc.getElementById('bucket').click(); // Fill off: drag paints, hold floods
   // wrong tap
   const wrong = [...G.pic.cells].findIndex((k, i) => k >= 0 && k !== G.sel && !G.filled[i]);
   const wx = v.ox + (wrong % G.pic.w + 0.5) * v.s, wy = v.oy + (((wrong / G.pic.w) | 0) + 0.5) * v.s;
@@ -66,15 +68,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
   ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
   // drag paint across row of same colour
-  const row = Math.floor(target / G.pic.w);
+  const d0 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  const cy2 = v.oy + (((d0 / G.pic.w) | 0) + 0.5) * v.s, cx2 = v.ox + (d0 % G.pic.w + 0.5) * v.s;
   let n0 = G.order.length;
-  ptr(win, 'pointerdown', cx, cy); for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy);
+  ptr(win, 'pointerdown', cx2, cy2); for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy2);
   ok(G.brush && !G.brush.up && Math.abs(G.brush.x - (v.ox + (G.pic.w - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
-  ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, cy);
+  ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, cy2);
   ok(G.order.length > n0, 'drag paints more cells: +' + (G.order.length - n0));
   ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
-  doc.getElementById('mute').click(); ok(!JSON.parse(win.localStorage.getItem('tm:settings')).sound && /Sound off/.test(doc.getElementById('mute').getAttribute('aria-label')), 'mute button turns sound off');
-  doc.getElementById('mute').click(); ok(JSON.parse(win.localStorage.getItem('tm:settings')).sound, 'mute button turns sound back on');
   // hold to fill
   const t2 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
   if (t2 >= 0) {
@@ -108,17 +109,21 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); }
   T.afterFill();
   ok(G.done && G.left === 0, 'picture completes');
-  await wait(1400);
-  ok(!!G.replay && G.replay.fresh, 'finishing plays the time-lapse by itself');
   ok([...doc.querySelectorAll('#sw .s')].every((b) => b.classList.contains('gone')), 'finished colours leave the palette');
-  await wait(3800);
-  ok(doc.getElementById('veil').classList.contains('on') && /finished/i.test(doc.getElementById('sheet').textContent), 'completion sheet shows');
+  await wait(1500);
+  ok(doc.getElementById('done').classList.contains('on') && /FINISHED/.test(doc.getElementById('done').textContent), 'the finished screen shows');
   ok(!!doc.getElementById('d-next'), 'next picture button present');
-  doc.getElementById('d-replay').click(); await wait(3800);
-  ok(doc.getElementById('veil').classList.contains('on') && !G.replay, 'replay finishes and sheet returns');
-  doc.getElementById('d-home').click(); await wait(80);
-  ok(doc.getElementById('home').classList.contains('on'), 'back to gallery');
-  ok(doc.querySelector('.card[data-id="lift-off"] .badge'), 'finished badge on card');
+  ok(/Replaying/.test(doc.getElementById('d-replay').textContent), 'it replays the picture by itself');
+  await wait(3300);
+  ok(/Watch replay/.test(doc.getElementById('d-replay').textContent), 'and the replay finishes');
+  doc.getElementById('d-x').click(); await wait(80);
+  ok(doc.getElementById('home').classList.contains('on'), 'back to pictures');
+  ok(doc.querySelector('.tile[data-id="lift-off"] .ok'), 'finished tick on the picture');
+  doc.getElementById('tab-gal').click(); await wait(10);
+  ok(doc.querySelector('.gt[data-view="lift-off"]'), 'it is in the gallery');
+  doc.querySelector('.gt[data-view="lift-off"]').click(); await wait(10);
+  ok(doc.getElementById('view').classList.contains('on') && /Lift-off/.test(doc.getElementById('view').textContent), 'the gallery opens it in the viewer');
+  doc.getElementById('v-x').click(); doc.getElementById('tab-pics').click(); await wait(10);
   ok(errors.length === 0, 'no errors: ' + errors.join(' | '));
   win.close();
   // ---- reopen with saved progress (before completion)
@@ -143,9 +148,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   win.close();
   ({ win, doc, errors } = make(null, 390, 844)); await wait(40);
   doc.getElementById('pskip').click(); await wait(20);
-  doc.getElementById('gear').click(); doc.getElementById('s-restore').click();
+  doc.getElementById('who').click(); doc.getElementById('s-restore').click();
   doc.getElementById('s-in').value = code; doc.getElementById('s-go').click(); await wait(60);
-  ok(doc.querySelector('#who span').textContent === 'Ava', 'restore brings back player Ava');
+  ok(/Ava/.test(doc.getElementById('who').getAttribute('aria-label')), 'restore brings back player Ava');
   ok(doc.querySelector('.continue[data-id="lift-off"]'), 'restore brings back progress');
   win.location.hash = 'neon-nights'; await wait(80);
   { const v = win.__tm.view, P = win.__tm.G.pic; ok(v.ox >= 19 && v.ox + P.w * v.s <= win.__tm.VW() - 19, 'phone opens big picture whole, fitted to the width: ' + v.s.toFixed(1)); }
@@ -168,26 +173,25 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   win.close();
   // ---- masterpieces on a phone
   ({ win, doc, errors } = make(saved, 390, 844)); await wait(40);
-  ok(doc.querySelectorAll('.card[data-id]').length >= 20, 'masterpieces in gallery');
+  ok(doc.querySelectorAll('.card[data-id], .tile[data-id]').length >= 20, 'pictures listed');
   for (const id of ['dragon-hatchling', 'capybara-pixel', 'lighthouse-bay', 'mountain-lake', 'coral-reef', 'balloon-festival', 'snowy-cottage', 'autumn-fox']) {
     win.location.hash = id; await wait(80);
     const T2 = win.__tm, G2 = T2.G, v2 = T2.view, P = G2.pic;
     const nsw = doc.querySelectorAll('#sw [data-k], #sw button').length;
     ok(G2.pic.id === id && v2.ox >= 19 && v2.ox + P.w * v2.s <= T2.VW() - 19 && v2.oy >= 19, id + ': opens whole at ' + v2.s.toFixed(1) + ', ' + P.w + 'x' + P.h + ', ' + P.colors.length + ' colours, ' + nsw + ' swatches');
-    doc.getElementById('bucket').click();
+    if (doc.getElementById('bucket').getAttribute('aria-pressed') !== 'true') doc.getElementById('bucket').click();
     const tb = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i]);
     // pan so that cell is on screen, then bucket it
     T2.findNext(); await wait(400);
     const tc = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i] && v2.ox + (i % P.w + 0.5) * v2.s > 0 && v2.ox + (i % P.w + 0.5) * v2.s < 390 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s > 0 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s < 600);
     let m0 = G2.order.length;
     if (tc >= 0) { const bx = v2.ox + (tc % P.w + 0.5) * v2.s, by = v2.oy + (((tc / P.w) | 0) + 0.5) * v2.s; ptr(win, 'pointerdown', bx, by); ptr(win, 'pointerup', bx, by); }
-    ok(G2.order.length - m0 > 1, id + ': bucket fills a patch +' + (G2.order.length - m0));
-    doc.getElementById('bucket').click();
+    ok(G2.order.length - m0 > 1, id + ': Fill paints a patch +' + (G2.order.length - m0));
     // fill everything, time it, check completion
     const t0 = Date.now();
     for (let i = 0; i < P.cells.length; i++) if (P.cells[i] >= 0 && !G2.filled[i]) { G2.sel = P.cells[i]; T2.fillCell(i); }
     T2.afterFill(); await wait(1200);
-    ok(G2.done || doc.getElementById('veil').classList.contains('on'), id + ': completes (' + (Date.now() - t0) + 'ms incl. wait)');
+    ok(G2.done || doc.getElementById('done').classList.contains('on'), id + ': completes (' + (Date.now() - t0) + 'ms incl. wait)');
     const sv = Object.keys(win.localStorage).filter((k) => k.endsWith(':' + id)).map((k) => win.localStorage.getItem(k).length)[0];
     ok(sv > 0 && sv < 5 * P.w * P.h, id + ': save size ' + sv + ' chars');
     if (doc.getElementById('veil').classList.contains('on')) { const c = doc.querySelector('#sheet [data-act="home"], #sheet .btn'); }
