@@ -633,7 +633,7 @@ function buildSwatches() {
 }
 function chipSVG(k, sel) {
   const c = G.pic.colors[k], dark = inkOn(c) === '#ffffff', pct = 100 - (G.remain[k] / G.pic.counts[k]) * 100;
-  return `<svg viewBox="-8 -8 60 60" aria-hidden="true"><path d="${SQ()}" fill="${c}" stroke="rgba(42,36,51,.14)" stroke-width="1.5"/>${sel ? `<path d="${SQ(6)}" fill="none" stroke="var(--accent)" stroke-width="3"/>` : ''}${pct > 0.5 ? `<circle cx="22" cy="22" r="17.5" fill="none" stroke="${dark ? 'rgba(255,255,255,.3)' : 'rgba(42,36,51,.14)'}" stroke-width="3"/><circle cx="22" cy="22" r="17.5" fill="none" stroke="${dark ? '#fff' : '#2a2433'}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100" transform="rotate(-90 22 22)"/>` : ''}</svg>`;
+  return `<svg viewBox="-8 -8 60 60" aria-hidden="true"><path d="${SQ()}" fill="${c}" stroke="rgba(42,36,51,.14)" stroke-width="1.5"/>${sel ? `<path d="${SQ(5)}" fill="none" stroke="var(--accent)" stroke-width="3"/>` : ''}${pct > 0.5 ? `<path d="${SQ(-4.5)}" fill="none" stroke="${dark ? 'rgba(255,255,255,.3)' : 'rgba(42,36,51,.14)'}" stroke-width="3"/><path d="${SQ(-4.5)}" fill="none" stroke="${dark ? '#fff' : '#2a2433'}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>`;
 }
 function updateSwatches(scroll) {
   $('sw').querySelectorAll('.s').forEach((b) => {
