@@ -304,7 +304,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .avs .av[aria-pressed=true]{box-shadow:0 0 0 3px var(--accent);background:var(--accent-soft)}
 .toast{position:fixed;left:50%;top:calc(70px + var(--sat));transform:translateX(-50%);background:rgba(42,36,51,.92);color:#fff;padding:10px 16px;border-radius:20px;font-weight:900;font-size:15px;z-index:40;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
 .toast.on{opacity:1}
-.upd{position:fixed;left:50%;bottom:calc(16px + var(--sab));transform:translate(-50%,24px);display:flex;align-items:center;gap:12px;width:min(420px,calc(100vw - 32px));background:var(--surface);color:var(--ink);border-radius:20px;padding:10px 10px 10px 16px;box-shadow:0 10px 30px rgba(20,16,30,.18);font-weight:800;font-size:15px;z-index:35;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
+.upd{position:fixed;left:50%;bottom:calc(max(var(--sab),20px) + 80px);transform:translate(-50%,24px);display:flex;align-items:center;gap:12px;width:min(420px,calc(100vw - 32px));background:var(--surface);color:var(--ink);border-radius:20px;padding:10px 10px 10px 16px;box-shadow:0 10px 30px rgba(20,16,30,.18);font-weight:800;font-size:15px;z-index:35;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s}
 .upd span{flex:1}
 .upd button{min-height:44px;padding:0 18px;border-radius:22px;background:var(--accent);color:var(--accent-ink);font-weight:900;font-size:16px}
 .upd.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}

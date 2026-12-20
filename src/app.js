@@ -758,10 +758,26 @@ function floodFrom(i) {
   if (!calm()) G.anims.push({ flood: i, t: now() });
   return n;
 }
-// the part of a colour (or of the whole picture) painted without a power-up's help
+// the part of a colour (or of the whole picture) painted without a power-up's help, counted in patches,
+// as a tap is the effort: one Find on a big patch costs that one patch, not all its squares
+function patchLabels(pic) {
+  if (pic._patch) return pic._patch;
+  const W = pic.w, id = new Int32Array(pic.cells.length).fill(-1), colour = [];
+  for (let i = 0; i < pic.cells.length; i++) {
+    const k = pic.cells[i]; if (k < 0 || id[i] >= 0) continue;
+    const n = colour.length; colour.push(k); id[i] = n; const q = [i];
+    for (let qi = 0; qi < q.length; qi++) {
+      const c = q[qi], x = c % W, y = (c / W) | 0;
+      for (const [dx, dy] of N8) { const nx = x + dx, ny = y + dy, j = ny * W + nx; if (nx < 0 || ny < 0 || nx >= W || ny >= pic.h || id[j] >= 0 || pic.cells[j] !== k) continue; id[j] = n; q.push(j); }
+    }
+  }
+  return (pic._patch = { id, colour });
+}
 function ownShare(k) {
+  const { id, colour } = patchLabels(G.pic), hit = new Uint8Array(colour.length);
+  for (let i = 0; i < G.helped.length; i++) if (G.helped[i] && id[i] >= 0) hit[id[i]] = 1;
   let all = 0, own = 0;
-  for (let i = 0; i < G.pic.cells.length; i++) { const c = G.pic.cells[i]; if (c < 0 || (k != null && c !== k)) continue; all++; if (!G.helped[i]) own++; }
+  colour.forEach((c, n) => { if (k != null && c !== k) return; all++; if (!hit[n]) own++; });
   return all ? own / all : 1;
 }
 const helpedList = () => { const out = []; for (let i = 0; i < G.helped.length; i++) if (G.helped[i]) out.push(i); return out; };
