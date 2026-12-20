@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<script>window.TM_SW = "sw.js"; window.TM_VERSION = "d7b8a54add";</script>
+<script>window.TM_SW = "sw.js"; window.TM_VERSION = "287b73d423";</script>
 <style>
 :root{
   color-scheme:light dark;
@@ -186,6 +186,8 @@ svg.i .f{fill:currentColor;stroke:none}
 .s span{position:relative}
 .s.gone{width:0;margin-left:-12px;opacity:0;transform:scale(.2);pointer-events:none}
 .s.wiggle{animation:wig .6s}
+.s:focus-visible{outline:none}
+.s:focus-visible svg path:first-child{stroke:var(--accent);stroke-width:3}
 @keyframes wig{0%,100%{transform:none}20%{transform:scale(1.18)}45%{transform:scale(.92)}70%{transform:scale(1.08)}}
 .label{position:absolute;left:0;bottom:94px;min-height:40px;max-width:calc(100% - 76px);display:flex;align-items:center;padding:9px 18px;isolation:isolate;--caph:40px;--capbg:rgba(42,36,51,.9);color:#fff;font-weight:900;font-size:15px;line-height:21px;opacity:0;transform:translateY(6px);pointer-events:none;transition:left .25s,opacity .2s,transform .2s}
 .label.on{opacity:1;transform:none}

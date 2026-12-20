@@ -2,7 +2,7 @@
 // It caches the app so it opens offline, and waits to take over until the
 // page asks (the "Update" button), so a new version never swaps in mid-picture.
 // Progress lives in localStorage, which updates never touch.
-const VERSION = 'd7b8a54add';
+const VERSION = '287b73d423';
 const CACHE = 'tilemoth-' + VERSION;
 const ASSETS = ["./","manifest.webmanifest","icon-180.png","icon-192.png","icon-512.png","privacy.html"];
 
