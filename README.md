@@ -29,7 +29,7 @@ tools/test.sh              # builds, then runs unit, features, economy-ui, run a
 
 ## Moondust and Finds
 
-`src/economy.js` holds the rules, one wallet per player in `tm:w:<player>`. Colouring earns Moondust (1 per 50 new squares, bonuses for big colours, finished pictures, the hidden moth, today's picture and a 4-day weekly goal). Finds are 5 free a day (carry over to 15), plus one charged by every 25 squares painted, then cost 1 dust; always free when 3 or fewer squares of a colour are left. Lantern costs 3 dust, Wand 6. Moondust buys moth companions. Moondust and Finds are never sold for money.
+`src/economy.js` holds the rules, one wallet per player in `tm:w:<player>`. Moondust is earned by your own colouring: 1 for every 75 taps that paint (a Fill tap on a whole patch counts once), plus bonuses for big colours, finished pictures, the hidden moth, today's picture and a 4-day weekly goal. Finds are 3 free a day (carry over to 9), then 5 Moondust each; showing the same square again is free. The Lantern (10) lights every square left in a colour, and the Wand paints every square left in a colour for 5 plus 1 per separate patch (10 to 60). Squares a Find showed, the Lantern lit or the Wand painted earn nothing, and every bonus pays only for the share of patches painted by hand, so power-ups never pay for themselves. Progress saves which squares had help (`x` in `tm:p:*`). Moondust buys moth companions. Moondust and Finds are never sold for money.
 
 ## Tilemoth Plus (switched off)
 

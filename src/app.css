@@ -225,7 +225,8 @@ svg.i .f{fill:currentColor;stroke:none}
 .dbtns{width:100%;max-width:420px;margin-top:auto;padding-top:24px}
 .dbtns .btn{min-height:52px}
 .dbtns .btn.pri{min-height:56px;font-size:18px;border-radius:18px}
-#d-next{justify-content:space-between;padding:0 18px 0 24px}
+#d-next{position:relative;padding:0 48px}
+#d-next svg{position:absolute;right:18px}
 #view{background:var(--dark);color:#fff;padding:calc(max(var(--sat),12px) + 8px) 0 calc(16px + var(--sab));overflow:hidden}
 #view .x{background:rgba(255,255,255,.12);color:#fff}
 .vtop{height:44px;display:grid;place-items:center;font-size:15px;font-weight:700;color:rgba(255,255,255,.7)}
