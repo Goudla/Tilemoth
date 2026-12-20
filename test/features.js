@@ -149,13 +149,23 @@ async function start(storage, W, H) {
   const cm = doc.getElementById('comp'), Tm = win.__tm;
   const xy = () => (cm.style.transform.match(/-?[\d.]+/g) || []).map(Number);
   const [px, py] = xy();
-  ok(cm.classList.contains('on') && Math.abs(px - (Tm.view.ox + 10)) < 1 && py < Tm.view.oy, `moth perches on the card (${px},${py})`);
+  const pr = doc.getElementById('pill').getBoundingClientRect(), sr = doc.getElementById('stage').getBoundingClientRect();
+  ok(cm.classList.contains('on') && Math.abs(px - (pr.left - sr.left + 10)) < 1 && Math.abs(py - (pr.top - sr.top - 26)) < 1, `moth perches on the label, off the picture (${px},${py})`);
   Tm.findNext(); await wait(500);
   const [fx2, fy2] = xy();
   ok(cm.classList.contains('fly') && Math.abs(fx2 + 18 - Tm.VW() / 2) < 2 && fy2 < Tm.VH() / 2, `moth flies to the found square (${fx2},${fy2})`);
   await wait(2300);
   ok(!cm.classList.contains('fly'), 'moth goes back to its perch');
   ok(!errors.length, 'no errors (moth): ' + errors.join(' | '));
+
+  // ---- leaving: after "Next", closing goes to the pictures, not back to the finished picture
+  ({ win, doc, errors } = await start());
+  win.__tm.go('lift-off'); await wait(60);
+  win.__tm.go('puff', true); await wait(60);
+  ok(win.location.hash === '#puff' && win.__tm.G.pic.id === 'puff', 'Next opens the next picture');
+  win.__tm.go(''); await wait(80);
+  ok(doc.getElementById('home').classList.contains('on') && !win.location.hash, 'closing lands on the pictures screen');
+  ok(!errors.length, 'no errors (leaving): ' + errors.join(' | '));
 
   // ---- colouring screen: zoom out appears when zoomed in, two-finger double tap zooms out, long press paints
   ({ win, doc, errors } = await start({ 'tm:settings': JSON.stringify({ seenColour: true }) }));

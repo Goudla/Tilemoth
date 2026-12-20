@@ -406,19 +406,17 @@ function earnFx(n, label) {
   f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
   document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
 }
-// the companion moth rests on the top edge of the picture card, flies to whatever Find picks,
-// and hops when a colour is finished. It hides when its perch is off screen.
+// the companion moth rests on the colour label, off the picture, flies to whatever Find picks,
+// and hops when a colour is finished.
 const comp = { busy: 0 };
 function compUI() {
   const c = $('comp'), id = pid(); if (!c) return;
   if (!id) { c.classList.remove('on'); c.style.display = 'none'; return; }
   c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
 }
-// it sits on the picture's top edge; zoomed in, it rides on the label instead
 function compPerch() {
-  if (zoomedIn() || view.oy - 34 < AREA.y - 14) { const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect(); return { x: r.left - sr.left + 10, y: r.top - sr.top - 26, ok: r.width > 0 }; }
-  const x = view.ox + 10, y = view.oy - 8 - 26;
-  return { x, y, ok: x > -4 && x < VW - 32 && y > -4 && y < VH - 40 };
+  const r = $('pill').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  return { x: r.left - sr.left + 10, y: r.top - sr.top - 26, ok: true };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -676,11 +674,6 @@ function tipUI(ms) {
   const t = $('tip'); t.textContent = fillOn() ? 'Fill on' : 'Fill off'; t.classList.add('on');
   clearTimeout(tipT); tipT = setTimeout(() => t.classList.remove('on'), ms);
 }
-function colourDoneFx(k, bonus) {
-  const el = $('cdone'), c = G.pic.colors[k];
-  el.innerHTML = `<i style="background:${c};color:${inkOn(c)}">${ICON('check')}</i><span>${esc(G.pic.names[k])} done</span>${bonus ? `<span class="dpill">${ICON('dust')}+${bonus}</span>` : ''}`;
-  el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('on'), 1300);
-}
 
 // ============================================================ filling
 let strokeN = 0;
@@ -717,8 +710,8 @@ function afterFill() {
   }
   G.stroke = [];
   if (G.remain[G.sel] === 0) {
-    const bonus = id ? eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel], ownShare(G.sel)) : 0;
-    jarUI(); if (G.left > 0) colourDoneFx(G.sel, bonus);
+    if (id) eco.onColourDone(id, G.pic.id, G.sel, G.pic.counts[G.sel], ownShare(G.sel));
+    jarUI();
     if (G.left === 0) return complete();
     sound.chord(); compHop();
     // auto-advance to the next unfinished colour
@@ -1348,7 +1341,7 @@ function showFinish(fresh) {
   el.querySelector('.mat').prepend(art);
   show('done');
   el.querySelector('#d-x').addEventListener('click', () => go(''));
-  if (nx) el.querySelector('#d-next').addEventListener('click', () => go(nx.id)); else el.querySelector('#d-home').addEventListener('click', () => go(''));
+  if (nx) el.querySelector('#d-next').addEventListener('click', () => go(nx.id, true)); else el.querySelector('#d-home').addEventListener('click', () => go(''));
   el.querySelector('#d-save').addEventListener('click', () => savePicture(pic));
   const rb = el.querySelector('#d-replay'), order = G.order.slice();
   const replay = () => { rb.innerHTML = `${ICON('replay')}Replaying…`; replayInto(art, pic, order, () => { rb.innerHTML = `${ICON('replay')}Watch replay`; }); };
@@ -1662,9 +1655,12 @@ $('photo').addEventListener('change', () => {
 // ============================================================ routing
 function show(id) { ['home', 'play', 'done', 'view'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }
 let navDepth = 0;
-function go(id) {
-  if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
-  else if (navDepth > 0 && location.hash) { navDepth--; history.back(); }
+// Opening a picture adds one history step, so Back on the device returns to the pictures.
+// "Next" swaps the finished picture for the next one, so closing never steps back into it.
+function go(id, swap) {
+  if (id && swap && navDepth > 0 && location.hash) { if (location.hash !== '#' + id) location.replace('#' + id); else route(); }
+  else if (id) { if (location.hash !== '#' + id) { navDepth++; location.hash = id; } else route(); }
+  else if (navDepth > 0 && location.hash) { const n = navDepth; navDepth = 0; history.go(-n); }
   else { if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { location.hash = ''; return; } } route(); }
 }
 function route() {

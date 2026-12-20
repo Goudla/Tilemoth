@@ -203,12 +203,6 @@ svg.i .f{fill:currentColor;stroke:none}
 .pw em.free{background:var(--accent-soft);color:var(--accent);padding:0 12px}
 .pw.short{opacity:.45}
 .pw:active{background:var(--surface2)}
-.cdone{position:absolute;z-index:3;left:50%;top:calc(max(var(--sat),12px) + 250px);transform:translate(-50%,0);display:flex;align-items:center;gap:10px;height:56px;padding:0 12px;border-radius:28px;background:var(--surface);box-shadow:0 10px 28px rgba(42,36,51,.22);font-size:17px;font-weight:900;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .2s,transform .3s}
-.cdone.on{opacity:1;transform:translate(-50%,-16px)}
-.cdone i{width:28px;height:28px;border-radius:14px;display:grid;place-items:center}
-.cdone i svg{width:16px;height:16px;stroke-width:3}
-.cdone .dpill{height:28px;font-size:15px;margin-left:4px}
-.cdone span:last-child{margin-right:4px}
 
 /* ---------- Finished picture and gallery viewer ---------- */
 #done{background:var(--bg);overflow-y:auto;align-items:center;padding:calc(max(var(--sat),12px) + 8px) 16px calc(16px + var(--sab))}
