@@ -595,7 +595,7 @@ function openPicture(id, fresh) {
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
-  G.msg = null; $('play').setAttribute('aria-label', pic.name);
+  G.msg = null; $('play').classList.remove('finished'); $('play').setAttribute('aria-label', pic.name);
   buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closePower();
   $('saved').style.opacity = 0;
   if (G.done) { showFinish(false); return; }
@@ -820,10 +820,12 @@ const minScale = () => Math.min(fitScale() * 0.85, 6);
 const maxScale = () => Math.max(64, fitScale());
 const zoomedIn = () => !!G && view.s > fitScale() * 1.3;
 function fitView() { Object.assign(view, fitBox()); }
+// A picture bigger than the screen can pan until its edge reaches the middle of the free area,
+// so every square, even one in a corner, can sit clear of the buttons and the colour bar.
 function clampView() {
-  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 60;
-  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, VW - W - m, m);
-  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, VH - H - m, m);
+  const W = G.pic.w * view.s, H = G.pic.h * view.s, m = 60, cx = AREA.x + AREA.w / 2, cy = AREA.y + AREA.h / 2;
+  view.ox = W + 2 * 20 <= VW ? clamp(view.ox, 20 - W * 0.25, VW - 20 - W * 0.75) : clamp(view.ox, Math.min(VW - W - m, cx - W), Math.max(m, cx));
+  view.oy = H + 2 * 20 <= VH ? clamp(view.oy, 20 - H * 0.25, VH - 20 - H * 0.75) : clamp(view.oy, Math.min(VH - H - m, cy - H), Math.max(m, cy));
 }
 function zoomAt(s, px, py) {
   s = clamp(s, minScale(), maxScale());
@@ -1290,7 +1292,8 @@ function mothFound() {
 
 // ============================================================ finishing, the finished screen and the gallery viewer
 function complete() {
-  G.done = true; flushSave(); updateSwatches(false); updateProgressUI(); closePower();
+  // the tools and the emptied colour bar fade away as the last colour finishes
+  G.done = true; $('play').classList.add('finished'); flushSave(); updateSwatches(false); updateProgressUI(); closePower();
   const id = pid();
   const share = ownShare(null);
   G.payout = id ? eco.onPictureDone(id, G.pic.id, G.pic.user ? 4 : G.pic.tier, G.daily, share) : null;
@@ -1769,5 +1772,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
+window.__tm = { get G() { return G; }, view, AREA: () => AREA, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
 }

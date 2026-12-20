@@ -109,6 +109,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); }
   T.afterFill();
   ok(G.done && G.left === 0, 'picture completes');
+  ok(doc.getElementById('play').classList.contains('finished'), 'the tools and empty colour bar fade out at once');
   ok([...doc.querySelectorAll('#sw .s')].every((b) => b.classList.contains('gone')), 'finished colours leave the palette');
   await wait(1500);
   ok(doc.getElementById('done').classList.contains('on') && /FINISHED/.test(doc.getElementById('done').textContent), 'the finished screen shows');

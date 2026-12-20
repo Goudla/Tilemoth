@@ -162,6 +162,21 @@ async function start(storage, W, H) {
   ok(!cm.classList.contains('fly'), 'moth goes back to its perch');
   ok(!errors.length, 'no errors (moth): ' + errors.join(' | '));
 
+  // ---- Find puts the square in the middle of the free area at any zoom, even at the picture's edge
+  ({ win, doc, errors } = await start({ 'tm:settings': JSON.stringify({ seenColour: true }) }));
+  { const Tf = win.__tm; Tf.go('lighthouse-bay'); await wait(60);
+    const Gf = Tf.G, W = Gf.pic.w, cells = Gf.pic.cells; let k = -1; for (let i = cells.length - 1; k < 0; i--) k = cells[i]; Gf.sel = k;
+    const mine = [...cells.keys()].filter((i) => cells[i] === k), last = mine[mine.length - 1];
+    mine.forEach((i) => { if (i !== last) Tf.fillCell(i, false); }); Tf.afterFill(); Gf.sel = k;
+    for (const [s0, corner] of [[0, 0], [20, 1], [48, 2]]) {
+      if (s0) Tf.centreOn(corner === 1 ? 0 : W - 1, 0, s0, false); else Tf.fitView();
+      Tf.findNext(); await wait(700);
+      const v = Tf.view, a = Tf.AREA(), x = v.ox + ((last % W) + 0.5) * v.s, y = v.oy + (((last / W) | 0) + 0.5) * v.s;
+      ok(Math.abs(x - (a.x + a.w / 2)) < v.s && Math.abs(y - (a.y + a.h / 2)) < v.s, `Find centres a bottom-edge square from zoom ${s0 || 'fit'} (${x.toFixed(0)},${y.toFixed(0)} vs ${(a.x + a.w / 2).toFixed(0)},${(a.y + a.h / 2).toFixed(0)})`);
+    }
+  }
+  ok(!errors.length, 'no errors (find): ' + errors.join(' | '));
+
   // ---- leaving: after "Next", closing goes to the pictures, not back to the finished picture
   ({ win, doc, errors } = await start());
   win.__tm.go('lift-off'); await wait(60);
