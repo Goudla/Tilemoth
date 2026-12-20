@@ -35,6 +35,13 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     caches.open(CACHE)
       .then((c) => c.match(key, { ignoreSearch: true }))
-      .then((hit) => hit || fetch(req))
+      .then((hit) => (hit ? clean(hit) : fetch(req)))
   );
 });
+
+// Pages answers /privacy.html with a redirect to /privacy, so the cached copy is a redirected
+// response, and browsers refuse to show one of those for a page. A fresh copy of it is fine.
+function clean(res) {
+  if (!res.redirected) return res;
+  return res.blob().then((b) => new Response(b, { status: res.status, statusText: res.statusText, headers: res.headers }));
+}

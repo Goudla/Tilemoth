@@ -19,8 +19,9 @@ function makeSW(src) {
   };
   const caches = { open: async (n) => mkCache(n), keys: async () => [...stores.keys()], delete: async (n) => stores.delete(n) };
   class Request { constructor(u) { this.url = new URL(u, 'https://t.example/').href; } }
+  class Response { constructor(b, o) { this.body = b; this.status = o.status; this.redirected = false; } }
   const fetch = async (r) => ({ body: 'network ' + (r.url || r) });
-  vm.runInNewContext(src, { self, caches, Request, fetch, URL, Promise });
+  vm.runInNewContext(src, { self, caches, Request, Response, fetch, URL, Promise });
   const fire = async (t, ev = {}) => { let p = null; await handlers[t]({ ...ev, waitUntil: (x) => (p = x), respondWith: (x) => (p = x) }); return p && (await p); };
   return { self, stores, fire, handlers };
 }
@@ -42,6 +43,10 @@ ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholder
   ok(r && r.body.startsWith('cached'), 'opening the app offline serves the cached page');
   r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/privacy.html' } });
   ok(r && r.body.includes('privacy'), 'the privacy page opens as itself, not as the app');
+  // Pages redirects privacy.html to /privacy, so the cached copy says it was redirected.
+  c.set('https://t.example/privacy.html', { body: 'cached privacy', status: 200, redirected: true, blob: async () => 'cached privacy' });
+  r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/privacy.html' } });
+  ok(r && r.redirected === false && r.body === 'cached privacy', 'a redirected cached page is served as a fresh copy browsers will show');
   r = await S.fire('fetch', { request: { method: 'GET', mode: 'navigate', url: 'https://t.example/other.html' } });
   ok(r && r.body.startsWith('network'), 'other pages go to the network');
   r = await S.fire('fetch', { request: { method: 'GET', mode: 'no-cors', url: 'https://t.example/icon-192.png' } });
