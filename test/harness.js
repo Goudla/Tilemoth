@@ -4,7 +4,7 @@ let jsdom; try { jsdom = require('jsdom'); } catch (e) { jsdom = require('/tmp/j
 const { JSDOM } = jsdom;
 const fs = require('fs');
 const html = fs.readFileSync(__dirname + '/../out/index.html', 'utf8');
-function make(storage, W = 390, H = 844, page = html) {
+function make(storage, W = 390, H = 844, page = html, setup = null) {
   const errors = [];
   const dom = new JSDOM(page, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://x.test/', beforeParse(win) {
     win.matchMedia = () => ({ matches: false, addEventListener() {} });
@@ -29,6 +29,7 @@ function make(storage, W = 390, H = 844, page = html) {
     win.Element.prototype.scrollIntoView = function () {};
     win.Element.prototype.setPointerCapture = function () {};
     if (storage) Object.keys(storage).forEach((k) => win.localStorage.setItem(k, storage[k]));
+    if (setup) setup(win);
     win.addEventListener('error', (e) => errors.push(e.message));
   }});
   dom.window.console.error = (...a) => errors.push(a.join(' '));

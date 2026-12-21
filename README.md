@@ -44,6 +44,16 @@ Changes go through pull requests; GitHub runs all the tests on each one, and Clo
 
 `tm:v` is the storage version (2); `migrate()` upgrades older data on start. The app asks the browser to keep storage, saves before showing any error, and shows a reload screen if start-up fails. `site/privacy.html` is the privacy page (its contact line still needs filling in).
 
+## Published pictures (backend)
+
+New pictures reach the app without a release. Pages Functions in `functions/api/` serve them from Workers KV (binding `CONTENT`; namespaces `tilemoth-content` and `tilemoth-content-preview`):
+
+- `GET /api/feed` lists the published pictures (id, name, tier, date, hash). A picture opens once its date has begun in UTC+14, and the app holds it back until the player's own date.
+- `GET /api/pic/<id>?h=<hash>` serves one picture, cached for good under that hash.
+- `POST /api/admin/publish`, `GET /api/admin/manifest` and `POST /api/admin/generate` only accept a GitHub Actions OIDC token from this repository (`server/github-oidc.js`). In production that means the named workflow running on `main`; no shared secret exists.
+
+`src/feed.js` fetches the list, downloads each new picture once and keeps them in Cache Storage (`tm-content-1`) so they open offline. Published pictures lead their section, stay NEW for 14 days, and today's one is the picture of the day. If the backend is missing or down, the app shows its built-in pictures as before. `src/picture-check.js` is the one picture shape check shared by the app, the functions and the pipeline.
+
 ## Deploy
 
 Cloudflare Pages project `tilemoth` builds from `main` with build command `node tools/build.js site` and output directory `site`. Pushing to `main` deploys. Branches named `claude/*` get preview deployments.
