@@ -17,12 +17,13 @@ async function addPlayer(page, name = 'Ava') {
   await page.locator('#padd').click();
   await expect(page.locator('#home')).toHaveClass(/on/);
 }
-async function fresh(page) { await open(page, calm); await addPlayer(page); }
+const settled = (page) => page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+async function fresh(page) { await open(page, calm); await addPlayer(page); await settled(page); }
 async function openPic(page, id) {
   await page.evaluate((i) => window.__tm.go(i), id);
   await expect(page.locator('#play')).toHaveClass(/on/);
   // let fonts load and the layout settle, so square positions don't move between measuring and tapping
-  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  await settled(page);
   await page.waitForTimeout(150);
 }
 // where square i is on screen, in page coordinates
@@ -78,8 +79,10 @@ test('Fill paints a whole patch with one tap; off, a tap paints one square', asy
 
 test('a long press then a drag paints square by square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
-  await page.evaluate(() => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, 30, false); });
+  // zoom in on a square of the chosen colour
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
   const i = await target(page), p = await cellXY(page, i), b = await state(page);
+  expect(i).toBeGreaterThanOrEqual(0);
   // Playwright's WebKit can tap but not drag a finger, so the drag is sent as touch pointer events
   const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
