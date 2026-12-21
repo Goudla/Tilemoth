@@ -78,9 +78,11 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   await page.evaluate(() => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, 30, false); });
   const i = await target(page), p = await cellXY(page, i), b = await state(page);
-  await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.waitForTimeout(500);
-  for (let k = 1; k <= 6; k++) { await page.mouse.move(p.x + k * 5, p.y); await page.waitForTimeout(20); }
-  await page.mouse.up(); await page.waitForTimeout(300);
+  // Playwright's WebKit can tap but not drag a finger, so the drag is sent as touch pointer events
+  const touch = (type, x, y) => page.locator('#cv').dispatchEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true });
+  await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
+  for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
+  await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);
   const a = await state(page);
   expect(a.filled).toBeGreaterThan(b.filled);
   expect(a.s).toBeCloseTo(b.s, 3);
@@ -174,7 +176,7 @@ test('an old save opens with its Moondust and moths kept and Finds trimmed', asy
   const pid = 'oldp1';
   await open(page, {
     ...calm, 'tm:players': JSON.stringify([{ id: pid, name: 'Old', av: 'fox' }]), 'tm:cur': pid,
-    ['tm:w:' + pid]: JSON.stringify({ dust: 40, finds: 5, charge: 3, charged: 12, day: '', pics: {}, moths: ['classic', 'atlas'], comp: 'atlas', cards: ['lift-off'], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 300 }),
+    ['tm:w:' + pid]: JSON.stringify({ v: 1, dust: 40, finds: 5, charge: 3, charged: 12, day: '', pics: {}, moths: ['classic', 'atlas'], comp: 'atlas', cards: ['lift-off'], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 300 }),
   });
   await expect(page.locator('#home')).toHaveClass(/on/);
   const w = await wallet(page);
@@ -215,6 +217,23 @@ test('@ipad the colouring screen fits the iPad and Find works', async ({ page })
   await fresh(page); await openPic(page, 'coral-reef');
   await page.locator('#find').click(); await page.waitForTimeout(700);
   expect((await state(page)).s).toBeGreaterThanOrEqual(28);
+});
+
+// ---------- accessibility: no serious or critical WCAG 2 A/AA problems on the main screens
+const AxeBuilder = require('@axe-core/playwright').default;
+async function a11y(page, where) {
+  const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  const bad = r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  expect(bad.map((v) => `${where}: ${v.id} (${v.nodes.length}) ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+}
+test('the main screens pass an accessibility check', async ({ page }) => {
+  await fresh(page); await a11y(page, 'pictures');
+  await page.locator('#who').click(); await expect(page.locator('#sheet')).toBeVisible(); await a11y(page, 'settings');
+  await page.keyboard.press('Escape');
+  await openPic(page, 'lift-off'); await a11y(page, 'colouring');
+  await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });
+  await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 }); await a11y(page, 'finished');
+  await page.locator('#d-x').click(); await page.getByRole('tab', { name: /Gallery/ }).click(); await a11y(page, 'gallery');
 });
 
 // ---------- screenshots that fail on unexpected change
