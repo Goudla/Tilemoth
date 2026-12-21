@@ -23,7 +23,7 @@ npm run e2e                # end-to-end: WebKit as an iPhone (390pt, touch) and 
 
 Changes go through pull requests; GitHub runs all the tests on each one, and Cloudflare Pages builds a preview of the branch. New screenshots from a first run are saved in the run's `e2e` artifact, to be committed under `e2e/snapshots/`.
 
-`build.js` needs only Node. Cloudflare Pages runs the same command on every push, so the deployed site always matches `src/`. `node tools/build.js` (no argument) writes the single-file version to `out/` for the Claude artifact. The picture tools and tests (`convert.js`, `pixelart.js`, `scenes.js`, `test/`) also need `jsdom` (from `npm install`) and `@napi-rs/canvas`, which the picture tools load from `/tmp/jsd/node_modules`.
+`build.js` needs only Node. Cloudflare Pages runs the same command on every push, so the deployed site always matches `src/`. `node tools/build.js` (no argument) writes the single-file version to `out/` for the Claude artifact. The picture tools and tests (`convert.js`, `pixelart.js`, `scenes.js`, `test/`) also need `jsdom` (from `npm ci`) and `@napi-rs/canvas`, which the picture tools load from `/tmp/jsd/node_modules`.
 
 ## Home Screen app and updates
 

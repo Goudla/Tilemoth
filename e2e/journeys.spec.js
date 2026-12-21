@@ -21,6 +21,8 @@ async function fresh(page) { await open(page, calm); await addPlayer(page); }
 async function openPic(page, id) {
   await page.evaluate((i) => window.__tm.go(i), id);
   await expect(page.locator('#play')).toHaveClass(/on/);
+  // let fonts load and the layout settle, so square positions don't move between measuring and tapping
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
   await page.waitForTimeout(150);
 }
 // where square i is on screen, in page coordinates
@@ -79,11 +81,13 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   await page.evaluate(() => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, 30, false); });
   const i = await target(page), p = await cellXY(page, i), b = await state(page);
   // Playwright's WebKit can tap but not drag a finger, so the drag is sent as touch pointer events
-  const touch = (type, x, y) => page.locator('#cv').dispatchEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true });
+  const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
+  const held = await page.evaluate(() => !!window.__tm.G.brush);
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);
   const a = await state(page);
+  expect(held, 'the long press started painting').toBe(true);
   expect(a.filled).toBeGreaterThan(b.filled);
   expect(a.s).toBeCloseTo(b.s, 3);
 });
@@ -165,6 +169,7 @@ test('progress is still there after a reload', async ({ page }) => {
   const p = await cellXY(page, await target(page));
   await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
   const done = (await state(page)).filled;
+  expect(done).toBeGreaterThan(0);
   await page.locator('#back').click();
   await page.reload();
   await expect(page.locator('.continue[data-id="lift-off"]')).toBeVisible();
