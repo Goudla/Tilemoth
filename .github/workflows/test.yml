@@ -1,0 +1,66 @@
+# Runs every test on each pull request and push to main, then, after a push to main,
+# waits for Cloudflare Pages to deploy it and runs the smoke tests against the live site.
+name: Tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Unit and interaction tests
+        run: bash tools/test.sh
+      - run: npx playwright install --with-deps webkit chromium
+      - name: End-to-end tests (iPhone and iPad in WebKit, service worker in Chromium)
+        run: npx playwright test -c e2e/playwright.config.js --update-snapshots=missing
+        env: { CI: '1' }
+      - name: Save first-run screenshots to the pull request branch, for review
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env: { HEAD_REF: '${{ github.head_ref }}' }
+        run: |
+          [ -n "$(git status --porcelain e2e/snapshots)" ] || exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch -q origin "$HEAD_REF" && git checkout -q -B snapshots "origin/$HEAD_REF"
+          git add e2e/snapshots && git commit -q -m "First screenshots of the main screens, from CI" && git push -q origin "HEAD:$HEAD_REF"
+          echo "::warning::New screenshots were committed to $HEAD_REF; review them, then push again to run the tests against them."
+      - name: Keep the report and any new screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e
+          path: |
+            e2e-report
+            e2e-results
+            e2e/snapshots
+          if-no-files-found: ignore
+  live:
+    if: github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Wait for Cloudflare Pages to serve this version
+        run: |
+          v=$(node tools/build.js site | awk '/version/{print $4}')
+          echo "waiting for version $v"
+          for i in $(seq 1 60); do
+            curl -fsS "https://tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && { echo live; exit 0; }
+            sleep 10
+          done
+          echo "the live site never showed version $v"; exit 1
+      - run: npx playwright install --with-deps webkit
+      - name: Smoke tests against the live site
+        run: npx playwright test -c e2e/playwright.config.js
+        env: { CI: '1', E2E_URL: 'https://tilemoth-2vd.pages.dev' }

@@ -1,5 +1,7 @@
 // shared jsdom harness for the flow tests
-const { JSDOM } = require('/tmp/jsd/node_modules/jsdom');
+// jsdom from the repo's own install (npm ci), or a shared copy where there is none
+let jsdom; try { jsdom = require('jsdom'); } catch (e) { jsdom = require('/tmp/jsd/node_modules/jsdom'); }
+const { JSDOM } = jsdom;
 const fs = require('fs');
 const html = fs.readFileSync(__dirname + '/../out/index.html', 'utf8');
 function make(storage, W = 390, H = 844, page = html) {

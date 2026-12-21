@@ -67,6 +67,10 @@ const db7 = {}, eco7 = E.create({ load: (p) => (db7[p] ? JSON.parse(db7[p]) : nu
 db7.old = JSON.stringify({ v: 1, dust: 137, finds: 14, day: '2026-12-21', dn: 20808, charge: 12, charged: 1, pics: { x: { t: 500, c: [1], f: 1, m: 0 } }, moths: ['classic', 'rosy'], comp: 'rosy', cards: ['x'], tiles: {}, week: { n: 2972, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 0 }, earned: 300 });
 const w7 = eco7.wallet('old');
 ok(w7.v === 2 && w7.dust === 137 && w7.finds === 9 && !('charged' in w7) && w7.moths.length === 2 && w7.comp === 'rosy' && w7.cards.length === 1, 'old wallet: Moondust, moths and Mothbook kept; Finds trimmed to the new cap');
+const db8 = { old: JSON.stringify({ dust: 9, finds: 4, charge: 3, charged: 1, moths: ['classic'] }) };
+const e8 = E.create({ load: (pid) => (db8[pid] ? JSON.parse(db8[pid]) : null), save: (pid, w) => (db8[pid] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
+const w8 = e8.wallet('old');
+ok(w8.v === 2 && !('charge' in w8) && w8.dust === 9, 'a saved wallet with no version is treated as v1 and moved to the new rules');
 ok(eco7.onPictureDone('old', 'x', 3, false).finish === 0, 'old wallet: a picture already paid stays paid');
 // gentle hints and Plus
 const W4 = world({ gentle: true }); ok(W4.eco.wallet('g').finds === 15, 'gentle hints: 15 a day');

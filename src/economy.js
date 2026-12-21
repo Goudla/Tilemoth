@@ -39,7 +39,12 @@ const TM_ECO = (() => {
     const cache = new Map();
     function wallet(pid) {
       let w = cache.get(pid);
-      if (!w) { w = Object.assign(fresh(), io.load(pid) || {}); upgrade(pid, w); cache.set(pid, w); }
+      if (!w) {
+        const saved = io.load(pid);
+        // a saved wallet without a version is a v1 one: don't let fresh()'s v hide that
+        w = Object.assign(fresh(), saved || {}); if (saved && !saved.v) w.v = 1;
+        upgrade(pid, w); cache.set(pid, w);
+      }
       refill(pid, w);
       return w;
     }

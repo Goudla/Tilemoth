@@ -9,16 +9,21 @@ A colour-by-number web app for kids and adults. Works on iPhone and iPad, no ads
 - `tools/` holds the build and picture tools. `build.js` joins `src/` into one `index.html`.
 - `images/` holds the source pixel art that `tools/convert.js` turns into `src/images.js`.
 - `test/` holds the jsdom flow tests and render scripts.
+- `e2e/` holds the end-to-end tests: whole player journeys in real browsers, plus screenshots that fail on unexpected change.
+- `.github/workflows/test.yml` runs every test on each pull request, and after a merge waits for the deploy and runs the smoke tests against the live site.
 - `design/` holds the research and design notes.
 
 ## Build
 
 ```
 node tools/build.js site   # writes site/index.html, site/sw.js, site/_headers
-tools/test.sh              # builds, then runs unit, features, economy-ui, run and pwa tests
+tools/test.sh              # builds, then runs unit, features, economy-ui, run and pwa tests, then the e2e tests where browsers are installed
+npm run e2e                # end-to-end: WebKit as an iPhone (390pt, touch) and an iPad, Chromium for offline and updates
 ```
 
-`build.js` needs only Node. Cloudflare Pages runs the same command on every push, so the deployed site always matches `src/`. `node tools/build.js` (no argument) writes the single-file version to `out/` for the Claude artifact. The picture tools and tests (`convert.js`, `pixelart.js`, `scenes.js`, `test/`) also need `jsdom` and `@napi-rs/canvas`, which they currently load from `/tmp/jsd/node_modules`.
+Changes go through pull requests; GitHub runs all the tests on each one, and Cloudflare Pages builds a preview of the branch. New screenshots from a first run are saved in the run's `e2e` artifact, to be committed under `e2e/snapshots/`.
+
+`build.js` needs only Node. Cloudflare Pages runs the same command on every push, so the deployed site always matches `src/`. `node tools/build.js` (no argument) writes the single-file version to `out/` for the Claude artifact. The picture tools and tests (`convert.js`, `pixelart.js`, `scenes.js`, `test/`) also need `jsdom` (from `npm ci`) and `@napi-rs/canvas`, which the picture tools load from `/tmp/jsd/node_modules`.
 
 ## Home Screen app and updates
 
