@@ -30,19 +30,51 @@ if (!SITE) {
 }
 
 const site = path.join(ROOT, 'site');
+// Content Security Policy: the page may only run its own inline scripts (by hash) and load from
+// its own origin, so nothing injected into it can run or send data anywhere. It goes in a meta tag
+// so the end-to-end tests run under it too. Styles stay 'unsafe-inline' because the app sets
+// style attributes in markup it builds; that can't run code. Turning on web payments (TM_PAYMENTS=web)
+// will need the checkout's script and frame origins added here.
+const CSP_RULES = [
+  "default-src 'self'",
+  "script-src __SCRIPTS__",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "connect-src 'self' data: blob:",
+  "font-src 'self'",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "base-uri 'none'",
+  "form-action 'none'",
+  "object-src 'none'",
+];
+const csp = (page) => {
+  const hashes = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+    .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
+  return CSP_RULES.join('; ').replace('__SCRIPTS__', hashes.join(' '));
+};
 const statics = ['manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'privacy.html'];
 // The version is a hash of everything the app ships, so any change makes a new
 // sw.js, which is what tells installed copies that an update is waiting.
 const swSrc = fs.readFileSync(path.join(__dirname, 'sw.template.js'), 'utf8');
 const h = crypto.createHash('sha256').update(html).update(swSrc);
 statics.forEach((f) => h.update(fs.readFileSync(path.join(site, f))));
+h.update(CSP_RULES.join(';'));
 const version = h.digest('hex').slice(0, 10);
-fs.writeFileSync(path.join(site, 'index.html'), html.split('__VERSION__').join(version));
+const page = html.split('__VERSION__').join(version);
+fs.writeFileSync(path.join(site, 'index.html'), page.replace('<meta charset="utf-8">', (m) => `${m}\n<meta http-equiv="Content-Security-Policy" content="${csp(page)}">`));
 const sw = swSrc
   .replace('__VERSION__', version)
   .replace('__ASSETS__', JSON.stringify(['./', ...statics]));
 fs.writeFileSync(path.join(site, 'sw.js'), sw);
 fs.writeFileSync(path.join(site, '_headers'), [
+  '/*',
+  '  X-Content-Type-Options: nosniff',
+  '  Referrer-Policy: no-referrer',
+  '  X-Frame-Options: DENY',
+  "  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
+  '  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), bluetooth=(), serial=(), hid=()',
+  '  Cross-Origin-Opener-Policy: same-origin',
   '/',
   '  Cache-Control: no-cache',
   '/index.html',
