@@ -524,11 +524,12 @@ function renderPictures(p, prog) {
       b.className = (sec.row ? 'tile' : 'card') + (locked ? ' locked' : ''); b.dataset.id = pic.id;
       b.setAttribute('aria-label', `${fresh ? 'New: ' : ''}${pic.name}, ${sec.name}, ${status}${locked ? ', with Tilemoth Plus' : ''}`);
       const marks = `${g.done ? `<span class="ok">${ICON('check')}</span>` : ''}${locked ? `<span class="plus-tag">${ICON('lock')}Plus</span>` : ''}`;
-      if (sec.row) b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}${marks}`;
+      // a row tile: the picture, then its name, and a thin bar while it's on the go
+      if (sec.row) b.innerHTML = `<div class="th">${fresh ? '<span class="new">NEW</span>' : ''}${marks}</div><b>${esc(pic.name)}</b>${n && !g.done ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}`;
       else b.innerHTML = `${fresh ? '<span class="new">NEW</span>' : ''}<div class="th"></div><div class="meta"><b>${esc(pic.name)}</b><small class="${g.done ? 'fin' : ''}">${status}</small>${n && !g.done ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div>${marks}`;
       // a picture not started yet shows in full colour, so you can see what you'll make
       const t = thumb(pic, g.done || !n ? allCells(pic) : g.order);
-      if (sec.row) b.prepend(t); else b.querySelector('.th').appendChild(t);
+      b.querySelector('.th').prepend(t);
       box.appendChild(b);
     });
     gal.appendChild(el);
