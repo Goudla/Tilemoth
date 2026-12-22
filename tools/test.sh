@@ -19,7 +19,8 @@ console.log("size budget: " + Math.round(html.length / 1024) + " KB (max 340), "
 if (html.length > MAX_RAW || gz > MAX_GZ) { console.error("FAILED: site/index.html is over its size budget"); process.exit(1); }
 '
 # end-to-end tests in real browsers, where Playwright and its browsers are installed (GitHub runs them on every change)
-if node -e "require('@playwright/test')" 2>/dev/null && [ -n "$(ls "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" 2>/dev/null)" ]; then
+# (CI sets TM_SKIP_E2E here and runs them in their own step, so they run once)
+if [ -z "${TM_SKIP_E2E:-}" ] && node -e "require('@playwright/test')" 2>/dev/null && [ -n "$(ls "${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}" 2>/dev/null)" ]; then
   npx playwright test -c e2e/playwright.config.js
 else
   echo "e2e: skipped here (no Playwright browsers); GitHub runs them on every pull request"
