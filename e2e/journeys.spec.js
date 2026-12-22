@@ -298,6 +298,11 @@ test.describe('screens look as expected', () => {
   test('sheets and the power-ups card', async ({ page }) => {
     await fresh(page);
     await page.locator('#who').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);
+    // "Add a player" sits beside its plus, lined up with the avatars above, like an iOS list row
+    const add = page.locator('#s-add'), avatar = await page.locator('.set .av').first().boundingBox();
+    const icon = await add.locator('svg').boundingBox();
+    expect(Math.abs((icon.x + icon.width / 2) - (avatar.x + avatar.width / 2))).toBeLessThan(3);
+    expect(await add.evaluate((b) => { const r = document.createRange(); r.selectNodeContents(b); const t = [...r.getClientRects()].pop(); return t.left - b.querySelector('svg').getBoundingClientRect().right; })).toBeLessThan(24);
     await expect(page).toHaveScreenshot('settings.png');
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     await page.locator('#jar').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);
