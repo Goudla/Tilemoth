@@ -76,8 +76,9 @@ jobs:
             sleep 10
           done
           echo "the live site never showed version $v"; exit 1
-      - run: npx playwright install --with-deps webkit
+      - name: Install the test browser
         if: steps.wait.outputs.ready == '1'
+        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit && exit 0; echo "try $i stalled"; done; exit 1
       - name: Smoke tests against the live site
         if: steps.wait.outputs.ready == '1'
         run: npx playwright test -c e2e/playwright.config.js
