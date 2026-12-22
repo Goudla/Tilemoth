@@ -26,3 +26,12 @@ test('an error in the app sends one anonymous report', async ({ page }) => {
   expect(body.m).toContain('test boom');
   expect(sent[0]).not.toContain('Sam');
 });
+
+// On the live site: the report endpoint is there and checks what it's sent (an empty report is
+// refused before anything is stored, so this never files a fake error).
+test('@smoke the live site accepts error reports', async ({ request }) => {
+  test.skip(!process.env.E2E_URL, 'only against the deployed site, where the Pages Functions run');
+  const res = await request.post('/api/error', { data: {} });
+  expect(res.status()).toBe(400);
+  expect((await res.json()).error).toBe('no message');
+});
