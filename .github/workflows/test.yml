@@ -18,7 +18,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Unit and interaction tests
         run: bash tools/test.sh
-      - run: npx playwright install --with-deps webkit chromium
+      - name: Install the test browsers
+        # the apt mirror sometimes stalls; give each try 5 minutes, three tries
+        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit chromium && exit 0; echo "try $i stalled"; done; exit 1
       - name: End-to-end tests (iPhone and iPad in WebKit, service worker in Chromium)
         run: npx playwright test -c e2e/playwright.config.js --update-snapshots=missing
         env: { CI: '1' }
