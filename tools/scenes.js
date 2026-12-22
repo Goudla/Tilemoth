@@ -66,7 +66,7 @@ const SCENES = [
       ['#fff6d8', 'Sun white'], ['#173a66', 'Deep sea'], ['#2a5f8f', 'Sea blue'], ['#4f8fb8', 'Wave blue'], ['#f3a46e', 'Sun ripple'], ['#3b2f3f', 'Rock dark'], ['#6a5866', 'Rock'],
       ['#2f6b3f', 'Grass dark'], ['#5a9a4a', 'Grass'], ['#f4f1ea', 'White'], ['#d9393e', 'Lighthouse red'], ['#26203a', 'Ink'], ['#c8c2d8', 'Cloud lilac']],
     draw(H) {
-      const { x, w, h } = H;
+      const { w, h } = H;
       H.rect(H.vgrad(0, 46, [[0, '#1f2a5c'], [0.25, '#3b3f86'], [0.5, '#6b4c9a'], [0.68, '#b45f9a'], [0.82, '#f08a7a'], [0.93, '#ffb86b'], [1, '#ffe08a']]), 0, 0, w, h);
       [[8, 6], [20, 3], [33, 8], [50, 4], [56, 12], [4, 15], [44, 14], [27, 15]].forEach(([a, b]) => H.rect('#fff6d8', a, b, 1, 1));
       H.circ(H.rgrad(38, 46, 3, 14, [[0, 'rgba(255,224,138,0.9)'], [1, 'rgba(255,224,138,0)']]), 38, 46, 14);
@@ -189,7 +189,7 @@ const SCENES = [
       ['#f4f8ff', 'Snow'], ['#c3cfe6', 'Snow shadow'], ['#8e9cc4', 'Blue shadow'], ['#8a4a3a', 'Brick'], ['#5f2f28', 'Brick dark'], ['#6b4a3a', 'Timber'], ['#3a2a2a', 'Door brown'],
       ['#1d4a36', 'Pine dark'], ['#2f6e4f', 'Pine'], ['#9aa3cf', 'Smoke'], ['#e8434f', 'Scarf red'], ['#ff8a2a', 'Carrot'], ['#26203a', 'Coal']],
     draw(H) {
-      const { x, w, h } = H;
+      const { w, h } = H;
       H.rect(H.vgrad(0, 44, [[0, '#141a3d'], [0.45, '#232c63'], [0.8, '#3b4a8f'], [1, '#6874b8']]), 0, 0, w, h);
       H.circ('rgba(255,246,216,0.25)', 50, 10, 8); H.circ('#fff6d8', 50, 10, 4.5); H.circ('#232c63', 52, 8.6, 3.6);
       for (let i = 0; i < 20; i++) H.rect('#fff6d8', H.r() * 62, H.r() * 30, 1, 1);
@@ -220,7 +220,7 @@ const SCENES = [
       ['#5a2f22', 'Bark dark'], ['#c06b3a', 'Path'], ['#9a7a3a', 'Moss'], ['#6b7a2f', 'Olive'], ['#e86a2a', 'Fox orange'], ['#b8481f', 'Fox shade'], ['#fff6e8', 'Fox white'],
       ['#2a2433', 'Ink'], ['#e8434f', 'Mushroom red'], ['#f4f1ea', 'Spots'], ['#a46cf2', 'Berry']],
     draw(H) {
-      const { x, w, h } = H;
+      const { w, h } = H;
       H.rect(H.vgrad(0, 50, [[0, '#fbe3b4'], [0.6, '#f7c98a'], [1, '#e8a25a']]), 0, 0, w, h);
       // back trees
       for (const [tx, tw] of [[6, 3], [20, 2.2], [44, 2.6], [56, 3.4]]) { H.rect('#8a4a2a', tx, 0, tw, 56); H.rect('#5a2f22', tx + tw * 0.6, 0, tw * 0.4, 56); }

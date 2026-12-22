@@ -2,6 +2,7 @@
 # build both versions and run every test; stops at the first failure
 set -euo pipefail
 cd "$(dirname "$0")/.."
+npx eslint . && echo 'lint: clean'
 node tools/build.js >/dev/null
 node tools/build.js site >/dev/null
 for t in test/unit.js test/features.js test/economy-ui.js test/run.js test/pwa.js test/feed.js test/functions.mjs; do

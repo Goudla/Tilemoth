@@ -139,7 +139,7 @@ async function start(storage, W, H) {
   doc.getElementById('who').click(); await wait(10);
   doc.getElementById('veil').click(); ok(!sheetOpen(), 'tapping outside closes a sheet');
   doc.getElementById('who').click(); await wait(10);
-  const top = doc.querySelector('#sheet .sh-top'), pe = (t, el, y) => el.dispatchEvent(new win.MouseEvent(t, { bubbles: true, clientX: 200, clientY: y }));
+  const top = doc.querySelector('#sheet .sh-top');
   const P = (t, el, y) => { const e = new win.Event(t, { bubbles: true }); e.pointerType = 'mouse'; e.clientX = 200; e.clientY = y; el.dispatchEvent(e); };
   P('pointerdown', top, 100); P('pointermove', win, 120); P('pointermove', win, 200); P('pointermove', win, 320); P('pointerup', win, 320); await wait(10);
   ok(!sheetOpen(), 'dragging the top bar down closes a sheet');

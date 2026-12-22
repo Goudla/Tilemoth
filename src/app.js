@@ -45,13 +45,6 @@ const BASE = SCENES.filter((p) => p.tier !== 3).concat(TM_PICTURES.map(tmRaster)
 // pictures published since this build (src/feed.js), newest first so they lead their section
 let FEED = [];
 let PICS = BASE.slice();
-const TIERS = [
-  { name: 'Warm-up', sub: 'Quick and easy', c: 'var(--mint)', dot: 1 },
-  { name: 'Getting good', sub: 'More detail', c: 'var(--gold)', dot: 2 },
-  { name: 'Big ones', sub: 'Lots to colour', c: 'var(--coral)', dot: 3 },
-  { name: 'Masterpieces', sub: 'Shaded scenes, thousands of tiles', c: 'var(--plum)', dot: 4 },
-  { name: 'Your pictures', sub: 'Made from photos', c: 'var(--accent)', dot: 0 },
-];
 const picById = (id) => { syncUser(); return PICS.find((p) => p.id === id); };
 
 // ============================================================ pixel sprites (logo, avatars)
