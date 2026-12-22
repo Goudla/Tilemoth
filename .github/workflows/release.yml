@@ -64,16 +64,23 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci --no-audit --no-fund
       - name: Wait for Cloudflare Pages to serve this version
+        id: wait
         run: |
           v=$(node tools/build.js site | awk '/version/{print $4}')
           echo "waiting for version $v"
+          sha=$(git rev-parse HEAD)
           for i in $(seq 1 60); do
-            curl -fsS "https://tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && { echo live; exit 0; }
+            curl -fsS "https://tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && { echo live; echo "ready=1" >> "$GITHUB_OUTPUT"; exit 0; }
+            # a newer release moved live on while this one waited: that one checks itself
+            if [ "$(git ls-remote origin refs/heads/live | cut -f1)" != "$sha" ]; then echo "::notice::A newer release replaced $sha before it went live"; exit 0; fi
             sleep 10
           done
           echo "the live site never showed version $v"; exit 1
-      - run: npx playwright install --with-deps webkit
+      - name: Install the test browser
+        if: steps.wait.outputs.ready == '1'
+        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit && exit 0; echo "try $i stalled"; done; exit 1
       - name: Smoke tests against the live site
+        if: steps.wait.outputs.ready == '1'
         run: npx playwright test -c e2e/playwright.config.js
         env: { CI: '1', E2E_URL: 'https://tilemoth-2vd.pages.dev' }
   errors:
