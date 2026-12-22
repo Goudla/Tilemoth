@@ -1,5 +1,5 @@
 // POST /api/admin/generate: draws one candidate picture with Workers AI (the free daily
-// allowance), for the Pictures workflow. Body: { prompt, model?, seed?, width?, height? }.
+// allowance), for the Pictures workflow. Body: { prompt, model?, width?, height? }.
 // Answers with the image itself (PNG or JPEG).
 import { json } from '../../../server/content.js';
 import { verifyGitHubRun } from '../../../server/github-oidc.js';
@@ -27,11 +27,11 @@ export async function onRequestPost({ request, env }) {
       form.append('prompt', prompt);
       form.append('width', String(size(b.width)));
       form.append('height', String(size(b.height)));
-      if (Number.isInteger(b.seed)) form.append('seed', String(b.seed));
       const r = new Response(form);
       out = await env.AI.run(model.id, { multipart: { body: r.body, contentType: r.headers.get('content-type') } });
     } else {
-      out = await env.AI.run(model.id, { prompt, steps: 8, ...(Number.isInteger(b.seed) ? { seed: b.seed } : {}) });
+      // FLUX schnell on Workers AI takes no seed; every call draws a new picture
+      out = await env.AI.run(model.id, { prompt, steps: 8 });
     }
     const bytes = Uint8Array.from(atob(out.image), (c) => c.charCodeAt(0));
     const type = bytes[0] === 0x89 ? 'image/png' : 'image/jpeg';

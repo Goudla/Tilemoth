@@ -62,6 +62,7 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
   const usedIds = new Set(existing.map((p) => p.id).concat(L.loadRetired()));
   const todo = slots(existing).slice(0, MAX);
   const made = [], failed = [];
+  let sourceErrors = 0, gateTries = 0;
   fs.mkdirSync(L.DIR, { recursive: true }); fs.mkdirSync(L.PREVIEWS, { recursive: true });
   for (const slot of todo) {
     // up to two ideas per date, so one idea the source can't draw doesn't leave the day empty
@@ -76,8 +77,9 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
         // a new seed every day, so a retry draws new pictures rather than the same ones again
         const seed = seedOf(`${idea.id}:${opening}:${k}`);
         try { const c = await candidate(idea, seed); results.push({ ...c, g: L.gate(c.pic) }); }
-        catch (e) { results.push({ error: e.message }); }
+        catch (e) { results.push({ error: e.message }); sourceErrors++; }
       }
+      gateTries += results.filter((r) => r.g).length;
       const passing = results.filter((r) => r.g && r.g.ok).sort((a, b) => score(a.g, L.TIERS[idea.tier]) - score(b.g, L.TIERS[idea.tier]));
       if (!passing.length) {
         // failed drawings count against the idea; a source that drew nothing (no file, no key) doesn't
@@ -105,5 +107,7 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
   ];
   if (REPORT) fs.writeFileSync(REPORT, lines.join('\n') + '\n');
   console.log(lines.join('\n'));
+  // --strict (the pull request trial): fail when the source itself broke, not when the gate said no
+  if (process.argv.includes('--strict') && !made.length && sourceErrors && !gateTries) { console.error('the source drew nothing'); process.exit(1); }
   // nothing new is not a failure; the workflow just opens no pull request
 })().catch((e) => { console.error(e); process.exit(1); });
