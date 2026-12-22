@@ -46,7 +46,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   // power-ups: the + on Find opens Find, Lantern and Wand with prices
   doc.getElementById('more').click(); await wait(5);
   ok(doc.getElementById('power').classList.contains('on') && doc.querySelectorAll('#power .pw').length === 3, 'the + opens Power-ups: Find, Lantern, Wand');
-  ok(/Paints every \d+ left/.test(doc.getElementById('power').textContent), 'the Wand says what it paints');
+  ok(/Paints all the \d+s left/.test(doc.getElementById('power').textContent), 'the Wand says what it paints');
   const d1 = live.dust; doc.querySelector('[data-pw=lantern]').click(); await wait(5);
   ok(live.dust === d1 - 10 && G.lantern && [...G.pic.cells].every((k, i) => k !== G.sel || G.filled[i] || G.helped[i]), 'Lantern costs 10, lights every square left and marks them');
   // Wand: paints every square left in the colour for 5 + 1 per patch
