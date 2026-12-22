@@ -246,6 +246,8 @@ test('the main screens pass an accessibility check', async ({ page }) => {
 
 // ---------- screenshots that fail on unexpected change
 test.describe('screens look as expected', () => {
+  // no service worker here, so an update banner can't land in a screenshot
+  test.use({ serviceWorkers: 'block' });
   test('pictures', async ({ page }) => {
     await fresh(page);
     await expect(page).toHaveScreenshot('pictures.png');
@@ -270,6 +272,9 @@ test.describe('screens look as expected', () => {
     await expect(page).toHaveScreenshot('gallery.png');
     await page.locator('.gt[data-view="lift-off"]').click();
     await page.waitForTimeout(300);
+    // the artwork stays inside its frame and never covers the picture's name
+    const h = await page.locator('#view h2').boundingBox();
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('h2') != null, { x: h.x + 8, y: h.y + h.height / 2 })).toBe(true);
     await expect(page).toHaveScreenshot('viewer.png');
   });
   test('sheets and the power-ups card', async ({ page }) => {
