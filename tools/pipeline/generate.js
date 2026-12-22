@@ -38,7 +38,8 @@ function slots(existing) {
 }
 
 async function candidate(idea, seed) {
-  const img = await sources[SOURCE](idea, seed, { api: API });
+  // the free model sometimes times out under load: one more try before giving up on this drawing
+  const img = await sources[SOURCE](idea, seed, { api: API }).catch((e) => (/timeout|429|503/i.test(e.message) ? sources[SOURCE](idea, seed, { api: API }) : Promise.reject(e)));
   const t = L.TIERS[idea.tier];
   const base = { id: idea.id, name: idea.name, tier: idea.tier, buffer: img.bytes, k: t.colours[1], mergeDE: 7, minDE: 8, minColour: 3 };
   let p;
@@ -49,7 +50,8 @@ async function candidate(idea, seed) {
     // an inbox image may be real pixel art with its own grid; a model's drawing is read at the idea's size
     if (SOURCE === 'inbox') { try { p = await convertPixel(base); } catch (e) { p = null; } }
     const side = p && Math.max(p.w, p.h);
-    if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid, k: t.colours[1] + 8 });
+    // trim: false keeps the background border, which the gate reads to tell a framed subject from a cut-off one
+    if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid, k: t.colours[1] + 8, trim: false });
     p = L.clean(p, { maxColours: t.colours[1] });
   }
   const pic = { ...p }; delete pic.counts; // counts is the converter's own report, not picture data

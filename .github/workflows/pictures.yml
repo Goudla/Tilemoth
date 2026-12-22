@@ -80,10 +80,12 @@ jobs:
         if: github.event_name == 'pull_request' && always()
         run: |
           [ -n "$(ls content/pictures/*.json /tmp/rejects/*.png 2>/dev/null)" ] || exit 0
-          mkdir -p content/rejected && cp /tmp/rejects/*.png content/rejected/ 2>/dev/null || true
+          t=$(mktemp -d); mkdir -p "$t/rejected"
+          cp -r content/pictures content/previews "$t/"; cp /tmp/rejects/*.png "$t/rejected/" 2>/dev/null || true
+          cp /tmp/pictures-sheet.png "$t/previews/_sheet.png" 2>/dev/null || true
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cp /tmp/pictures-sheet.png content/previews/_sheet.png 2>/dev/null || true
-          git checkout -q --orphan trial && git rm -rq --cached . && git add content/pictures content/previews content/rejected && git commit -q -m "Trial pictures from run $GITHUB_RUN_ID" && git push -qf origin "HEAD:refs/heads/pictures-trial"
+          git checkout -q --orphan trial && git rm -rfq . && cp -r "$t"/* . && git add pictures previews rejected
+          git commit -q -m "Trial pictures from run $GITHUB_RUN_ID" && git push -qf origin "HEAD:refs/heads/pictures-trial"
       - name: Open a pull request for review
         if: github.event_name != 'pull_request' && steps.wait.outputs.open == '0'
         run: |
