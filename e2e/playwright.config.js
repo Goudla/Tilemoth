@@ -16,7 +16,7 @@ module.exports = defineConfig({
   projects: live
     ? [{ name: 'live-iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grep: /@smoke/ }]
     : [
-        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grepInvert: /@sw/ },
+        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grepInvert: /@sw|@ipad-only/ },
         { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'webkit' }, grep: /@ipad/ },
         { name: 'chromium', use: { ...devices['Pixel 7'], browserName: 'chromium' }, grep: /@sw/ },
       ],
