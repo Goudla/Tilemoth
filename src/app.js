@@ -9,7 +9,8 @@ const lum = (h) => { const c = rgb(h).map((v) => { v /= 255; return v <= 0.03928
 const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
 const inkOn = (h) => (contrast(h, '#2a2433') >= contrast(h, '#ffffff') ? '#2a2433' : '#ffffff');
 const mix = (h, t, a) => { const p = rgb(h), q = rgb(t); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
-const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.865 + 0.125 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+// the picture before it's painted: a light grey that keeps the shapes readable and the numbers legible
+const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.8 + 0.18 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
 const now = () => (performance && performance.now ? performance.now() : Date.now());
 const calm = () => settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
@@ -974,7 +975,7 @@ function glyph(num, px, style) {
   x.textAlign = 'center'; x.textBaseline = 'middle';
   // the chosen number in deep violet on its tint, the rest in soft ink
   if (style === 'hl') { x.font = `900 ${px}px ${glyphFont}`; x.fillStyle = '#4a2fd6'; }
-  else { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#625a6d'; }
+  else { x.font = `800 ${px}px ${glyphFont}`; x.fillStyle = '#4f4859'; }
   x.fillText(String(num), size / 2, size / 2 + px * 0.04);
   glyphCache.set(key, g); return g;
 }
