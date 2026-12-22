@@ -510,7 +510,7 @@ function renderPictures(p, prog) {
     const dp = dailyPicture(p.id), dg = prog[dp.id] || loadProgress(dp);
     const done = dg.done && (dg.t && dayKey(new Date(dg.t)) === dayKey());
     const pct = Math.floor((dg.order.length / paintable(dp)) * 100);
-    cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div class="tx"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${ICON('dust')}+${ER.daily} when you finish`}</small></div><span class="go">${done ? ICON('check') : pct ? 'Continue' : 'Start'}</span></button>`);
+    cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div class="tx"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${ICON('dust')}+${ER.daily} Moondust`}</small></div><span class="go">${done ? ICON('check') : pct ? 'Continue' : 'Start'}</span></button>`);
     cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done ? allCells(dp) : dg.order));
   }
   const gal = $('gal'); gal.innerHTML = '';
@@ -645,7 +645,7 @@ function buildSwatches() {
 }
 function chipSVG(k, sel) {
   const c = G.pic.colors[k], dark = inkOn(c) === '#ffffff', pct = 100 - (G.remain[k] / G.pic.counts[k]) * 100;
-  return `<svg viewBox="-8 -8 60 60" aria-hidden="true"><path d="${SQ()}" fill="${c}" stroke="rgba(42,36,51,.14)" stroke-width="1.5"/>${sel ? `<path d="${SQ(5)}" fill="none" stroke="var(--accent)" stroke-width="3"/>` : ''}${pct > 0.5 ? `<path d="${SQ(-4.5)}" fill="none" stroke="${dark ? 'rgba(255,255,255,.3)' : 'rgba(42,36,51,.14)'}" stroke-width="3"/><path d="${SQ(-4.5)}" fill="none" stroke="${dark ? '#fff' : '#2a2433'}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>`;
+  return `<svg viewBox="-8 -8 60 60" aria-hidden="true"><path d="${SQ()}" fill="${c}" stroke="rgba(42,36,51,.22)" stroke-width="1.5"/>${sel ? `<path d="${SQ(5)}" fill="none" stroke="var(--accent)" stroke-width="3"/>` : ''}${pct > 0.5 ? `<path d="${SQ(-4.5)}" fill="none" stroke="${dark ? 'rgba(255,255,255,.3)' : 'rgba(42,36,51,.14)'}" stroke-width="3"/><path d="${SQ(-4.5)}" fill="none" stroke="${dark ? '#fff' : '#2a2433'}" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="${pct.toFixed(1)} 100"/>` : ''}</svg>`;
 }
 function updateSwatches(scroll) {
   $('sw').querySelectorAll('.s').forEach((b) => {
@@ -909,8 +909,8 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('lantern', 'lantern', 'Lantern', `Lights up every ${k}`, price(ER.lantern), w.dust < ER.lantern)}
-    ${row('wand', 'wand', 'Wand', `Paints every ${k} left`, price(wc), w.dust < wc)}`;
+    ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
+    ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}`;
 }
 function openPower() {
   if (!G || G.left === 0) return;
@@ -1455,7 +1455,7 @@ function shopSheet() {
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
       <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${w.weekPaid === w.week.n ? 'Weekly goal done' : `${left} more day${left === 1 ? '' : 's'}: +${ER.weekDust}`}</div></div>
-      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each<br>Hold Find for power-ups</p></div>
+      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each. More power-ups on the + by Find.</p></div>
     </div>
     <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>
