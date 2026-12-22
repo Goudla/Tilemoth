@@ -1,0 +1,374 @@
+[
+  {
+    "id": "ice-cream-cone",
+    "name": "Ice cream cone",
+    "tier": 0,
+    "prompt": "a single scoop strawberry ice cream cone with a cherry on top"
+  },
+  {
+    "id": "sun-hat",
+    "name": "Sun hat",
+    "tier": 0,
+    "prompt": "a straw sun hat with a red ribbon"
+  },
+  {
+    "id": "hot-air-balloon",
+    "name": "Hot air balloon",
+    "tier": 0,
+    "prompt": "a striped hot air balloon in a clear sky"
+  },
+  {
+    "id": "watermelon-slice",
+    "name": "Watermelon slice",
+    "tier": 0,
+    "prompt": "a slice of watermelon with black seeds"
+  },
+  {
+    "id": "little-cactus",
+    "name": "Little cactus",
+    "tier": 0,
+    "prompt": "a small round cactus in a terracotta pot with one pink flower"
+  },
+  {
+    "id": "paper-boat",
+    "name": "Paper boat",
+    "tier": 0,
+    "prompt": "a folded paper boat floating on blue water"
+  },
+  {
+    "id": "rubber-duck",
+    "name": "Rubber duck",
+    "tier": 0,
+    "prompt": "a yellow rubber duck with an orange beak"
+  },
+  {
+    "id": "snail",
+    "name": "Snail",
+    "tier": 0,
+    "prompt": "a friendly snail with a spiral shell"
+  },
+  {
+    "id": "cupcake",
+    "name": "Cupcake",
+    "tier": 0,
+    "prompt": "a cupcake with pink icing and sprinkles"
+  },
+  {
+    "id": "rainbow",
+    "name": "Rainbow",
+    "tier": 0,
+    "prompt": "a rainbow arching over two fluffy clouds"
+  },
+  {
+    "id": "lighthouse",
+    "name": "Lighthouse",
+    "tier": 0,
+    "prompt": "a red and white lighthouse on a small rock"
+  },
+  {
+    "id": "kite",
+    "name": "Kite",
+    "tier": 0,
+    "prompt": "a diamond kite with a long bow-tied tail"
+  },
+  {
+    "id": "strawberry",
+    "name": "Strawberry",
+    "tier": 0,
+    "prompt": "a big ripe strawberry with green leaves"
+  },
+  {
+    "id": "mushroom",
+    "name": "Mushroom",
+    "tier": 0,
+    "prompt": "a red mushroom with white spots"
+  },
+  {
+    "id": "teapot",
+    "name": "Teapot",
+    "tier": 0,
+    "prompt": "a round blue teapot with steam"
+  },
+  {
+    "id": "penguin-chick",
+    "name": "Penguin chick",
+    "tier": 0,
+    "prompt": "a fluffy grey penguin chick"
+  },
+  {
+    "id": "beach-ball",
+    "name": "Beach ball",
+    "tier": 0,
+    "prompt": "a striped beach ball on sand"
+  },
+  {
+    "id": "sailboat",
+    "name": "Sailboat",
+    "tier": 0,
+    "prompt": "a small sailboat with a white sail"
+  },
+  {
+    "id": "owl",
+    "name": "Owl",
+    "tier": 0,
+    "prompt": "a round brown owl on a branch"
+  },
+  {
+    "id": "apple",
+    "name": "Apple",
+    "tier": 0,
+    "prompt": "a shiny red apple with a leaf"
+  },
+  {
+    "id": "pineapple",
+    "name": "Pineapple",
+    "tier": 0,
+    "prompt": "a pineapple with spiky leaves"
+  },
+  {
+    "id": "ladybird",
+    "name": "Ladybird",
+    "tier": 0,
+    "prompt": "a ladybird on a green leaf"
+  },
+  {
+    "id": "lorikeet",
+    "name": "Lorikeet",
+    "tier": 1,
+    "prompt": "a rainbow lorikeet perched on a branch with red flowers"
+  },
+  {
+    "id": "koala-nap",
+    "name": "Koala nap",
+    "tier": 1,
+    "prompt": "a sleepy koala hugging a eucalyptus branch"
+  },
+  {
+    "id": "cat-in-a-box",
+    "name": "Cat in a box",
+    "tier": 1,
+    "prompt": "a ginger cat squeezed into a cardboard box that is too small"
+  },
+  {
+    "id": "fox-in-the-snow",
+    "name": "Fox in the snow",
+    "tier": 1,
+    "prompt": "a red fox curled up asleep in snow"
+  },
+  {
+    "id": "treehouse",
+    "name": "Treehouse",
+    "tier": 1,
+    "prompt": "a tiny wooden treehouse in a leafy tree with a rope ladder"
+  },
+  {
+    "id": "turtle",
+    "name": "Turtle",
+    "tier": 1,
+    "prompt": "a sea turtle swimming over a coral reef"
+  },
+  {
+    "id": "hedgehog",
+    "name": "Hedgehog",
+    "tier": 1,
+    "prompt": "a hedgehog carrying an apple on its spikes"
+  },
+  {
+    "id": "bunny-and-carrot",
+    "name": "Bunny and carrot",
+    "tier": 1,
+    "prompt": "a white bunny nibbling a carrot in the grass"
+  },
+  {
+    "id": "frog-on-a-lily-pad",
+    "name": "Frog on a lily pad",
+    "tier": 1,
+    "prompt": "a green frog sitting on a lily pad with a pink water lily"
+  },
+  {
+    "id": "food-truck",
+    "name": "Food truck",
+    "tier": 1,
+    "prompt": "a colourful food truck selling tacos"
+  },
+  {
+    "id": "bicycle",
+    "name": "Bicycle",
+    "tier": 1,
+    "prompt": "a vintage bicycle with a basket of flowers"
+  },
+  {
+    "id": "campfire",
+    "name": "Campfire",
+    "tier": 1,
+    "prompt": "a campfire under a starry night with a tent"
+  },
+  {
+    "id": "whale",
+    "name": "Whale",
+    "tier": 1,
+    "prompt": "a blue whale spouting water at sunset"
+  },
+  {
+    "id": "robot-friend",
+    "name": "Robot friend",
+    "tier": 1,
+    "prompt": "a small friendly robot waving with one hand"
+  },
+  {
+    "id": "teacup-pig",
+    "name": "Teacup pig",
+    "tier": 1,
+    "prompt": "a pink piglet sitting in a teacup"
+  },
+  {
+    "id": "dragonfly",
+    "name": "Dragonfly",
+    "tier": 1,
+    "prompt": "a dragonfly with shimmering wings above a pond"
+  },
+  {
+    "id": "panda-snack",
+    "name": "Panda snack",
+    "tier": 1,
+    "prompt": "a panda eating bamboo"
+  },
+  {
+    "id": "bee-and-sunflower",
+    "name": "Bee and sunflower",
+    "tier": 1,
+    "prompt": "a bumblebee on a big sunflower"
+  },
+  {
+    "id": "octopus",
+    "name": "Octopus",
+    "tier": 1,
+    "prompt": "a purple octopus holding a seashell"
+  },
+  {
+    "id": "snow-globe",
+    "name": "Snow globe",
+    "tier": 1,
+    "prompt": "a snow globe with a tiny cabin inside"
+  },
+  {
+    "id": "pug",
+    "name": "Pug",
+    "tier": 1,
+    "prompt": "a pug dog wearing a little scarf"
+  },
+  {
+    "id": "lighthouse-storm",
+    "name": "Lighthouse storm",
+    "tier": 2,
+    "prompt": "a lighthouse on a cliff with big waves and a stormy sky"
+  },
+  {
+    "id": "night-market",
+    "name": "Night market",
+    "tier": 2,
+    "prompt": "a lantern-lit night market stall selling dumplings"
+  },
+  {
+    "id": "garden-shed",
+    "name": "Garden shed",
+    "tier": 2,
+    "prompt": "a garden shed covered in climbing roses with a watering can"
+  },
+  {
+    "id": "reef",
+    "name": "Reef",
+    "tier": 2,
+    "prompt": "a coral reef with clownfish, sea anemone and bubbles"
+  },
+  {
+    "id": "mountain-cabin",
+    "name": "Mountain cabin",
+    "tier": 2,
+    "prompt": "a log cabin by a lake with pine trees and mountains"
+  },
+  {
+    "id": "bakery-window",
+    "name": "Bakery window",
+    "tier": 2,
+    "prompt": "a bakery shop window full of bread, croissants and cakes"
+  },
+  {
+    "id": "city-tram",
+    "name": "City tram",
+    "tier": 2,
+    "prompt": "a vintage green tram on a city street"
+  },
+  {
+    "id": "fishing-village",
+    "name": "Fishing village",
+    "tier": 2,
+    "prompt": "small colourful houses by a harbour with fishing boats"
+  },
+  {
+    "id": "desert-camel",
+    "name": "Desert camel",
+    "tier": 2,
+    "prompt": "a camel walking past cactus at sunset in the desert"
+  },
+  {
+    "id": "dragon-hoard",
+    "name": "Dragon hoard",
+    "tier": 3,
+    "prompt": "a small dragon curled around a pile of gold coins in a cave"
+  },
+  {
+    "id": "autumn-forest",
+    "name": "Autumn forest",
+    "tier": 3,
+    "prompt": "a deer in an autumn forest with falling orange leaves"
+  },
+  {
+    "id": "space-station",
+    "name": "Space station",
+    "tier": 3,
+    "prompt": "an astronaut floating outside a space station above Earth"
+  },
+  {
+    "id": "castle-in-clouds",
+    "name": "Castle in clouds",
+    "tier": 3,
+    "prompt": "a fairy-tale castle on top of clouds at sunrise"
+  },
+  {
+    "id": "underwater-city",
+    "name": "Underwater city",
+    "tier": 3,
+    "prompt": "an underwater city with domes, fish and kelp"
+  },
+  {
+    "id": "train-in-the-hills",
+    "name": "Train in the hills",
+    "tier": 3,
+    "prompt": "a steam train crossing a stone bridge through green hills"
+  },
+  {
+    "id": "winter-village",
+    "name": "Winter village",
+    "tier": 3,
+    "prompt": "a snowy village at night with glowing windows and a frozen pond"
+  },
+  {
+    "id": "jungle-waterfall",
+    "name": "Jungle waterfall",
+    "tier": 3,
+    "prompt": "a jungle waterfall with parrots and big leaves"
+  },
+  {
+    "id": "airship",
+    "name": "Airship",
+    "tier": 3,
+    "prompt": "a wooden airship sailing through sunset clouds"
+  },
+  {
+    "id": "bookshop-cat",
+    "name": "Bookshop cat",
+    "tier": 3,
+    "prompt": "a cosy bookshop with tall shelves and a cat asleep on a chair"
+  }
+]

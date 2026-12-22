@@ -1,0 +1,103 @@
+# Makes new pictures ahead of time and opens a pull request for review. Every picture is looked
+# at by eye (shape, anatomy) before the pull request is merged; merging publishes them (publish.yml).
+# Runs every morning (Sydney) and does nothing while a pictures pull request is waiting or the
+# schedule is already full. On a pull request that changes the pipeline, it makes two pictures
+# against that pull request's own preview, as a test, and commits nothing.
+name: Pictures
+on:
+  schedule:
+    - cron: '17 19 * * *'
+  workflow_dispatch:
+    inputs:
+      source: { description: 'workers (free), retro (needs RD_API_KEY) or inbox', default: '' }
+      days: { description: 'how many days ahead to fill', default: '14' }
+      max: { description: 'most pictures this run', default: '8' }
+  pull_request:
+    paths: ['tools/pipeline/**', 'tools/convert.js', 'functions/api/admin/generate.js', 'server/**', '.github/workflows/pictures.yml']
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  id-token: write
+concurrency: { group: pictures, cancel-in-progress: false }
+defaults:
+  run: { shell: bash } # -eo pipefail, so a failing check fails the step
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOURCE: ${{ inputs.source || vars.TM_PICTURE_SOURCE || 'workers' }}
+      DAYS: ${{ inputs.days || '14' }}
+      MAX: ${{ inputs.max || '8' }}
+      RD_API_KEY: ${{ secrets.RD_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Check the inputs
+        run: |
+          [[ "$SOURCE" =~ ^(workers|retro|inbox)$ && "$DAYS" =~ ^[0-9]{1,2}$ && "$MAX" =~ ^[0-9]{1,2}$ ]] || { echo "::error::bad inputs"; exit 1; }
+      - name: Skip while a pictures pull request waits for review
+        if: github.event_name != 'pull_request'
+        id: wait
+        run: |
+          n=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '[.[] | select(.head.ref | startswith("claude/pictures-"))] | length')
+          echo "open=$n" >> "$GITHUB_OUTPUT"
+          [ "$n" = "0" ] || echo "::notice::A pictures pull request is still open; not making more."
+      - name: Wait for this pull request's preview
+        if: github.event_name == 'pull_request'
+        env: { HEAD_REF: '${{ github.head_ref }}' }
+        run: |
+          v=$(node tools/build.js site | awk '/version/{print $4}')
+          slug=$(echo "$HEAD_REF" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | cut -c1-28 | sed 's/-*$//')
+          echo "TM_API=https://$slug.tilemoth-2vd.pages.dev" >> "$GITHUB_ENV"
+          for i in $(seq 1 60); do curl -fsS "https://$slug.tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && exit 0; sleep 10; done
+          echo "the preview never showed version $v"; exit 1
+      - name: Make pictures
+        if: github.event_name == 'pull_request' || steps.wait.outputs.open == '0'
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            node tools/pipeline/generate.js --source workers --days 7 --max 2 --candidates 2 --report /tmp/report.md
+          else
+            node tools/pipeline/generate.js --source "$SOURCE" --days "$DAYS" --max "$MAX" --report /tmp/report.md --api https://tilemoth-2vd.pages.dev
+          fi
+          node test/content.js | grep -v '^PASS'
+          cat /tmp/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the previews
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: |
+            /tmp/report.md
+            /tmp/pictures-sheet.png
+            content/previews
+          if-no-files-found: ignore
+      - name: Keep a pull request's trial pictures on a branch, for a look by eye
+        if: github.event_name == 'pull_request' && always()
+        run: |
+          [ -n "$(ls content/pictures/*.json 2>/dev/null)" ] || exit 0
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cp /tmp/pictures-sheet.png content/previews/_sheet.png 2>/dev/null || true
+          git checkout -q --orphan trial && git rm -rq --cached . && git add content/pictures content/previews && git commit -q -m "Trial pictures from run $GITHUB_RUN_ID" && git push -qf origin "HEAD:refs/heads/pictures-trial"
+      - name: Open a pull request for review
+        if: github.event_name != 'pull_request' && steps.wait.outputs.open == '0'
+        run: |
+          [ -n "$(git status --porcelain content/pictures)" ] || { echo "nothing new"; exit 0; }
+          d=$(date -u +%Y-%m-%d); b="claude/pictures-$d-$GITHUB_RUN_ID"
+          mkdir -p content/review && cp /tmp/pictures-sheet.png "content/review/$d.png"
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b "$b" && git add content && git commit -q -m "Pictures for review, made $d" && git push -q origin "$b"
+          sha=$(git rev-parse HEAD)
+          { echo "New pictures for the schedule. Look at every one by eye (shape, anatomy, anything odd) before merging; merging publishes them on their dates."
+            echo; echo "![All new pictures](https://github.com/$GITHUB_REPOSITORY/blob/$sha/content/review/$d.png?raw=true)"; echo
+            cat /tmp/report.md
+            echo; echo "To drop one: delete its files in content/pictures and content/previews on this branch, then merge. Its date is filled again next morning."; } > /tmp/body.md
+          if ! gh api "repos/$GITHUB_REPOSITORY/pulls" -f title="Pictures for review, made $d" -f head="$b" -f base=main -F body=@/tmp/body.md --jq .html_url; then
+            echo "::warning::Could not open the pull request (the repo setting that lets Actions open pull requests may be off). The pictures are on branch $b."
+          fi
+          # a pull request opened by this workflow doesn't start other workflows, so start the tests on it
+          gh workflow run test.yml --ref "$b" || echo "::warning::could not start the tests on $b"
