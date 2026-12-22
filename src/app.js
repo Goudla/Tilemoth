@@ -1761,8 +1761,10 @@ $('photo').addEventListener('change', () => {
   img.onerror = () => { URL.revokeObjectURL(url); toast('That photo couldn’t be opened. Try another one.'); };
   img.onload = () => {
     URL.revokeObjectURL(url);
-    // two sliders: how many squares across, and how many colours; the preview follows as they move
-    const opt = { long: 40, k: 12 };
+    // one slider from Easy to Hard sets both how many squares across and how many colours;
+    // Fine tune has the two on their own. The preview follows as they move.
+    const level = (t) => ({ long: 16 + Math.round((t * 80) / 4) * 4, k: Math.round(5 + t * 19) });
+    const opt = level(0.3);
     let made = null, buildT = 0;
     const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
     const build = () => {
@@ -1790,10 +1792,17 @@ $('photo').addEventListener('change', () => {
       <p>Your photo stays on this device.</p>
       <canvas class="mk-prev" style="width:min(100%,320px)"></canvas>
       <p class="hint" id="mk-note"></p>
-      <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="96" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
-      <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="24" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
+      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="30" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
+      <details class="fine"><summary>Fine tune</summary>
+        <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="96" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
+        <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="24" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
+      </details>
       <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>
     `, (sh) => {
+      sh.querySelector('#mk-lvl').addEventListener('input', (e) => {
+        Object.assign(opt, level(+e.target.value / 100));
+        sh.querySelector('#mk-long').value = opt.long; sh.querySelector('#mk-k').value = opt.k; rebuild();
+      });
       sh.querySelector('#mk-long').addEventListener('input', (e) => { opt.long = +e.target.value; rebuild(); });
       sh.querySelector('#mk-k').addEventListener('input', (e) => { opt.k = +e.target.value; rebuild(); });
       sh.querySelector('#mk-go').addEventListener('click', () => {
