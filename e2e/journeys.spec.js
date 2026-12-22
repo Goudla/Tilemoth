@@ -143,6 +143,7 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
   await page.waitForTimeout(350);
   expect(+(await page.locator('#dock').evaluate((d) => getComputedStyle(d).opacity))).toBeLessThan(0.05);
   await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
+  await expect(page.locator('#d-share')).toHaveText(/Share/);
   await page.locator('#d-x').click();
   await expect(page.locator('#home')).toHaveClass(/on/);
   expect(await page.evaluate(() => location.hash)).toBe('');
@@ -155,6 +156,8 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
     const b = await badge.boundingBox();
     const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('.mt') != null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
     expect(top).toBe(true);
+    const th = await tile.locator('.th').boundingBox();
+    expect(b.x >= th.x && b.y >= th.y && b.x + b.width <= th.x + th.width && b.y + b.height <= th.y + th.height, 'the badge sits inside the tile').toBe(true);
   }
 });
 
