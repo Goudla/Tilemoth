@@ -1,0 +1,78 @@
+# The live site deploys from the `live` branch, not `main`.
+# After every test passes on a push to main, this moves `live` to that commit, tags the release,
+# waits for Cloudflare Pages to serve it, and runs the smoke tests against the live site.
+# Run it by hand with a commit to roll back; it also smoke-tests the live site every morning.
+name: Release
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit on main to put live (use an older one to roll back)
+        required: true
+  schedule:
+    - cron: '0 20 * * *' # about 7am in Sydney
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sha: ${{ steps.move.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Move live to the tested commit
+        id: move
+        env:
+          WANTED: ${{ inputs.sha || github.event.workflow_run.head_sha }}
+          ROLLBACK: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -euo pipefail
+          sha=$(git rev-parse --verify "$WANTED^{commit}")
+          git merge-base --is-ancestor "$sha" origin/main || { echo "$sha is not on main"; exit 1; }
+          if git rev-parse -q --verify origin/live >/dev/null && [ "$ROLLBACK" != true ]; then
+            # a slower, older run must never move live backwards
+            if git merge-base --is-ancestor "$sha" origin/live; then echo "live already has $sha"; echo "sha=$sha" >> "$GITHUB_OUTPUT"; exit 0; fi
+            git push origin "$sha:refs/heads/live"
+          else
+            git push --force origin "$sha:refs/heads/live"
+          fi
+          tag="release-$(date -u +%Y%m%d-%H%M%S)"
+          git tag "$tag" "$sha" && git push origin "$tag"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Live is now $sha ($tag)" >> "$GITHUB_STEP_SUMMARY"
+  smoke:
+    needs: promote
+    if: always() && (needs.promote.result == 'success' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ needs.promote.outputs.sha || 'live' }}" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --no-audit --no-fund
+      - name: Wait for Cloudflare Pages to serve this version
+        run: |
+          v=$(node tools/build.js site | awk '/version/{print $4}')
+          echo "waiting for version $v"
+          for i in $(seq 1 60); do
+            curl -fsS "https://tilemoth-2vd.pages.dev/sw.js?t=$i" | grep -q "$v" && { echo live; exit 0; }
+            sleep 10
+          done
+          echo "the live site never showed version $v"; exit 1
+      - run: npx playwright install --with-deps webkit
+      - name: Smoke tests against the live site
+        run: npx playwright test -c e2e/playwright.config.js
+        env: { CI: '1', E2E_URL: 'https://tilemoth-2vd.pages.dev' }

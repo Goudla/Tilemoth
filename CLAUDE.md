@@ -13,11 +13,16 @@ Rules for every session (human or agent) that changes this repo. Doug wants a be
 7. **After merge, confirm the live version** (Settings shows it; the live smoke test checks it). If the live app breaks, roll back first, then fix forward through a PR.
 8. **Phone first.** Design and test for iPhone portrait; iPad is secondary.
 
-Until the release gate lands (production deploys from a `live` branch that CI moves only after tests pass), Cloudflare deploys every push to `main`, so a merge is a deploy.
+## How a change goes live
+
+Cloudflare Pages deploys the `live` branch, not `main`. When every test passes on a push to `main`, `.github/workflows/release.yml` moves `live` to that commit, tags it `release-<date>`, waits for Cloudflare to serve the new version and runs the smoke tests against the live site. A red build on `main` never reaches players. Never push to `live` by hand.
+
+The same workflow smoke-tests the live site every morning (about 7am Sydney).
 
 ## Rollback
 
-- Cloudflare dashboard: Workers & Pages, tilemoth, Deployments, pick the last good one, Rollback. Takes seconds.
+- GitHub, Actions, Release, Run workflow, with the last good commit on `main` (the `release-*` tags list them). It moves `live` back and smoke-tests it.
+- Faster in an emergency: Cloudflare dashboard, Workers & Pages, tilemoth, Deployments, the last good one, Rollback. Then run the Release workflow too, so `live` matches.
 - Then revert the bad PR with a new PR.
 
 ## Code and data rules
