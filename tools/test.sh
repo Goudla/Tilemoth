@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 npx eslint . && echo 'lint: clean'
 node tools/build.js >/dev/null
 node tools/build.js site >/dev/null
-for t in test/unit.js test/features.js test/economy-ui.js test/run.js test/pwa.js test/feed.js test/functions.mjs; do
+for t in test/unit.js test/features.js test/economy-ui.js test/run.js test/pwa.js test/feed.js test/functions.mjs test/errors.mjs; do
   [ -f "$t" ] || continue
   out=$(node "$t" 2>&1) || { echo "$out" | grep -v '^PASS\|^ok ' ; echo "FAILED: $t"; exit 1; }
   echo "$t: $(echo "$out" | tail -1)"

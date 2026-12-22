@@ -76,3 +76,35 @@ jobs:
       - name: Smoke tests against the live site
         run: npx playwright test -c e2e/playwright.config.js
         env: { CI: '1', E2E_URL: 'https://tilemoth-2vd.pages.dev' }
+  errors:
+    # Every morning (and when run by hand): the errors the live app reported in the last day.
+    # New ones go on one open GitHub issue, "Errors on the live site", for the next session to fix.
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+      issues: write
+      contents: read
+    steps:
+      - name: Read the errors the live app reported
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=tilemoth" | jq -r .value)
+          curl -fsS -H "Authorization: Bearer $tok" "https://tilemoth-2vd.pages.dev/api/admin/errors?days=1" > errors.json
+          n=$(jq '.errors | length' errors.json)
+          echo "$n distinct errors reported in the last day" >> "$GITHUB_STEP_SUMMARY"
+          [ "$n" -gt 0 ] || exit 0
+          {
+            echo "Errors the live app reported in the day before $(date -u +%F' '%H:%M) UTC, most frequent first."
+            echo
+            jq -r '.errors[] | "- **\(.message)**: \(.count) times, version \(.version), \(.browser)\n\n  ```\n\(.stack | split("\n") | map("  " + .) | join("\n"))\n  ```\n"' errors.json
+          } > report.md
+          title="Errors on the live site"
+          num=$(gh api "repos/$REPO/issues?state=open&per_page=100" --jq "[.[] | select(.title == \"$title\" and (.pull_request | not))][0].number // empty")
+          if [ -n "$num" ]; then gh api "repos/$REPO/issues/$num/comments" -F body=@report.md >/dev/null
+          else gh api "repos/$REPO/issues" -f title="$title" -F body=@report.md >/dev/null; fi
+          echo "::warning::The live app reported $n distinct errors in the last day. See the issue \"$title\"."

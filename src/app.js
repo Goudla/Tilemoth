@@ -1751,13 +1751,14 @@ function migrate() {
 function keepData() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }
 // if something breaks, save first, then say so once without stopping play
 let errShown = false;
-function onError(msg) {
+function onError(msg, err) {
   try { if (G) flushSave(); } catch (e) {}
   if (!errShown) { errShown = true; try { toast('Something went wrong. Your colouring is saved.'); } catch (e) {} }
   try { console.error('[tilemoth]', msg); } catch (e) {}
+  TM_REPORT.send(msg, err && err.stack);
 }
-addEventListener('error', (e) => onError(e.message || e.error));
-addEventListener('unhandledrejection', (e) => onError(e.reason && e.reason.message || 'rejection'));
+addEventListener('error', (e) => onError(e.message || e.error, e.error));
+addEventListener('unhandledrejection', (e) => onError(e.reason && e.reason.message || 'rejection', e.reason));
 
 // ============================================================ boot
 function boot() {
@@ -1780,6 +1781,7 @@ const safeBoot = () => {
   try { boot(); }
   catch (e) {
     console.error('[tilemoth] boot', e);
+    TM_REPORT.send('boot: ' + (e && e.message), e && e.stack);
     document.body.insertAdjacentHTML('beforeend', '<div class="fail"><b>Tilemoth couldn’t start.</b><p>Your pictures are still saved on this device.</p><button>Try again</button></div>');
     document.querySelector('.fail button').addEventListener('click', () => location.reload());
   }

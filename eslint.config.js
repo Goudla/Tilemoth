@@ -6,7 +6,7 @@ const globals = require('globals');
 
 const unused = { args: 'none', caughtErrors: 'none' };
 const shared = Object.fromEntries(
-  ['TM_CONFIG', 'TM_IMAGES', 'TM_SCENES', 'TM_PICTURES', 'TM_ECO', 'TM_PAY', 'TM_FEED', 'tmRaster', 'tmCheckPicture'].map((n) => [n, 'readonly'])
+  ['TM_CONFIG', 'TM_IMAGES', 'TM_SCENES', 'TM_PICTURES', 'TM_ECO', 'TM_PAY', 'TM_FEED', 'tmRaster', 'tmCheckPicture', 'TM_REPORT'].map((n) => [n, 'readonly'])
 );
 
 module.exports = [
