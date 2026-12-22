@@ -204,8 +204,8 @@ test('zoomed in, the picture fades out under the top buttons and the colour bar'
   await fresh(page); await openPic(page, 'lighthouse-bay');
   const fades = () => page.locator('#play').evaluate((el) => [getComputedStyle(el, '::before').opacity, getComputedStyle(el, '::after').opacity]);
   expect(await fades()).toEqual(['0', '0']);
-  await page.evaluate(() => window.__tm.centreOn(30, 40, 30, false)); await page.waitForTimeout(400);
-  expect(await fades()).toEqual(['1', '1']);
+  await page.evaluate(() => window.__tm.centreOn(30, 40, 30, false));
+  await expect.poll(fades).toEqual(['1', '1']);
 });
 
 test('the moth stays off the picture and the buttons', async ({ page }) => {
