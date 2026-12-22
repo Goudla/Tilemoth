@@ -50,7 +50,7 @@ async function candidate(idea, seed) {
     const side = p && Math.max(p.w, p.h);
     if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid });
   }
-  const { counts, ...pic } = p;
+  const pic = { ...p }; delete pic.counts; // counts is the converter's own report, not picture data
   return { pic: { ...pic, source: SOURCE, prompt: img.prompt, seed }, raw: img.bytes };
 }
 // lower is better: fewer warnings, less speckle, closer to the tier's time target
