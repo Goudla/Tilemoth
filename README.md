@@ -4,7 +4,7 @@ A colour-by-number web app for kids and adults. Works on iPhone and iPad, no ads
 
 ## Layout
 
-- `site/` is the built app that Cloudflare Pages serves (index.html, manifest, icons). It is committed, so Pages needs no build step.
+- `site/` is what Cloudflare Pages serves. The manifest, icons and privacy page are committed; `index.html`, `sw.js` and `_headers` are built by `node tools/build.js site` (Pages runs it on every deploy) and are not committed, so two branches never conflict over a build.
 - `src/` is the source: `app.js`, `app.css`, `economy.js` (Moondust, Finds, tools, moths), `pay.js` (Tilemoth Plus switch), the picture data (`pictures.js`, `scenes.js`, `images.js`), `raster.js` and `index.template.html`.
 - `tools/` holds the build and picture tools. `build.js` joins `src/` into one `index.html`.
 - `images/` holds the source pixel art that `tools/convert.js` turns into `src/images.js`.

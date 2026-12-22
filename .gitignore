@@ -4,3 +4,6 @@ node_modules/
 out/
 e2e-report/
 e2e-results/
+site/index.html
+site/sw.js
+site/_headers
