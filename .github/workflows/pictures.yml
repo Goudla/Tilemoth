@@ -31,6 +31,7 @@ jobs:
       DAYS: ${{ inputs.days || '14' }}
       MAX: ${{ inputs.max || '8' }}
       RD_API_KEY: ${{ secrets.RD_API_KEY }}
+      TM_WORKERS_MODEL: ${{ vars.TM_WORKERS_MODEL || 'flux-2-klein-9b' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4

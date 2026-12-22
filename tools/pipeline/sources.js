@@ -19,7 +19,8 @@ async function oidcToken() {
 
 const STYLE = 'simple pixel art icon, large square pixels, few flat colours, bold dark outline, no anti-aliasing, no dithering, no shading gradients, no text, one centred subject with space around it on a plain pale background, cute, family friendly';
 
-async function workers(idea, seed, { api, model = 'flux-1-schnell' } = {}) {
+// TM_WORKERS_MODEL picks the model: flux-1-schnell (cheapest), flux-2-klein-4b or flux-2-klein-9b
+async function workers(idea, seed, { api, model = process.env.TM_WORKERS_MODEL || 'flux-1-schnell' } = {}) {
   const token = await oidcToken();
   const prompt = `${idea.prompt}. ${idea.grid}x${idea.grid} ${STYLE}`;
   const res = await fetch(api + '/api/admin/generate', {
