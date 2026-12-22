@@ -270,6 +270,9 @@ test.describe('screens look as expected', () => {
     await expect(page).toHaveScreenshot('gallery.png');
     await page.locator('.gt[data-view="lift-off"]').click();
     await page.waitForTimeout(300);
+    // the artwork stays inside its frame and never covers the picture's name
+    const h = await page.locator('#view h2').boundingBox();
+    expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('h2') != null, { x: h.x + 8, y: h.y + h.height / 2 })).toBe(true);
     await expect(page).toHaveScreenshot('viewer.png');
   });
   test('sheets and the power-ups card', async ({ page }) => {
