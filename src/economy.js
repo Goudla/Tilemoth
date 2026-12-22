@@ -12,6 +12,8 @@ const TM_ECO = (() => {
     moth: 10, mothMaster: 25, mothPerDay: 3,
     daily: 8,
     weekGoal: 4, weekDust: 25, dayEffort: 25,
+    week7Dust: 40,            // colouring on all 7 days of a week
+    huntGoal: 3, huntDust: 15, // the moth hunt: find 3 hidden moths yourself in a week
     freeFinds: 3, freeCap: 9,
     gentleFinds: 15, gentleCap: 30,
     plusFinds: 10,
@@ -33,7 +35,7 @@ const TM_ECO = (() => {
   const weekOf = (dayNum) => Math.floor((dayNum + 3) / 7); // weeks start on Monday
 
   function fresh() {
-    return { v: 2, dust: 0, finds: R.freeFinds, day: '', pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 0 };
+    return { v: 3, dust: 0, finds: R.freeFinds, day: '', pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 0, streak: { n: 0, dn: -9 }, week7Paid: -1, hunt: { n: -1, found: 0 }, huntPaid: -1 };
   }
 
   function create(io) {
@@ -54,9 +56,13 @@ const TM_ECO = (() => {
     const capFor = (pid) => (io.gentle(pid) ? R.gentleCap : R.freeCap) + (io.plus() ? R.plusFinds : 0);
     // v1 wallets charged a Find every 25 squares; the charged one becomes a normal Find, and the stack fits the new cap
     function upgrade(pid, w) {
-      if ((w.v || 1) >= 2) return;
-      w.finds = Math.min(capFor(pid), Math.max(0, (w.finds || 0) + (w.charged ? 1 : 0)));
-      delete w.charge; delete w.charged; w.v = 2; save(pid, w);
+      if ((w.v || 1) >= 3) return;
+      if ((w.v || 1) < 2) {
+        w.finds = Math.min(capFor(pid), Math.max(0, (w.finds || 0) + (w.charged ? 1 : 0)));
+        delete w.charge; delete w.charged;
+      }
+      // v3 added the days-in-a-row streak, the day 7 reward and the moth hunt; fresh() gave their starting values
+      w.v = 3; save(pid, w);
     }
     // a new day tops up the free Finds; what's left over carries, up to a cap
     function refill(pid, w) {
@@ -88,7 +94,9 @@ const TM_ECO = (() => {
         for (const k of Object.keys(w.tiles)) if (k !== d) delete w.tiles[k];
         if (w.tiles[d] >= R.dayEffort && !w.week.days.includes(d)) {
           w.week.days.push(d);
+          const dn = io.dayNum(); w.streak = { n: w.streak.dn === dn - 1 ? w.streak.n + 1 : 1, dn };
           if (w.week.days.length >= R.weekGoal && w.weekPaid !== w.week.n) { w.weekPaid = w.week.n; out.week = give(w, R.weekDust); out.dust += out.week; }
+          if (w.week.days.length >= 7 && w.week7Paid !== w.week.n) { w.week7Paid = w.week.n; out.week7 = give(w, R.week7Dust); out.dust += out.week7; }
         }
       }
       save(pid, w);
@@ -119,6 +127,13 @@ const TM_ECO = (() => {
       p.m = 1;
       if (!w.cards.includes(picId)) { w.cards.push(picId); out.card = true; }
       if (own && w.mothDay.n < R.mothPerDay) { w.mothDay.n++; out.dust = give(w, tier === 3 ? R.mothMaster : R.moth); }
+      // the weekly moth hunt counts moths found by hand
+      const wk = weekOf(io.dayNum());
+      if (w.hunt.n !== wk) w.hunt = { n: wk, found: 0 };
+      if (own) {
+        w.hunt.found++;
+        if (w.hunt.found >= R.huntGoal && w.huntPaid !== wk) { w.huntPaid = wk; out.hunt = give(w, R.huntDust); out.dust += out.hunt; }
+      }
       save(pid, w);
       return out;
     }
@@ -147,7 +162,16 @@ const TM_ECO = (() => {
     function forget(pid) { cache.delete(pid); }
     // turning on gentle hints tops today's Finds up straight away
     function boost(pid, n) { const w = wallet(pid); if (w.finds < n) { w.finds = n; save(pid, w); } }
-    return { wallet, boost, onTiles, onColourDone, onPictureDone, onMoth, findCost, spendFind, spend, buyMoth, forget, availableFinds: (pid) => wallet(pid).finds };
+    // what the home screen shows for this week: days coloured, days in a row, moths found
+    function week(pid) {
+      const w = wallet(pid), dn = io.dayNum(), wk = weekOf(dn);
+      return {
+        days: w.week.days.slice(), goalPaid: w.weekPaid === wk, allPaid: w.week7Paid === wk,
+        streak: w.streak.dn >= dn - 1 ? w.streak.n : 0,
+        moths: w.hunt.n === wk ? w.hunt.found : 0, huntPaid: w.huntPaid === wk,
+      };
+    }
+    return { wallet, boost, week, onTiles, onColourDone, onPictureDone, onMoth, findCost, spendFind, spend, buyMoth, forget, availableFinds: (pid) => wallet(pid).finds };
   }
 
   // the hidden moth sits on one square of a mid-sized colour, the same square for everyone

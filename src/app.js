@@ -507,6 +507,7 @@ function renderPictures(p, prog) {
     cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div class="tx"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${ICON('dust')}+${ER.daily} Moondust`}</small></div><span class="go">${done ? ICON('check') : pct ? 'Continue' : 'Start'}</span></button>`);
     cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done ? allCells(dp) : dg.order));
   }
+  if (p) cont.insertAdjacentHTML('beforeend', eventsHTML(p.id));
   const gal = $('gal'); gal.innerHTML = '';
   SECTIONS.forEach((sec) => {
     const pics = PICS.filter((x) => x.tier === sec.tier);
@@ -713,7 +714,7 @@ function afterFill() {
   const id = pid();
   if (id && G.own) {
     const r = eco.onTiles(id, G.pic.id, G.own);
-    if (r.dust) earnFx(r.dust, r.week ? 'Weekly goal done!' : '');
+    if (r.dust) earnFx(r.dust, r.week7 ? 'Every day this week!' : r.week ? 'Weekly goal done!' : '');
   }
   G.own = 0;
   if (G.mothHit) { G.mothHit = false; mothFound(); }
@@ -1375,7 +1376,7 @@ function mothFound() {
     document.body.appendChild(m); setTimeout(() => m.remove(), 1800);
   }
   sound.chord();
-  toast(r.dust ? `You found the hidden moth! +${r.dust} Moondust` : 'You found the hidden moth! It’s in your Mothbook.');
+  toast(r.hunt ? `Moth hunt done: 3 this week! +${r.dust} Moondust` : r.dust ? `You found the hidden moth! +${r.dust} Moondust` : 'You found the hidden moth! It’s in your Mothbook.');
   jarUI();
 }
 
@@ -1521,12 +1522,42 @@ function confetti(colors) {
 
 
 // ============================================================ moths and Moondust sheet
+// ============================================================ this week: colour every day, and the moth hunt
+// Both run Monday to Sunday. Nothing is lost by missing a day except that week's reward.
+const weekEnds = () => { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() + 7 - ((m.getDay() + 6) % 7)); return m; };
+function timeLeft(ms) {
+  const m = Math.max(1, Math.ceil(ms / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d}d ${h % 24}h left` : h ? `${h}h ${m % 60}m left` : `${m}m left`;
+}
+function weekDots(days) {
+  const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
+  return 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = days.includes(dayKey(t)); return `<span><i class="${on ? 'on' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
+}
+function weekGoalText(k) {
+  const n = k.days.length, goal = ER.weekGoal;
+  const idx = (new Date().getDay() + 6) % 7, today = k.days.includes(dayKey()), canAll = n + (7 - idx - (today ? 1 : 0)) >= 7;
+  if (!k.goalPaid) return `${goal - n} more day${goal - n === 1 ? '' : 's'}: +${ER.weekDust}`;
+  if (!k.allPaid && canAll) return `All 7 days: +${ER.week7Dust}`;
+  return k.allPaid ? 'Every day this week' : 'Weekly goal done';
+}
+function eventsHTML(id) {
+  const k = eco.week(id), cd = timeLeft(weekEnds() - Date.now());
+  const streak = k.streak ? `${k.streak} day${k.streak === 1 ? '' : 's'} in a row` : 'Colour today to start';
+  const slots = Array.from({ length: ER.huntGoal }, (_, j) => `<i class="${j < k.moths ? 'on' : ''}">${j < k.moths ? `<img src="${mothURL('classic', 2)}" alt="">` : ''}</i>`).join('');
+  const hunt = k.huntPaid ? `All ${ER.huntGoal} found` : `+${ER.huntDust} for ${ER.huntGoal}`;
+  return `<div class="events">
+    <button class="ev" id="ev-week" aria-label="This week: ${k.days.length} of 7 days coloured, ${streak}. ${weekGoalText(k)}. ${cd}"><small>This week<span data-cd>${cd}</span></small><div class="week">${weekDots(k.days)}</div><b>${streak}</b><em>${ICON('dust')}${weekGoalText(k)}</em></button>
+    <button class="ev" id="ev-hunt" aria-label="Moth hunt: ${k.moths} of ${ER.huntGoal} hidden moths found this week. ${hunt}. ${cd}"><small>Moth hunt<span data-cd>${cd}</span></small><div class="slots">${slots}</div><b>${Math.min(k.moths, ER.huntGoal)} of ${ER.huntGoal} moths</b><em>${ICON('dust')}${hunt}</em></button>
+  </div>`;
+}
+$('cont').addEventListener('click', (e) => { if (e.target.closest('#ev-week, #ev-hunt')) shopSheet(); });
+setInterval(() => { if ($('home').classList.contains('on')) { const t = timeLeft(weekEnds() - Date.now()); document.querySelectorAll('[data-cd]').forEach((el) => { el.textContent = t; }); } }, 30e3);
+
 function shopSheet() {
   const id = pid(); if (!id) { playerSheet(false); return; }
-  const w = eco.wallet(id), goal = ER.weekGoal, left = Math.max(0, goal - w.week.days.length);
+  const w = eco.wallet(id), goal = ER.weekGoal, wk = eco.week(id);
   // this week, Monday first; a tick for each day with some colouring
-  const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-  const days = 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = w.week.days.includes(dayKey(t)); return `<span><i class="${on ? 'on' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
+  const days = weekDots(w.week.days);
   const perDay = ((player() || {}).gentle ? ER.gentleFinds : ER.freeFinds) + (pay.plus() ? ER.plusFinds : 0);
   const moths = TM_ECO.MOTHS.map((m) => {
     const own = w.moths.includes(m.id), cur = w.comp === m.id;
@@ -1537,7 +1568,7 @@ function shopSheet() {
   openSheet(`
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
-      <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${w.weekPaid === w.week.n ? 'Weekly goal done' : `${left} more day${left === 1 ? '' : 's'}: +${ER.weekDust}`}</div></div>
+      <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${weekGoalText(wk)}</div></div>
       <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each</p></div>
     </div>
     <div class="dsec">Moths</div>
@@ -1548,7 +1579,8 @@ function shopSheet() {
       <li>${ER.colourDust} for finishing a colour of ${ER.colourMin}+ squares</li>
       <li>Finishing a picture: ${ER.finish.join(', ')} from Quick ones up to Masterpieces</li>
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
-      <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
+      <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week, ${ER.week7Dust} more for all 7</li>
+      <li>${ER.huntDust} for finding ${ER.huntGoal} hidden moths yourself in a week</li>
       <li>${perDay} free Finds a day, then ${ER.find} each. Brush ${ER.brush}. Bomb ${ER.bomb}. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
     </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
@@ -1831,10 +1863,11 @@ function pwaInit() {
 // ============================================================ storage version and keeping data safe
 // progress lives in localStorage under tm:*; updates never clear it. When the shape of saved data changes,
 // a step is added here and runs once.
-const STORE_VERSION = 2;
+const STORE_VERSION = 3;
 function migrate() {
   const v = +store.get('tm:v') || 1;
   if (v < 2) { /* v2 added wallets (tm:w:*) and known pictures (tm:k:*); both start fresh, nothing to convert */ }
+  if (v < 3) { /* v3 wallets gain a days-in-a-row streak, the day 7 reward and the moth hunt; TM_ECO's upgrade() adds them when each wallet is first opened */ }
   if (v !== STORE_VERSION) store.set('tm:v', String(STORE_VERSION));
 }
 // ask the browser not to clear Tilemoth's data when space runs low (Safari honours this for Home Screen apps)

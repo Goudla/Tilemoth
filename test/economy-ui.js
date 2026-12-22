@@ -122,7 +122,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   win.localStorage.setItem(`tm:p:${oldPid}:${lh}`, JSON.stringify({ h: pic.hash, o: [0, 1, 2, 3].filter((i) => pic.cells[i] >= 0).map((n) => n.toString(36)).join('.'), d: 0, t: Date.now() }));
   To.go(''); await wait(20); To.go(lh); await wait(60);
   const wo = JSON.parse(win.localStorage.getItem('tm:w:' + oldPid));
-  ok(wo.v === 2 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
+  ok(wo.v === 3 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
   ok(To.G && To.G.order.length > 0 && To.G.helped.every((x) => !x), 'old picture progress opens, with nothing marked as helped');
   ok(!errors.length, 'no errors (old save): ' + errors.join(' | '));
 
