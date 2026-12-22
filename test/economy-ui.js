@@ -43,9 +43,9 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   const live = T.eco.wallet(JSON.parse(win.localStorage.getItem('tm:players'))[0].id); live.dust = 200;
   tap(win, T, G.lastFind); await wait(5); T.findNext();
   ok(live.dust === 195, 'the next Find costs 5 Moondust');
-  // power-ups: the + on Find opens Find, Lantern and Wand with prices
+  // power-ups: the + on Find opens Find, Brush, Bomb, Lantern and Wand with prices
   doc.getElementById('more').click(); await wait(5);
-  ok(doc.getElementById('power').classList.contains('on') && doc.querySelectorAll('#power .pw').length === 3, 'the + opens Power-ups: Find, Lantern, Wand');
+  ok(doc.getElementById('power').classList.contains('on') && [...doc.querySelectorAll('#power .pw')].map((b) => b.dataset.pw).join() === 'find,brush,bomb,lantern,wand', 'the + opens Power-ups: Find, Brush, Bomb, Lantern, Wand');
   ok(/Paints all the \d+s left/.test(doc.getElementById('power').textContent), 'the Wand says what it paints');
   const d1 = live.dust; doc.querySelector('[data-pw=lantern]').click(); await wait(5);
   ok(live.dust === d1 - 10 && G.lantern && [...G.pic.cells].every((k, i) => k !== G.sel || G.filled[i] || G.helped[i]), 'Lantern costs 10, lights every square left and marks them');
@@ -57,6 +57,29 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   ok(new RegExp(`${cost}\\s*$`).test(doc.querySelector('[data-pw=wand]').textContent.trim()), `Wand shows its price before use (${cost} for ${patches} patches)`);
   doc.querySelector('[data-pw=wand]').click(); await wait(10);
   ok(G.remain[wsel] === 0 && live.dust === d2 - cost, `Wand painted every square of the colour for ${cost}`);
+  // Bomb: armed from Power-ups, it waits for a tap, then paints every colour within 4 squares for 8. Nothing it paints earns.
+  const unpainted = () => G.pic.cells.reduce((n, k, i) => n + (k >= 0 && !G.filled[i] ? 1 : 0), 0);
+  const centre = (() => { let best = -1, bn = -1; for (let i = 0; i < G.pic.cells.length; i++) { if (G.filled[i] || G.pic.cells[i] < 0) continue; const x = i % G.pic.w, y = (i / G.pic.w) | 0; let n = 0; for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) { const j = (y + dy) * G.pic.w + x + dx; if (x + dx >= 0 && x + dx < G.pic.w && y + dy >= 0 && y + dy < G.pic.h && !G.filled[j] && G.pic.cells[j] >= 0) n++; } if (n > bn) { bn = n; best = i; } } return best; })();
+  T.centreOn(centre % G.pic.w, (centre / G.pic.w) | 0, 16, false); await wait(5);
+  doc.getElementById('more').click(); await wait(5); doc.querySelector('[data-pw=bomb]').click(); await wait(5);
+  ok(G.armed === 'bomb' && doc.getElementById('more').classList.contains('armed') && /Tap where the bomb/.test(doc.getElementById('pill').textContent), 'arming the Bomb says to tap where it lands');
+  ok(live.dust === d2 - cost, 'arming costs nothing yet');
+  const u0 = unpainted(), e1 = wallet(win).pics['lighthouse-bay'].e, colours0 = new Set(); tap(win, T, centre); await wait(10);
+  for (let i = 0; i < G.pic.cells.length; i++) if (G.filled[i] && G.helped[i] && !G.order.slice(0, G.order.length - (u0 - unpainted())).includes(i)) colours0.add(G.pic.cells[i]);
+  ok(u0 - unpainted() >= 20 && colours0.size >= 2, `the Bomb painted ${u0 - unpainted()} squares in ${colours0.size} colours`);
+  ok(live.dust === d2 - cost - 8 && !G.armed && wallet(win).pics['lighthouse-bay'].e === e1, 'the Bomb cost 8, put itself away and earned nothing');
+  // putting an armed power-up away costs nothing
+  doc.getElementById('more').click(); await wait(5); doc.querySelector('[data-pw=bomb]').click(); await wait(5);
+  doc.getElementById('more').click(); await wait(5);
+  ok(!G.armed && live.dust === d2 - cost - 8 && !doc.getElementById('power').classList.contains('on'), 'tapping the armed button puts the Bomb away for free');
+  // Brush: one swipe paints every colour under it, up to 40 squares, for 6
+  doc.getElementById('more').click(); await wait(5); doc.querySelector('[data-pw=brush]').click(); await wait(5);
+  const u1 = unpainted(), v = T.view, row = (centre / G.pic.w) | 0;
+  let y0 = -1; for (let dy = 0; dy < G.pic.h && y0 < 0; dy++) for (const yy of [row + dy, row - dy]) { if (yy < 0 || yy >= G.pic.h) continue; let n = 0; for (let x = 0; x < G.pic.w; x++) if (!G.filled[yy * G.pic.w + x] && G.pic.cells[yy * G.pic.w + x] >= 0) n++; if (n > 8) { y0 = yy; break; } }
+  const py = v.oy + (y0 + 0.5) * v.s;
+  ptr(win, 'pointerdown', v.ox + 0.5 * v.s, py); for (let x = 1; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, py); ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, py); await wait(10);
+  ok(u1 - unpainted() > 0 && u1 - unpainted() <= 40, `one Brush swipe painted ${u1 - unpainted()} squares (40 at most)`);
+  ok(live.dust === d2 - cost - 14 && !G.armed, 'the Brush cost 6 and put itself away after one swipe');
   // hidden moth: found with help pays nothing, but still goes in the Mothbook
   const mc = G.moth; ok(mc >= 0, 'picture has a hidden moth square');
   G.helped[mc] = 1; const d3 = live.dust; G.sel = G.pic.cells[mc]; T.fillCell(mc); T.afterFill();

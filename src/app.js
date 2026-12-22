@@ -897,13 +897,15 @@ function findUI() {
   $('find').setAttribute('aria-label', c.via === 'dust' ? `Find, costs ${c.dust} Moondust` : `Find, ${avail} free left today`);
   if ($('power').classList.contains('on')) powerUI();
 }
-// Lantern and Wand sit behind the + on Find, or a long press on Find
+// Brush, Bomb, Lantern and Wand sit behind the + on Find, or a long press on Find
 function powerUI() {
   const id = pid(), w = id ? eco.wallet(id) : { dust: 0 }, k = G.sel + 1, wc = TM_ECO.wandCost(patchCount(G.sel)), fc = id ? eco.findCost(id) : { via: 'free' };
   const price = (n) => `<em>${ICON('dust')}${n}</em>`;
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
+    ${row('brush', 'brush', 'Brush', 'One swipe paints every colour', price(ER.brush), w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', 'Paints every colour where you tap', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}`;
 }
@@ -913,12 +915,12 @@ function openPower() {
   $('power').classList.add('on'); $('pveil').classList.add('on'); $('more').setAttribute('aria-expanded', 'true');
 }
 function closePower() { $('power').classList.remove('on'); $('pveil').classList.remove('on'); $('more').setAttribute('aria-expanded', 'false'); }
-$('more').addEventListener('click', () => ($('power').classList.contains('on') ? closePower() : openPower()));
+$('more').addEventListener('click', () => { if (G && G.armed) { disarm(true); return; } if ($('power').classList.contains('on')) closePower(); else openPower(); });
 $('pveil').addEventListener('pointerdown', (e) => { e.preventDefault(); closePower(); });
 $('power').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pw]'); if (!b) return;
   const what = b.dataset.pw; closePower();
-  if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else wand();
+  if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
 });
 // Find: a tap finds, holding it opens the power-ups
 (() => {
@@ -954,6 +956,72 @@ function wand() {
   list.forEach((i) => { G.helped[i] = 1; });
   G.flooding = true; list.forEach((i) => fillCell(i, list.length < 400)); G.flooding = false;
   afterFill();
+}
+// Brush and Bomb wait for the next swipe or tap on the picture. They cost Moondust only once they paint,
+// and what they paint (every colour, each square its own) earns nothing.
+const ARM = {
+  brush: { name: 'Brush', say: 'Swipe across the picture to paint' },
+  bomb: { name: 'Bomb', say: 'Tap where the bomb should land' },
+};
+function arm(what) {
+  const id = pid(); if (!G || G.left === 0 || !id) return;
+  const cost = ER[what];
+  if (eco.wallet(id).dust < cost) { toast(`The ${ARM[what].name} costs ${cost} Moondust here. You earn it by colouring.`); return; }
+  sound.unlock(); G.armed = what; armUI();
+}
+function disarm(said) { if (!G || !G.armed) return; const n = ARM[G.armed].name; G.armed = null; armUI(); if (said) toast(`${n} put away`, 1400); }
+function armUI() {
+  const a = G && G.armed, m = $('more');
+  m.classList.toggle('armed', !!a);
+  m.innerHTML = ICON(a || 'plus');
+  m.setAttribute('aria-label', a ? `Put the ${ARM[a].name} away` : 'Power-ups');
+  if (a) G.msg = { text: ARM[a].say, until: Infinity }; else if (G && G.msg && G.msg.until === Infinity) G.msg = null;
+  labelUI();
+}
+// paint the given squares in their own colours; a colour this finishes counts as done
+function paintAny(list) {
+  const was = G.sel, done = []; let n = 0;
+  G.flooding = true;
+  for (const i of list) {
+    const k = G.pic.cells[i]; if (k < 0 || G.filled[i]) continue;
+    G.helped[i] = 1; G.sel = k;
+    if (fillCell(i, list.length < 200)) { n++; if (G.remain[k] === 0 && k !== was) done.push(k); }
+  }
+  G.flooding = false; G.sel = was;
+  const id = pid(); if (id) done.forEach((k) => eco.onColourDone(id, G.pic.id, k, G.pic.counts[k], ownShare(k)));
+  return n;
+}
+// the unpainted squares within r squares of a point on the picture, nearest first
+function squaresNear(cx, cy, r) {
+  const { w: W, h: H, cells } = G.pic, out = [];
+  for (let y = Math.floor(cy - r); y <= Math.ceil(cy + r); y++) for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) {
+    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    const i = y * W + x; if (cells[i] < 0 || G.filled[i]) continue;
+    const d = Math.hypot(x + 0.5 - cx, y + 0.5 - cy); if (d <= r) out.push([d, i]);
+  }
+  return out.sort((a, b) => a[0] - b[0]).map((e) => e[1]);
+}
+function dropBomb(p) {
+  const cx = (p.x - view.ox) / view.s, cy = (p.y - view.oy) / view.s;
+  if (cx < -ER.bombR || cy < -ER.bombR || cx > G.pic.w + ER.bombR || cy > G.pic.h + ER.bombR) return;
+  const list = squaresNear(cx, cy, ER.bombR);
+  if (!list.length) { toast('Nothing left to paint there', 1400); return; }
+  if (!spendDust(ER.bomb, 'Bomb')) { disarm(); return; }
+  disarm(); strokeN = 0; paintAny(list);
+  const c = cellAt(p.x, p.y); if (!calm()) G.anims.push({ flood: c >= 0 ? c : list[0], t: now() });
+  if (navigator.vibrate) try { navigator.vibrate(20); } catch (err) {}
+  afterFill();
+}
+// one Brush stroke paints a band three squares wide, until the stroke ends or it has painted brushMax squares
+function brushLine(a, b) {
+  const st = gest.brush, steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / (view.s / 3)));
+  for (let k = 1; k <= steps && st.n < ER.brushMax; k++) {
+    const x = a.x + ((b.x - a.x) * k) / steps, y = a.y + ((b.y - a.y) * k) / steps;
+    const list = squaresNear((x - view.ox) / view.s, (y - view.oy) / view.s, 1.6).slice(0, ER.brushMax - st.n);
+    if (list.length && !st.paid) { if (!spendDust(ER.brush, 'Brush')) { disarm(); return; } st.paid = true; }
+    st.n += paintAny(list);
+  }
+  if (st.n >= ER.brushMax) { disarm(); toast('The Brush ran dry', 1400); }
 }
 function zoomFit() { if (G) moveTo(fitBox(), true); }
 $('fit').addEventListener('click', zoomFit);
@@ -1177,10 +1245,17 @@ cv.addEventListener('pointerdown', (e) => {
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = local(e); ptrs.set(e.pointerId, p);
   G.cam = null;
-  if (ptrs.size === 2) { G.brush = null; if (mode === 'paint' && gest.n) afterFill(); startPinch(); return; }
+  if (ptrs.size === 2) { G.brush = null; if (mode === 'paint' && gest.n) afterFill(); if (mode === 'brush' && gest.brush.n) { disarm(); afterFill(); } startPinch(); return; }
   if (ptrs.size > 2) return;
   strokeN = 0;
   const i = cellAt(p.x, p.y);
+  // an armed Brush paints from the first touch; an armed Bomb waits for a tap (a drag still pans)
+  if (G.armed === 'brush' && G.left > 0) {
+    mode = 'brush'; gest = { start: p, last: p, brush: { n: 0, paid: false } }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
+    brushLine(p, p); updateProgressUI(); requestDraw();
+    return;
+  }
+  if (G.armed === 'bomb') { mode = 'pending'; gest = { start: p, last: p, i }; return; }
   // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
   if (fillOn() && G.left > 0 && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i };
@@ -1217,6 +1292,10 @@ cv.addEventListener('pointermove', (e) => {
     const s = clamp(gest.s0 * (d / gest.d0), minScale(), maxScale());
     const wx = (gest.m0.x - gest.ox0) / gest.s0, wy = (gest.m0.y - gest.oy0) / gest.s0;
     view.s = s; view.ox = m.x - wx * s; view.oy = m.y - wy * s; clampView(); requestDraw();
+  } else if (mode === 'brush') {
+    if (G.armed === 'brush') brushLine(gest.last, p);
+    gest.last = p; if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; }
+    updateProgressUI(); requestDraw();
   } else if (mode === 'paint') {
     if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) cancelHold();
     if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); }
@@ -1244,6 +1323,8 @@ function endPointer(e, cancelled) {
   }
   if (ptrs.size) return;
   if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  else if (mode === 'brush') { if (G.brush) G.brush.up = now(); if (gest.brush.n) { disarm(); afterFill(); } else requestDraw(); }
+  else if (mode === 'pending' && !cancelled && G.armed === 'bomb') dropBomb(gest.start);
   else if (mode === 'pending' && !cancelled && G.left > 0) {
     // a tap paints at any zoom; zoomed out it only snaps to a square right under the finger
     const p = gest.start, i = snapCell(p.x, p.y, clamp(view.s, 6, 22));
@@ -1461,7 +1542,7 @@ function shopSheet() {
       <li>Finishing a picture: ${ER.finish.join(', ')} from Quick ones up to Masterpieces</li>
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week</li>
-      <li>${perDay} free Finds a day, then ${ER.find} each. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
+      <li>${perDay} free Finds a day, then ${ER.find} each. Brush ${ER.brush}. Bomb ${ER.bomb}. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
     </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
     s.querySelectorAll('[data-m]').forEach((b) => b.addEventListener('click', () => {

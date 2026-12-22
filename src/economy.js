@@ -1,8 +1,8 @@
-// Moondust: what you earn by colouring and spend on Finds, Lantern, Wand and moth companions.
+// Moondust: what you earn by colouring and spend on Finds, Brush, Bomb, Lantern, Wand and moth companions.
 // Pure rules over a per-player wallet; the app supplies storage and the date. No money ever buys any of it.
 const TM_ECO = (() => {
   // Effort is a tap that fills a patch, or a square painted by hand. Squares a power-up showed or painted
-  // (Find, Lantern, Wand) earn nothing, and every bonus pays only for the share painted without help,
+  // (Find, Brush, Bomb, Lantern, Wand) earn nothing, and every bonus pays only for the share painted without help,
   // so power-ups can never pay for themselves.
   const R = {
     effortPerDust: 75,        // 1 Moondust per 75 own taps
@@ -16,6 +16,8 @@ const TM_ECO = (() => {
     gentleFinds: 15, gentleCap: 30,
     plusFinds: 10,
     find: 5, lantern: 10,
+    brush: 6, brushMax: 40,   // one swipe paints every colour under it, up to 40 squares
+    bomb: 8, bombR: 4,        // paints every colour within 4 squares of where it lands
     wandBase: 5, wandMin: 10, wandMax: 60, // the Wand costs 5 plus 1 per separate patch it paints
   };
   const wandCost = (patches) => Math.max(R.wandMin, Math.min(R.wandMax, R.wandBase + patches));
