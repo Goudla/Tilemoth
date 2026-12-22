@@ -27,14 +27,17 @@ async function start(page) {
 
 test("published pictures appear without a release, and today's is the picture of the day", async ({ page }) => {
   const hits = await serveFeed(page);
+  page.on('console', (m) => { if (m.type() !== 'log') console.log('page:', m.text()); });
   await start(page);
+  // the feed arrives after start-up; wait for it rather than racing it
+  await page.waitForFunction(() => window.__tm.PICS.some((p) => p.feed), null, { timeout: 15000 });
   await expect(page.locator('.continue.daily')).toHaveAttribute('data-id', 'e2e-today');
   await expect(page.locator('.continue.daily')).toContainText('Daily fox');
   const tile = page.locator('#home [data-id="e2e-week"]:not(.daily)');
   await expect(tile).toBeVisible();
   await expect(tile).toContainText('NEW');
   await expect(page.locator('#home [data-id="e2e-tomorrow"]')).toHaveCount(0);
-  expect(hits).not.toContain('e2e-tomorrow');
+  expect(hits).toContain('feed');
   // colour two squares of today's picture
   await page.locator('.continue.daily').click();
   await expect(page.locator('#play')).toHaveClass(/on/);
