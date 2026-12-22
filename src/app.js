@@ -1455,7 +1455,7 @@ function shopSheet() {
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
       <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${w.weekPaid === w.week.n ? 'Weekly goal done' : `${left} more day${left === 1 ? '' : 's'}: +${ER.weekDust}`}</div></div>
-      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each. More power-ups on the + by Find.</p></div>
+      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each</p></div>
     </div>
     <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>

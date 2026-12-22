@@ -1,5 +1,6 @@
 // End-to-end tests in real browsers: WebKit as an iPhone (390pt, touch) and an iPad,
-// plus Chromium for the offline and update checks (Playwright's WebKit can't run service workers).
+// plus Chromium for the offline and update checks. WebKit runs with the service worker blocked, so an
+// update banner can't appear in the middle of a journey or a screenshot.
 // E2E_URL runs the smoke tests against a deployed site instead of the local copy.
 const { defineConfig, devices } = require('@playwright/test');
 const live = process.env.E2E_URL;
@@ -16,8 +17,8 @@ module.exports = defineConfig({
   projects: live
     ? [{ name: 'live-iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grep: /@smoke/ }]
     : [
-        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grepInvert: /@sw|@ipad-only/ },
-        { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'webkit' }, grep: /@ipad/ },
+        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit', serviceWorkers: 'block' }, grepInvert: /@sw|@ipad-only/ },
+        { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'webkit', serviceWorkers: 'block' }, grep: /@ipad/ },
         { name: 'chromium', use: { ...devices['Pixel 7'], browserName: 'chromium' }, grep: /@sw/ },
       ],
 });
