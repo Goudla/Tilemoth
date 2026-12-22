@@ -176,6 +176,11 @@ test('progress is still there after a reload', async ({ page }) => {
   await page.locator('#back').click();
   await page.reload();
   await expect(page.locator('.continue[data-id="lift-off"]')).toBeVisible();
+  // its tile shows the name and how far along it is
+  const tile = page.locator('.tile[data-id="lift-off"]');
+  await expect(tile).toContainText('Lift-off');
+  await expect(tile.locator('.bar i')).toBeVisible();
+  expect((await tile.boundingBox()).width).toBeGreaterThanOrEqual(120);
   await openPic(page, 'lift-off');
   expect((await state(page)).filled).toBe(done);
 });
