@@ -181,6 +181,8 @@ test('progress is still there after a reload', async ({ page }) => {
   await expect(tile).toContainText('Lift-off');
   await expect(tile.locator('.bar i')).toBeVisible();
   expect((await tile.boundingBox()).width).toBeGreaterThanOrEqual(120);
+  // every tile's picture box is square, whatever the picture's shape
+  for (const b of await page.locator('.tile .th').evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).map((r) => [r.width, r.height]))) expect(Math.abs(b[0] - b[1])).toBeLessThan(1);
   await openPic(page, 'lift-off');
   expect((await state(page)).filled).toBe(done);
 });
