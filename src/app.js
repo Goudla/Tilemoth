@@ -282,8 +282,8 @@ function settingsSheet() {
   const canAdd = players.length < pay.maxPlayers();
   openSheet(`
     ${players.length ? `<div class="gl">PLAYERS</div>
-    <div class="grp">${players.map((x) => { const n = onTheGo(x), cur = p && x.id === p.id; return `<button class="set" data-pl="${x.id}" aria-label="${cur ? `Edit ${esc(x.name)}` : `Colour as ${esc(x.name)}`}"><span class="av ${cur ? 'cur' : ''}"><img src="${spriteURL(x.av, 8)}" alt=""></span><div>${esc(x.name)}<small>${n ? `${n} picture${n > 1 ? 's' : ''} on the go` : 'Nothing on the go'}</small></div>${cur ? '<span class="now">Playing now</span>' : ''}${ICON('next')}</button>`; }).join('')}</div>` : ''}
-    ${canAdd ? `<button class="addp" id="s-add">${ICON('plus')}Add a player</button>` : pay.showUpsell() ? '<button class="addp" id="s-plusp">More players with Plus</button>' : ''}
+    <div class="grp">${players.map((x) => { const n = onTheGo(x), cur = p && x.id === p.id; return `<button class="set" data-pl="${x.id}" aria-label="${cur ? `Edit ${esc(x.name)}` : `Colour as ${esc(x.name)}`}"><span class="av ${cur ? 'cur' : ''}"><img src="${spriteURL(x.av, 8)}" alt=""></span><div>${esc(x.name)}<small>${n ? `${n} picture${n > 1 ? 's' : ''} on the go` : 'Nothing on the go'}</small></div>${cur ? '<span class="now">Playing now</span>' : ''}${ICON('next')}</button>`; }).join('')}${canAdd ? `<button class="set addrow" id="s-add">${ICON('plus')}Add a player</button>` : ''}</div>` : ''}
+    ${!canAdd && pay.showUpsell() ? '<button class="addp" id="s-plusp">More players with Plus</button>' : ''}
     <div class="gl">COLOURING</div>
     <div class="grp">
       ${tog('s-sound', settings.sound, 'Sounds', 'Little pops while you colour')}
