@@ -1787,7 +1787,8 @@ const safeBoot = () => {
   try { boot(); }
   catch (e) {
     console.error('[tilemoth] boot', e);
-    document.body.insertAdjacentHTML('beforeend', '<div class="fail"><b>Tilemoth couldn’t start.</b><p>Your pictures are still saved on this device.</p><button onclick="location.reload()">Try again</button></div>');
+    document.body.insertAdjacentHTML('beforeend', '<div class="fail"><b>Tilemoth couldn’t start.</b><p>Your pictures are still saved on this device.</p><button>Try again</button></div>');
+    document.querySelector('.fail button').addEventListener('click', () => location.reload());
   }
 };
 const hot = window.claude && window.claude.hot;
