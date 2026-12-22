@@ -56,4 +56,4 @@ New pictures reach the app without a release. Pages Functions in `functions/api/
 
 ## Deploy
 
-Cloudflare Pages project `tilemoth` builds from `main` with build command `node tools/build.js site` and output directory `site`. Pushing to `main` deploys. Branches named `claude/*` get preview deployments.
+Cloudflare Pages project `tilemoth` builds the `live` branch with build command `node tools/build.js site` and output directory `site`. Nothing pushes to `live` by hand: when the Tests workflow passes on `main`, the Release workflow (`.github/workflows/release.yml`) moves `live` to that commit, tags it, and smoke-tests the live site. Run Release by hand with an older commit to roll back. Branches named `claude/*` get preview deployments. See CLAUDE.md for the full process.
