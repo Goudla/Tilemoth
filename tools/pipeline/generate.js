@@ -46,9 +46,11 @@ async function candidate(idea, seed) {
   // and fall back to the size the idea asked for
   if (img.nativeGrid) p = await convertPixel({ ...base, grid: idea.grid });
   else {
-    try { p = await convertPixel(base); } catch (e) { p = null; }
+    // an inbox image may be real pixel art with its own grid; a model's drawing is read at the idea's size
+    if (SOURCE === 'inbox') { try { p = await convertPixel(base); } catch (e) { p = null; } }
     const side = p && Math.max(p.w, p.h);
-    if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid });
+    if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid, k: t.colours[1] + 8 });
+    p = L.clean(p, { maxColours: t.colours[1] });
   }
   const pic = { ...p }; delete pic.counts; // counts is the converter's own report, not picture data
   return { pic: { ...pic, source: SOURCE, prompt: img.prompt, seed }, raw: img.bytes };
@@ -80,6 +82,11 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
         catch (e) { results.push({ error: e.message }); sourceErrors++; }
       }
       gateTries += results.filter((r) => r.g).length;
+      // --keep-rejects (the pull request trial): previews of what the gate turned down, to judge it by eye
+      if (process.argv.includes('--keep-rejects')) {
+        fs.mkdirSync('/tmp/rejects', { recursive: true });
+        results.forEach((r, k) => { if (r.g && !r.g.ok) fs.writeFileSync(`/tmp/rejects/${idea.id}-${k}.png`, L.render(r.pic, { scale: Math.max(4, Math.round(320 / r.pic.w)) })); });
+      }
       const passing = results.filter((r) => r.g && r.g.ok).sort((a, b) => score(a.g, L.TIERS[idea.tier]) - score(b.g, L.TIERS[idea.tier]));
       if (!passing.length) {
         // failed drawings count against the idea; a source that drew nothing (no file, no key) doesn't

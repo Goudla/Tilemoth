@@ -169,5 +169,39 @@ function contactSheet(list, cell = 240) {
   return c.toBuffer('image/png');
 }
 
+// Tidies a picture drawn by a general image model (not a true pixel grid): merges colours too
+// close to tell apart, keeps the tier's colour count, and repaints single stray squares with the
+// colour around them. True pixel art (Retro Diffusion) skips this: its single squares are meant.
+function clean(p, { minDE = 12, maxColours = 30, rounds = 2 } = {}) {
+  const n = p.w * p.h, cells = Array.from(p.d, (c) => parseInt(c, 36));
+  const labs = p.pal.map(([hx]) => lab(...rgbOf(hx)));
+  const count = () => { const c = p.pal.map(() => 0); cells.forEach((v) => c[v]++); return c; };
+  const live = () => count().map((c, i) => [c, i]).filter(([c]) => c > 0);
+  const nearest = (v, alive) => alive.filter((u) => u !== v).sort((a, b) => d2(labs[v], labs[a]) - d2(labs[v], labs[b]))[0];
+  for (let guard = 0; guard < 100; guard++) {
+    const c = count(), alive = live().map(([, i]) => i);
+    let victim = -1;
+    // the smaller of the closest pair under minDE, else the smallest colour while there are too many
+    let best = Infinity;
+    for (const a of alive) for (const b of alive) if (a < b) { const e = Math.sqrt(d2(labs[a], labs[b])); if (e < minDE && e < best) { best = e; victim = c[a] < c[b] ? a : b; } }
+    if (victim < 0 && alive.length > maxColours) victim = alive.sort((a, b) => c[a] - c[b])[0];
+    if (victim < 0) break;
+    const to = nearest(victim, alive);
+    for (let i = 0; i < n; i++) if (cells[i] === victim) cells[i] = to;
+  }
+  for (let r = 0; r < rounds; r++) {
+    for (let i = 0; i < n; i++) {
+      const x = i % p.w, y = (i - x) / p.w, nb = [];
+      if (x > 0) nb.push(cells[i - 1]); if (x < p.w - 1) nb.push(cells[i + 1]); if (y > 0) nb.push(cells[i - p.w]); if (y < p.h - 1) nb.push(cells[i + p.w]);
+      if (nb.includes(cells[i])) continue; // not alone
+      const tally = new Map(); nb.forEach((v) => tally.set(v, (tally.get(v) || 0) + 1));
+      cells[i] = [...tally.entries()].sort((a, b) => b[1] - a[1])[0][0];
+    }
+  }
+  const c = count(), order = c.map((k, i) => [k, i]).filter(([k]) => k > 0).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
+  const remap = new Map(order.map((v, k) => [v, k]));
+  return { ...p, pal: order.map((v) => p.pal[v]), d: cells.map((v) => remap.get(v).toString(36)).join('') };
+}
+
 const dayAfter = (d, n = 1) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-module.exports = { ROOT, DIR, PREVIEWS, IDEAS, RETIRED, TIERS, hashPicture, picOnly, loadContent, loadRetired, metrics, gate, render, contactSheet, dayAfter };
+module.exports = { clean, ROOT, DIR, PREVIEWS, IDEAS, RETIRED, TIERS, hashPicture, picOnly, loadContent, loadRetired, metrics, gate, render, contactSheet, dayAfter };

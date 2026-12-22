@@ -45,5 +45,10 @@ small.d = Array.from({ length: 1024 }, (_, i) => { const x = i % 32, y = (i / 32
 ok(L.gate(small).errors.some((e) => /cut off/.test(e)), 'a Quick picture running off the edge fails the gate');
 const greys = { ...dragon, id: 'greys', pal: dragon.pal.map(([hx, nm], i) => { const v = (20 + i * 9).toString(16).padStart(2, '0'); return ['#' + v + v + v, nm]; }) };
 ok(!L.gate(greys).ok, 'an all-grey palette fails the gate');
+// clean-up for model drawings: strays go, close colours merge, the result is still a valid picture
+const noisy = edit(dragon, (c) => { for (let i = 0; i < c.length; i += 37) c[i] = c[i] === '0' ? '1' : '0'; });
+const cleaned = L.clean(noisy, { maxColours: 20 });
+ok(L.metrics(cleaned).lone < L.metrics(noisy).lone / 3 && cleaned.pal.length <= 20, `clean-up removes stray squares (${L.metrics(noisy).lone} to ${L.metrics(cleaned).lone}) and caps colours (${cleaned.pal.length})`);
+ok((() => { try { require('../src/picture-check.js')(L.picOnly(cleaned)); return true; } catch (e) { return false; } })(), 'a cleaned picture is still valid');
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');
 process.exit(fails ? 1 : 0);

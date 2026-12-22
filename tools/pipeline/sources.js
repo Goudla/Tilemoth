@@ -17,7 +17,7 @@ async function oidcToken() {
   return (await res.json()).value;
 }
 
-const STYLE = 'pixel art, flat colours, crisp square pixels, bold dark outline, no anti-aliasing, no dithering, no gradients, no text, centred subject on a simple background, cute, family friendly, original character';
+const STYLE = 'simple pixel art icon, large square pixels, few flat colours, bold dark outline, no anti-aliasing, no dithering, no shading gradients, no text, one centred subject with space around it on a plain pale background, cute, family friendly';
 
 async function workers(idea, seed, { api, model = 'flux-1-schnell' } = {}) {
   const token = await oidcToken();

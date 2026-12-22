@@ -60,7 +60,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.wait.outputs.open == '0'
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node tools/pipeline/generate.js --source workers --days 7 --max 2 --candidates 2 --report /tmp/report.md --strict
+            node tools/pipeline/generate.js --source workers --days 7 --max 2 --candidates 2 --report /tmp/report.md --strict --keep-rejects
           else
             node tools/pipeline/generate.js --source "$SOURCE" --days "$DAYS" --max "$MAX" --report /tmp/report.md --api https://tilemoth-2vd.pages.dev
           fi
@@ -79,10 +79,11 @@ jobs:
       - name: Keep a pull request's trial pictures on a branch, for a look by eye
         if: github.event_name == 'pull_request' && always()
         run: |
-          [ -n "$(ls content/pictures/*.json 2>/dev/null)" ] || exit 0
+          [ -n "$(ls content/pictures/*.json /tmp/rejects/*.png 2>/dev/null)" ] || exit 0
+          mkdir -p content/rejected && cp /tmp/rejects/*.png content/rejected/ 2>/dev/null || true
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           cp /tmp/pictures-sheet.png content/previews/_sheet.png 2>/dev/null || true
-          git checkout -q --orphan trial && git rm -rq --cached . && git add content/pictures content/previews && git commit -q -m "Trial pictures from run $GITHUB_RUN_ID" && git push -qf origin "HEAD:refs/heads/pictures-trial"
+          git checkout -q --orphan trial && git rm -rq --cached . && git add content/pictures content/previews content/rejected && git commit -q -m "Trial pictures from run $GITHUB_RUN_ID" && git push -qf origin "HEAD:refs/heads/pictures-trial"
       - name: Open a pull request for review
         if: github.event_name != 'pull_request' && steps.wait.outputs.open == '0'
         run: |
