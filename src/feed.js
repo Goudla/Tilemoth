@@ -47,11 +47,11 @@ const TM_FEED = (() => {
   // calls onPictures(list) with the saved pictures straight away, then again whenever the list changes
   function start(onPictures) {
     if (!ok()) return;
-    let sig = null, last = 0, busy = false;
+    let sig = '', last = 0, busy = false; // '' = nothing yet, so an empty feed changes nothing on screen
     const emit = (list) => { const s = list.map((p) => p.id + ':' + p.hash + ':' + p.date).join(','); if (s !== sig) { sig = s; onPictures(list); } };
     const run = async (cache) => {
       if (busy) return; busy = true; last = Date.now();
-      try { emit(await refresh(cache)); } catch (e) { /* offline or no backend: keep what's saved */ }
+      try { emit(await refresh(cache)); } catch (e) { console.warn('[tilemoth] no new pictures:', e && e.message); }
       busy = false;
     };
     caches.open(CACHE).then(async (cache) => {
