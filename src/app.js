@@ -33,14 +33,17 @@ const jset = (k, v) => store.set(k, JSON.stringify(v));
 // detailed painted scenes: one base36 char per cell, own named palette
 // TM_IMAGES: pictures converted from reference images by tools/convert.js (carry their own tier)
 const IMAGES = typeof TM_IMAGES !== 'undefined' ? TM_IMAGES : [];
-const SCENES = IMAGES.concat(typeof TM_SCENES !== 'undefined' ? TM_SCENES : []).map((sc) => {
+function unpackScene(sc) {
   const cells = new Int8Array(sc.w * sc.h), counts = sc.pal.map(() => 0);
   let hash = 0;
   for (let i = 0; i < cells.length; i++) { const v = parseInt(sc.d[i], 36); cells[i] = v; counts[v]++; hash = (hash * 31 + v + 2) >>> 0; }
   return { id: sc.id, name: sc.name, tier: sc.tier ?? 3, w: sc.w, h: sc.h, cells, colors: sc.pal.map((p) => p[0]), names: sc.pal.map((p) => p[1]), counts, hash: hash.toString(36) };
-});
+}
+const SCENES = IMAGES.concat(typeof TM_SCENES !== 'undefined' ? TM_SCENES : []).map(unpackScene);
 // converted pictures lead their section; the rest keep their order
 const BASE = SCENES.filter((p) => p.tier !== 3).concat(TM_PICTURES.map(tmRaster), SCENES.filter((p) => p.tier === 3));
+// pictures published since this build (src/feed.js), newest first so they lead their section
+let FEED = [];
 let PICS = BASE.slice();
 const TIERS = [
   { name: 'Warm-up', sub: 'Quick and easy', c: 'var(--mint)', dot: 1 },
@@ -359,6 +362,9 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1
 const dayNum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
 // one built-in picture a day, the same for everyone on that date, skipping ones this player has finished
 function dailyPicture(pid) {
+  // a published picture dated today is everyone's picture of the day; the easiest one if there are several
+  const today = FEED.filter((p) => p.date === dayKey()).sort((a, b) => a.tier - b.tier)[0];
+  if (today) return today;
   const pool = BASE.filter((p) => p.tier <= 3);
   const start = (dayNum() * 7919) % pool.length;
   for (let d = 0; d < pool.length; d++) { const p = pool[(start + d) % pool.length]; if (!loadProgress(p, pid).done) return p; }
@@ -367,7 +373,13 @@ function dailyPicture(pid) {
 // pictures this player hasn't seen yet are marked NEW; a new player starts having seen everything
 const knownKey = (pid) => 'tm:k:' + pid;
 function markKnown(pid) { if (!jget(knownKey(pid), null)) jset(knownKey(pid), BASE.map((p) => p.id)); }
-function isNew(pic, pid) { const k = jget(knownKey(pid), null); return !!k && !pic.user && !k.includes(pic.id); }
+// a published picture stays NEW for two weeks, so a new player isn't greeted by a wall of badges
+const NEW_DAYS = 14;
+function isNew(pic, pid) {
+  const k = jget(knownKey(pid), null);
+  if (!k || pic.user || k.includes(pic.id)) return false;
+  return !pic.feed || pic.date >= dayKey(new Date(Date.now() - NEW_DAYS * 864e5));
+}
 function markSeen(pic, pid) { const k = jget(knownKey(pid), null); if (k && !k.includes(pic.id)) { k.push(pic.id); jset(knownKey(pid), k); } }
 
 // ============================================================ Moondust and Tilemoth Plus
@@ -1512,8 +1524,23 @@ function syncUser() {
   if (sig === userSig) return;
   userSig = sig;
   let list = []; try { list = JSON.parse(raw || '[]'); } catch (e) {}
-  PICS = BASE.concat(list.map(unpackPic).filter(Boolean));
+  PICS = FEED.concat(BASE, list.map(unpackPic).filter(Boolean));
 }
+// published pictures arrive from src/feed.js: first the ones saved on this device, then any new ones
+let feedRaw = [], feedDay = '';
+function feedPictures(list) {
+  feedRaw = list; feedDay = dayKey();
+  const today = feedDay, base = new Set(BASE.map((p) => p.id));
+  FEED = list.filter((p) => p.date <= today && !base.has(p.id)).map((p) => {
+    try { return Object.assign(unpackScene(p), { feed: true, date: p.date }); } catch (e) { return null; }
+  }).filter(Boolean).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.tier - b.tier));
+  userSig = null; syncUser();
+  if (G) return; // never change the screen under someone who is colouring
+  if (location.hash && player()) route(); // a link or reload that named a published picture
+  else if ($('home').classList.contains('on')) renderHome();
+}
+// tomorrow's picture is often saved already; it joins when the date turns over
+document.addEventListener('visibilitychange', () => { if (!document.hidden && feedDay && feedDay !== dayKey()) feedPictures(feedRaw); });
 function unpackPic(u) {
   try {
     const cells = new Int8Array(u.w * u.h);
@@ -1753,6 +1780,7 @@ function boot() {
   if (ic && !document.querySelector('link[rel=icon]')) { const l = document.createElement('link'); l.rel = 'icon'; l.href = spriteURL('moth', 4, null, 1); document.head.appendChild(l); }
   if (!players.length) { show('home'); renderHome(); playerSheet(true); }
   else { if (!player()) curId = players[0].id; route(); }
+  if (typeof TM_FEED !== 'undefined') TM_FEED.start(feedPictures);
   if (!store.ok) setTimeout(() => toast('Heads up: this browser won’t keep progress after closing.'), 800);
 }
 const safeBoot = () => {
@@ -1766,5 +1794,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
+window.__tm = { get G() { return G; }, view, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
 }
