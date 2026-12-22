@@ -284,7 +284,7 @@ test.describe('screens look as expected', () => {
     await page.locator('#more').click(); await expect(page.locator('#power')).toBeVisible(); await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('power-ups.png');
   });
-  test('@ipad pictures and colouring on the iPad', async ({ page }) => {
+  test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);
     await expect(page).toHaveScreenshot('ipad-pictures.png');
     await openPic(page, 'lighthouse-bay'); await page.waitForTimeout(400);
