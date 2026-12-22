@@ -182,8 +182,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     const nsw = doc.querySelectorAll('#sw [data-k], #sw button').length;
     ok(G2.pic.id === id && v2.ox >= 19 && v2.ox + P.w * v2.s <= T2.VW() - 19 && v2.oy >= 19, id + ': opens whole at ' + v2.s.toFixed(1) + ', ' + P.w + 'x' + P.h + ', ' + P.colors.length + ' colours, ' + nsw + ' swatches');
     if (doc.getElementById('bucket').getAttribute('aria-pressed') !== 'true') doc.getElementById('bucket').click();
-    const tb = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i]);
-    // pan so that cell is on screen, then bucket it
+    // find a square of the colour on screen, then Fill it
     T2.findNext(); await wait(400);
     const tc = [...P.cells].findIndex((k, i) => k === G2.sel && !G2.filled[i] && v2.ox + (i % P.w + 0.5) * v2.s > 0 && v2.ox + (i % P.w + 0.5) * v2.s < 390 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s > 0 && v2.oy + (((i / P.w) | 0) + 0.5) * v2.s < 600);
     let m0 = G2.order.length;
@@ -196,7 +195,6 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(G2.done || doc.getElementById('done').classList.contains('on'), id + ': completes (' + (Date.now() - t0) + 'ms incl. wait)');
     const sv = Object.keys(win.localStorage).filter((k) => k.endsWith(':' + id)).map((k) => win.localStorage.getItem(k).length)[0];
     ok(sv > 0 && sv < 5 * P.w * P.h, id + ': save size ' + sv + ' chars');
-    if (doc.getElementById('veil').classList.contains('on')) { const c = doc.querySelector('#sheet [data-act="home"], #sheet .btn'); }
     win.__tm.go(''); await wait(60);
   }
   ok(errors.length === 0, 'no errors (masterpieces): ' + errors.join(' | '));

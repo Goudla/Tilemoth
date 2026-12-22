@@ -20,7 +20,6 @@ function make(p, size, jitter, blur, noise, margin, file, seed) {
   if (noise) { const ox = out.getContext('2d'), d = ox.getImageData(0, 0, size, size); for (let i = 0; i < d.data.length; i += 4) for (let k = 0; k < 3; k++) d.data[i + k] = Math.max(0, Math.min(255, d.data[i + k] + (r() - 0.5) * 2 * noise)); ox.putImageData(d, 0, 0); }
   fs.writeFileSync(file, out.toBuffer('image/png'));
 }
-const hexLab = (h) => h; // compare in RGB distance for simplicity
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const cases = [
   { pic: IMGS[0], size: 1254, jitter: 3, blur: 1.2, noise: 6, margin: 0 },   // 60x60
@@ -35,7 +34,7 @@ cases.forEach((cs, n) => {
   const file = `/tmp/pxtest/case${n}.png`;
   make(cs.pic, cs.size, cs.jitter, cs.blur, cs.noise, cs.margin, file, 11 + n);
   fs.writeFileSync('/tmp/pxtest/list.json', JSON.stringify([{ id: 'case' + n, name: 'case', src: file, tier: 3, mode: 'pixel', k: 30 }]));
-  const outp = execFileSync('node', [path.join(__dirname, '../tools/convert.js'), '--list', '/tmp/pxtest/list.json', '--json', `/tmp/pxtest/out${n}.json`]).toString();
+  execFileSync('node', [path.join(__dirname, '../tools/convert.js'), '--list', '/tmp/pxtest/list.json', '--json', `/tmp/pxtest/out${n}.json`]).toString();
   const got = JSON.parse(fs.readFileSync(`/tmp/pxtest/out${n}.json`, 'utf8'))[0];
   let match = 0;
   if (got.w === cs.pic.w && got.h === cs.pic.h) for (let i = 0; i < got.w * got.h; i++) { const a = rgb(got.pal[parseInt(got.d[i], 36)][0]), b = rgb(cs.pic.pal[parseInt(cs.pic.d[i], 36)][0]); if (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 30) match++; }

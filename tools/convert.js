@@ -232,20 +232,6 @@ function edgeProfile(Lp, W, H, horiz) {
   }
   return prof;
 }
-// best number of cells along one axis: boundaries should sit on edges, cell middles should not
-function findCells(prof, len, lo, hi) {
-  const at = (x) => { const i = Math.round(x); return i >= 0 && i < prof.length ? prof[i] : 0; };
-  const peak = (x) => Math.max(at(x - 1), at(x), at(x + 1)); // allow a pixel of slop
-  let best = null;
-  for (let N = lo; N <= hi; N++) {
-    const p = len / N;
-    let bsum = 0, msum = 0;
-    for (let k = 1; k < N; k++) { bsum += peak(k * p - 1); msum += at((k - 0.5) * p - 1); }
-    const score = (bsum - msum) / (N - 1);
-    if (!best || score > best.score) best = { N, score };
-  }
-  return best;
-}
 // snap each expected boundary to the strongest nearby edge (handles uneven pixel sizes)
 function refineBounds(prof, len, N) {
   const p = len / N, b = [0];

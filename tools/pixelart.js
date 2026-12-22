@@ -374,4 +374,4 @@ const pic = process.env.V1 ? hatchling() : dawn();
 if (process.env.LONE) { const c = pic.c; for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) { const v = c.get(x, y); if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => c.get(x + dx, y + dy) === v)) console.log('lone', x, y, v); } }
 const names = save(pic);
 fs.writeFileSync('/tmp/pa-names.json', JSON.stringify(names));
-if (process.env.DUMP) { const [x0, y0, x1, y1] = process.env.DUMP.split(',').map(Number); const c = pic.c; const keys = Object.keys(pic.pal || {}); for (let y = y0; y <= y1; y++) { let r = String(y).padStart(2) + ' '; for (let x = x0; x <= x1; x++) r += (c.get(x, y) || '?').padEnd(4); console.log(r); } }
+if (process.env.DUMP) { const [x0, y0, x1, y1] = process.env.DUMP.split(',').map(Number); const c = pic.c; for (let y = y0; y <= y1; y++) { let r = String(y).padStart(2) + ' '; for (let x = x0; x <= x1; x++) r += (c.get(x, y) || '?').padEnd(4); console.log(r); } }

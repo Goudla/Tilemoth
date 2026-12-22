@@ -6,7 +6,7 @@ Rules for every session (human or agent) that changes this repo. Doug wants a be
 
 1. **Never push to `main`.** Work on a `claude/*` branch, one pull request per logical change. Cloudflare Pages builds a preview URL for every `claude/*` branch.
 2. **Every PR has:** a short Before/After description, screenshots at iPhone portrait (390pt), the preview URL, and the PR template filled in.
-3. **CI must be green before merge** (`.github/workflows/test.yml`): unit and interaction tests (`tools/test.sh`), Playwright end-to-end journeys (WebKit iPhone 390pt + one iPad run, Chromium for service worker), visual snapshots and the accessibility scan. Don't skip, disable or loosen a test to get green.
+3. **CI must be green before merge** (`.github/workflows/test.yml`): lint, unit and interaction tests and the page size budget (`tools/test.sh`), Playwright end-to-end journeys (WebKit iPhone 390pt + one iPad run, Chromium for service worker), visual snapshots and the accessibility scan. Don't skip, disable or loosen a test to get green.
 4. **Every bug Doug reports gets a regression test** that fails before the fix.
 5. **Self-review the diff** for pattern drift, dead code and duplication. Match the existing design system (squircle shapes, line icons, system rounded font).
 6. **Walk the real flow on the preview at 390pt** before merging, and check iPad when layout changes.
