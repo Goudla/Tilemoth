@@ -268,6 +268,27 @@ test.describe('screens look as expected', () => {
     await page.getByRole('tab', { name: /Gallery/ }).click();
     await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('gallery.png');
+    await page.locator('.gt[data-view="lift-off"]').click();
+    await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('viewer.png');
+  });
+  test('sheets and the power-ups card', async ({ page }) => {
+    await fresh(page);
+    await page.locator('#who').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('settings.png');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await page.locator('#jar').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('moondust.png');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+    await openPic(page, 'lift-off');
+    await page.locator('#more').click(); await expect(page.locator('#power')).toBeVisible(); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('power-ups.png');
+  });
+  test('@ipad pictures and colouring on the iPad', async ({ page }) => {
+    await fresh(page);
+    await expect(page).toHaveScreenshot('ipad-pictures.png');
+    await openPic(page, 'lighthouse-bay'); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('ipad-colouring.png');
   });
 });
 
