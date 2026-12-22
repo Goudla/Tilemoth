@@ -9,7 +9,7 @@ const css = R('app.css');
 // payments stay off unless the build is told otherwise (TM_PAYMENTS=web for a Paddle checkout, native for the store apps)
 const PAY = process.env.TM_PAYMENTS || '';
 const config = `window.TM_CONFIG = ${JSON.stringify({ payments: !!PAY, provider: PAY || 'none' })};`;
-const js = [config, R('picture-check.js'), R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('feed.js'), R('economy.js'), R('pay.js'), R('app.js')].join('\n;\n');
+const js = [config, R('report.js'), R('picture-check.js'), R('raster.js'), R('pictures.js'), R('scenes.js'), R('images.js'), R('feed.js'), R('economy.js'), R('pay.js'), R('app.js')].join('\n;\n');
 if (js.includes('</script')) throw new Error('script close tag in js');
 const head = SITE ? [
   '<link rel="manifest" href="manifest.webmanifest">',

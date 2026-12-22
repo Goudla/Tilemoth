@@ -57,3 +57,7 @@ New pictures reach the app without a release. Pages Functions in `functions/api/
 ## Deploy
 
 Cloudflare Pages project `tilemoth` builds the `live` branch with build command `node tools/build.js site` and output directory `site`. Nothing pushes to `live` by hand: when the Tests workflow passes on `main`, the Release workflow (`.github/workflows/release.yml`) moves `live` to that commit, tags it, and smoke-tests the live site. Run Release by hand with an older commit to roll back. Branches named `claude/*` get preview deployments. See CLAUDE.md for the full process.
+
+## Error reports
+
+When the installed app hits an error, `src/report.js` sends `POST /api/error` with the message, the top of the stack and the app version, at most 3 a session. Nothing about the player is sent. `functions/api/error.js` keeps one row per distinct error per day in D1 (binding `ERRORS`; databases `tilemoth-errors` and `tilemoth-errors-preview`, schema in `tools/errors-schema.sql`), at most 200 new a day, for 30 days. Every morning the Release workflow reads them through `/api/admin/errors` (GitHub OIDC, no secrets) and puts new ones on the open issue "Errors on the live site".
