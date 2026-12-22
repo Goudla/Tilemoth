@@ -246,6 +246,8 @@ test('the main screens pass an accessibility check', async ({ page }) => {
 
 // ---------- screenshots that fail on unexpected change
 test.describe('screens look as expected', () => {
+  // no service worker here, so an update banner can't land in a screenshot
+  test.use({ serviceWorkers: 'block' });
   test('pictures', async ({ page }) => {
     await fresh(page);
     await expect(page).toHaveScreenshot('pictures.png');
