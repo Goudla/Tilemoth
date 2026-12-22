@@ -33,7 +33,7 @@ async function workers(idea, seed, { api, model = process.env.TM_WORKERS_MODEL |
   const res = await fetch(api + '/api/admin/generate', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-    body: JSON.stringify({ prompt, model, seed, width: 1024, height: 1024 }),
+    body: JSON.stringify({ prompt, model, seed, width: 512, height: 512 }), // 512 is plenty for a 32-80 square grid and costs a quarter of 1024
   });
   if (!res.ok) throw new Error(`generate ${res.status}: ${(await res.text()).slice(0, 200)}`);
   return { bytes: Buffer.from(await res.arrayBuffer()), prompt, nativeGrid: false };

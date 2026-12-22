@@ -61,7 +61,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.wait.outputs.open == '0'
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node tools/pipeline/generate.js --source workers --days 7 --max 2 --candidates 2 --report /tmp/report.md --strict --keep-rejects
+            node tools/pipeline/generate.js --source workers --days 7 --max 2 --report /tmp/report.md --strict --keep-rejects
           else
             node tools/pipeline/generate.js --source "$SOURCE" --days "$DAYS" --max "$MAX" --report /tmp/report.md --api https://tilemoth-2vd.pages.dev
           fi

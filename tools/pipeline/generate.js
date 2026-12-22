@@ -14,7 +14,7 @@ const sources = require('./sources.js');
 const { convertPixel } = require('../convert.js');
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
-const SOURCE = arg('source', 'workers'), DAYS = +arg('days', 14), MAX = +arg('max', 8), TRIES = +arg('candidates', 3);
+const SOURCE = arg('source', 'workers'), DAYS = +arg('days', 14), MAX = +arg('max', 8), TRIES = +arg('candidates', 2);
 const API = arg('api', process.env.TM_API || 'https://tilemoth-2vd.pages.dev');
 const REPORT = arg('report', null);
 // A date opens once it begins in UTC+14 (server/content.js), and an open picture can't change, so
@@ -79,9 +79,10 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
   const usedIds = new Set(existing.map((p) => p.id).concat(L.loadRetired()));
   const todo = slots(existing).slice(0, MAX);
   const made = [], failed = [];
-  let sourceErrors = 0, gateTries = 0;
+  let sourceErrors = 0, gateTries = 0, outOfAllowance = false;
   fs.mkdirSync(L.DIR, { recursive: true }); fs.mkdirSync(L.PREVIEWS, { recursive: true });
   for (const slot of todo) {
+    if (outOfAllowance) { failed.push({ slot, why: "today's free drawing allowance is used up; the next run fills it" }); continue; }
     // up to two ideas per date, so one idea the source can't draw doesn't leave the day empty
     let done = false;
     for (let attempt = 0; attempt < 2 && !done; attempt++) {
@@ -94,7 +95,11 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
         // a new seed every day, so a retry draws new pictures rather than the same ones again
         const seed = seedOf(`${idea.id}:${opening}:${k}`);
         try { const c = await candidate(idea, seed); results.push({ ...c, g: L.gate(c.pic) }); }
-        catch (e) { results.push({ error: e.message }); sourceErrors++; }
+        catch (e) {
+          // Workers AI's free daily allowance (10,000 neurons, about 6 drawings) is spent: stop, the next run carries on
+          if (/daily free allocation|4006/.test(e.message)) { outOfAllowance = true; break; }
+          results.push({ error: e.message }); sourceErrors++;
+        }
       }
       gateTries += results.filter((r) => r.g).length;
       // --keep-rejects (the pull request trial): previews of what the gate turned down, to judge it by eye
@@ -102,6 +107,7 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
         fs.mkdirSync('/tmp/rejects', { recursive: true });
         results.forEach((r, k) => { if (r.g && !r.g.ok) fs.writeFileSync(`/tmp/rejects/${idea.id}-${k}.png`, L.render(r.pic, { scale: Math.max(4, Math.round(320 / r.pic.w)) })); });
       }
+      if (outOfAllowance && !results.length) { usedIds.delete(idea.id); failed.push({ slot, why: "today's free drawing allowance is used up; the next run fills it" }); break; }
       const passing = results.filter((r) => r.g && r.g.ok).sort((a, b) => score(a.g, L.TIERS[idea.tier]) - score(b.g, L.TIERS[idea.tier]));
       if (!passing.length) {
         // failed drawings count against the idea; a source that drew nothing (no file, no key) doesn't
@@ -130,6 +136,6 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
   if (REPORT) fs.writeFileSync(REPORT, lines.join('\n') + '\n');
   console.log(lines.join('\n'));
   // --strict (the pull request trial): fail when the source itself broke, not when the gate said no
-  if (process.argv.includes('--strict') && !made.length && sourceErrors && !gateTries) { console.error('the source drew nothing'); process.exit(1); }
+  if (process.argv.includes('--strict') && !made.length && sourceErrors && !gateTries && !outOfAllowance) { console.error('the source drew nothing'); process.exit(1); }
   // nothing new is not a failure; the workflow just opens no pull request
 })().catch((e) => { console.error(e); process.exit(1); });
