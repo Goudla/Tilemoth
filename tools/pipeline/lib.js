@@ -203,5 +203,17 @@ function clean(p, { minDE = 12, maxColours = 30, rounds = 2 } = {}) {
   return { ...p, pal: order.map((v) => p.pal[v]), d: cells.map((v) => remap.get(v).toString(36)).join('') };
 }
 
+// The subject's box in squares: everything that isn't the background colour of the outer ring.
+function subjectBox(p) {
+  const cells = Array.from(p.d, (c) => parseInt(c, 36)), ring = new Map();
+  const add = (v) => ring.set(v, (ring.get(v) || 0) + 1);
+  for (let x = 0; x < p.w; x++) { add(cells[x]); add(cells[(p.h - 1) * p.w + x]); }
+  for (let y = 1; y < p.h - 1; y++) { add(cells[y * p.w]); add(cells[y * p.w + p.w - 1]); }
+  const bg = [...ring.entries()].sort((a, b) => b[1] - a[1])[0][0];
+  let x0 = p.w, y0 = p.h, x1 = -1, y1 = -1;
+  cells.forEach((v, i) => { if (v === bg) return; const x = i % p.w, y = (i - x) / p.w; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+  return x1 < 0 ? null : { x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+
 const dayAfter = (d, n = 1) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-module.exports = { clean, ROOT, DIR, PREVIEWS, IDEAS, RETIRED, TIERS, hashPicture, picOnly, loadContent, loadRetired, metrics, gate, render, contactSheet, dayAfter };
+module.exports = { clean, subjectBox, ROOT, DIR, PREVIEWS, IDEAS, RETIRED, TIERS, hashPicture, picOnly, loadContent, loadRetired, metrics, gate, render, contactSheet, dayAfter };

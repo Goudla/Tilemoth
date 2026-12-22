@@ -17,12 +17,19 @@ async function oidcToken() {
   return (await res.json()).value;
 }
 
-const STYLE = 'simple pixel art icon, large square pixels, few flat colours, bold dark outline, no anti-aliasing, no dithering, no shading gradients, no text, one centred subject with space around it on a plain pale background, cute, family friendly';
+// Quick and Getting good: one subject on a plain background. Big and Masterpiece: a full scene.
+const STYLE = 'pixel art, crisp square pixels, flat colours, bold dark outline, no anti-aliasing, no dithering, no gradients, no text, cute, family friendly';
+const FRAMING = [
+  'one subject, large, filling most of the frame, centred on a plain pale background, simple',
+  'one subject with a few details, large, filling most of the frame, centred on a plain pale background',
+  'a detailed scene filling the whole image edge to edge, lots of colours, no border',
+  'a richly detailed scene filling the whole image edge to edge, many colours, no border',
+];
 
 // TM_WORKERS_MODEL picks the model: flux-1-schnell (cheapest), flux-2-klein-4b or flux-2-klein-9b
 async function workers(idea, seed, { api, model = process.env.TM_WORKERS_MODEL || 'flux-1-schnell' } = {}) {
   const token = await oidcToken();
-  const prompt = `${idea.prompt}. ${idea.grid}x${idea.grid} ${STYLE}`;
+  const prompt = `${idea.prompt}, ${FRAMING[idea.tier]}. ${STYLE}`;
   const res = await fetch(api + '/api/admin/generate', {
     method: 'POST',
     headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },

@@ -51,7 +51,20 @@ async function candidate(idea, seed) {
     if (SOURCE === 'inbox') { try { p = await convertPixel(base); } catch (e) { p = null; } }
     const side = p && Math.max(p.w, p.h);
     // trim: false keeps the background border, which the gate reads to tell a framed subject from a cut-off one
-    if (!p || side < t.size[0] || side > t.size[1]) p = await convertPixel({ ...base, grid: idea.grid, k: t.colours[1] + 8, trim: false });
+    if (!p || side < t.size[0] || side > t.size[1]) {
+      const read = { ...base, grid: idea.grid, k: t.colours[1] + 8, trim: false };
+      p = await convertPixel(read);
+      // models often draw a small subject in a big empty frame: read again around the subject, with a
+      // little margin, so it fills the picture at the idea's size
+      const box = idea.tier <= 1 && L.subjectBox(p);
+      if (box && (box.w < p.w * 0.8 && box.h < p.h * 0.8)) {
+        const m = Math.max(box.w, box.h) * 0.12, side2 = Math.max(box.w, box.h) + 2 * m;
+        const cx = box.x0 + box.w / 2, cy = box.y0 + box.h / 2;
+        const f = (v, n) => Math.max(0, Math.min(1, v / n));
+        const crop = [f(cx - side2 / 2, p.w), f(cy - side2 / 2, p.h), f(cx + side2 / 2, p.w), f(cy + side2 / 2, p.h)];
+        p = await convertPixel({ ...read, crop });
+      }
+    }
     p = L.clean(p, { maxColours: t.colours[1] });
   }
   const pic = { ...p }; delete pic.counts; // counts is the converter's own report, not picture data
