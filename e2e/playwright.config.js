@@ -12,7 +12,7 @@ module.exports = defineConfig({
   snapshotPathTemplate: '{testDir}/snapshots/{projectName}/{arg}{ext}',
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled', caret: 'hide' } },
   use: { baseURL: live || 'http://127.0.0.1:4173' },
-  webServer: live ? undefined : { command: 'node e2e/server.js', cwd: '..', url: 'http://127.0.0.1:4173', reuseExistingServer: !process.env.CI },
+  webServer: live ? undefined : { command: 'node tools/build.js site && node e2e/server.js', cwd: '..', url: 'http://127.0.0.1:4173', reuseExistingServer: !process.env.CI },
   projects: live
     ? [{ name: 'live-iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grep: /@smoke/ }]
     : [
