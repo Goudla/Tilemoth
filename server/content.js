@@ -22,10 +22,23 @@ export function json(body, { status = 200, maxAge = 0 } = {}) {
 }
 export const notFound = () => json({ error: 'not found' }, { status: 404 });
 
-export async function readManifest(env) {
-  if (!env.CONTENT) return { pictures: [] };
-  const m = await env.CONTENT.get('manifest', { type: 'json', cacheTtl: 60 });
-  return m && Array.isArray(m.pictures) ? m : { pictures: [] };
+// fresh: true for the publish step, which must not act on a copy KV cached at the edge
+export async function readManifest(env, { fresh = false } = {}) {
+  if (!env.CONTENT) return { pictures: [], retired: [] };
+  const m = await env.CONTENT.get('manifest', fresh ? { type: 'json' } : { type: 'json', cacheTtl: 60 });
+  return m && Array.isArray(m.pictures) ? { retired: [], ...m } : { pictures: [], retired: [] };
+}
+// Serve a GET from Cloudflare's edge cache when it can, so repeat requests skip the Function's KV
+// reads (the free plan allows 100k Function runs and KV reads a day). Where the cache isn't
+// available, it just runs the handler.
+export async function edgeCached(request, waitUntil, handler) {
+  const cache = typeof caches !== 'undefined' && caches.default;
+  if (cache) { try { const hit = await cache.match(request); if (hit) return hit; } catch (e) {} }
+  const res = await handler();
+  if (cache && res.ok && /max-age=\d/.test(res.headers.get('cache-control') || '')) {
+    try { const put = cache.put(request, res.clone()); waitUntil ? waitUntil(put) : await put; } catch (e) {}
+  }
+  return res;
 }
 export const visible = (manifest, now = Date.now()) => manifest.pictures.filter((p) => p.date <= openDate(now));
 export const picKey = (id, hash) => `pic:${id}:${hash}`;

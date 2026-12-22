@@ -8,11 +8,11 @@ const day = (offset) => { const d = new Date(Date.now() + offset * 864e5); retur
 const pic = (id, tier = 0, name = 'Test ' + id) => ({ id, name, tier, w: 12, h: 12, pal: [['#ff8a2a', 'Orange'], ['#26306b', 'Night'], ['#f6f3ec', 'White']], d: Array.from({ length: 144 }, (_, i) => String((i + (i / 12 | 0)) % 3)).join('') });
 
 function server(list) {
-  const state = { list, requests: [], up: true };
+  const state = { list, requests: [], up: true, retired: [] };
   state.fetch = async (url) => {
     const u = String(url); state.requests.push(u);
     if (!state.up) throw new TypeError('offline');
-    if (u.endsWith('api/feed')) return new Response(JSON.stringify({ v: 1, pictures: state.list.map(({ p, date }) => ({ id: p.id, name: p.name, tier: p.tier, date, hash: 'h' + p.id, w: p.w, h: p.h })) }), { headers: { 'content-type': 'application/json' } });
+    if (u.endsWith('api/feed')) return new Response(JSON.stringify({ v: 1, pictures: state.list.map(({ p, date }) => ({ id: p.id, name: p.name, tier: p.tier, date, hash: 'h' + p.id, w: p.w, h: p.h })), retired: state.retired }), { headers: { 'content-type': 'application/json' } });
     const m = u.match(/api\/pic\/([^?]+)\?h=(.+)$/);
     const hit = m && state.list.find(({ p }) => p.id === decodeURIComponent(m[1]) && 'h' + p.id === m[2]);
     return hit ? new Response(JSON.stringify(hit.p), { headers: { 'content-type': 'application/json' } }) : new Response('{"error":"not found"}', { status: 404, headers: { 'content-type': 'application/json' } });
@@ -85,11 +85,13 @@ const names = (doc) => [...doc.querySelectorAll('#home [data-id]')].map((b) => b
   ok(T2.G && T2.G.pic.id === 'feed-today' && T2.G.order.length >= 1, 'it reopens with the squares already painted');
   ok(errors.length === 0, 'no errors offline: ' + errors.join(' | '));
 
-  // a picture taken down disappears on the next refresh; the rest stay
-  srv.up = true; srv.list = srv.list.filter(({ p }) => p.id !== 'feed-old');
+  // a picture missing from the list (a bad publish) stays on the device; a retired one goes
+  srv.up = true; srv.list = srv.list.filter(({ p }) => p.id !== 'feed-old' && p.id !== 'feed-week');
+  srv.retired = ['feed-old'];
   ({ win, doc, errors } = await start(srv, caches, saved));
   await wait(100);
-  ok(!win.__tm.PICS.some((p) => p.id === 'feed-old') && win.__tm.PICS.some((p) => p.id === 'feed-week'), 'a picture taken down is forgotten, the others stay');
+  ok(win.__tm.PICS.some((p) => p.id === 'feed-week'), 'a picture missing from the list stays on the device');
+  ok(!win.__tm.PICS.some((p) => p.id === 'feed-old'), 'a retired picture is removed from the device');
   ok(![...caches.stores.keys()].some((k) => k.startsWith('tilemoth-')), "its cache isn't one the service worker clears on update");
 
   // no backend at all (the e2e server, file://, a broken deploy): the app works as before

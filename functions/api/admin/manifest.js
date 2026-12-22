@@ -5,5 +5,5 @@ import { verifyGitHubRun } from '../../../server/github-oidc.js';
 export async function onRequestGet({ request, env }) {
   try { await verifyGitHubRun(request, env, { workflows: ['publish.yml'] }); }
   catch (e) { return json({ error: e.message }, { status: 401 }); }
-  return json(await readManifest(env));
+  return json(await readManifest(env, { fresh: true }));
 }

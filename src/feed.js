@@ -27,12 +27,18 @@ const TM_FEED = (() => {
     const res = await fetch(LIST, { cache: 'no-cache', signal: limit(10000) });
     if (!res.ok || !(res.headers.get('content-type') || '').includes('json')) throw new Error('feed ' + res.status);
     const body = await res.json();
-    const list = (body.pictures || []).filter(meta);
+    const retired = new Set(Array.isArray(body.retired) ? body.retired : []);
+    const fresh = (body.pictures || []).filter(meta), ids = new Set(fresh.map((m) => m.id));
+    // a picture this device already has stays unless it was retired by name, so a bad publish
+    // can never empty someone's gallery
+    const before = await cache.match(LIST);
+    const kept = before ? ((await before.json()).pictures || []).filter((m) => meta(m) && !ids.has(m.id) && !retired.has(m.id)) : [];
+    const list = fresh.concat(kept);
     for (const m of list) {
       if (await cache.match(picURL(m))) continue;
       try { const r = await fetch(picURL(m), { signal: limit(15000) }); if (r.ok) await cache.put(picURL(m), r); } catch (e) { /* next time */ }
     }
-    // forget pictures that were taken down or replaced
+    // forget pictures that were retired, and older copies of ones that changed before they opened
     const want = new Set(list.map((m) => new URL(picURL(m), location.href).href));
     for (const req of await cache.keys()) if (!req.url.endsWith('/' + LIST) && !want.has(req.url)) await cache.delete(req);
     await cache.put(LIST, new Response(JSON.stringify({ pictures: list }), { headers: { 'content-type': 'application/json' } }));
@@ -42,7 +48,7 @@ const TM_FEED = (() => {
   function start(onPictures) {
     if (!ok()) return;
     let sig = null, last = 0, busy = false;
-    const emit = (list) => { const s = list.map((p) => p.id + ':' + p.hash).join(','); if (s !== sig) { sig = s; onPictures(list); } };
+    const emit = (list) => { const s = list.map((p) => p.id + ':' + p.hash + ':' + p.date).join(','); if (s !== sig) { sig = s; onPictures(list); } };
     const run = async (cache) => {
       if (busy) return; busy = true; last = Date.now();
       try { emit(await refresh(cache)); } catch (e) { /* offline or no backend: keep what's saved */ }

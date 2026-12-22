@@ -33,7 +33,8 @@ export async function verifyGitHubRun(request, env, { workflows, now = Date.now(
   const head = JSON.parse(text(parts[0]));
   if (head.alg !== 'RS256') throw new Error('wrong algorithm');
   let jwk = (await signingKeys(fetchImpl)).find((k) => k.kid === head.kid);
-  if (!jwk) { resetKeyCache(); jwk = (await signingKeys(fetchImpl)).find((k) => k.kid === head.kid); }
+  // GitHub rotates keys now and then; an unknown key id may refetch, but at most every 5 minutes
+  if (!jwk && Date.now() - jwksAt > 300e3) { resetKeyCache(); jwk = (await signingKeys(fetchImpl)).find((k) => k.kid === head.kid); }
   if (!jwk) throw new Error('unknown signing key');
   const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e, alg: 'RS256', ext: true }, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['verify']);
   const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, b64url(parts[2]), new TextEncoder().encode(parts[0] + '.' + parts[1]));
@@ -44,6 +45,9 @@ export async function verifyGitHubRun(request, env, { workflows, now = Date.now(
   if (c.aud !== AUDIENCE) throw new Error('wrong audience');
   if (!(c.exp > sec) || (c.nbf && c.nbf > sec + 60)) throw new Error('token expired');
   if (String(c.repository_id) !== REPO_ID) throw new Error('wrong repository');
+  // only runs started by a push, by hand or on a schedule: never pull_request_target or workflow_run,
+  // which also carry ref main but can run someone else's code
+  if (!['push', 'workflow_dispatch', 'schedule'].includes(c.event_name)) throw new Error('event not allowed');
   if (env.TM_ENV !== 'preview') {
     if (c.ref !== 'refs/heads/main') throw new Error('only main may change production');
     const file = String(c.workflow_ref || '').split('@')[0].split('/').pop();

@@ -18,7 +18,7 @@ globalThis.fetch = async (u) => (String(u).endsWith('/.well-known/jwks') ? new R
 const b64u = (b) => Buffer.from(b).toString('base64url');
 async function token(claims = {}, head = {}) {
   const now = Math.floor(Date.now() / 1000);
-  const c = { iss: 'https://token.actions.githubusercontent.com', aud: 'tilemoth', exp: now + 300, nbf: now - 5, repository_id: REPO_ID, repository: 'Goudla/Tilemoth', ref: 'refs/heads/main', workflow_ref: 'Goudla/Tilemoth/.github/workflows/publish.yml@refs/heads/main', ...claims };
+  const c = { iss: 'https://token.actions.githubusercontent.com', aud: 'tilemoth', exp: now + 300, nbf: now - 5, repository_id: REPO_ID, repository: 'Goudla/Tilemoth', ref: 'refs/heads/main', event_name: 'push', workflow_ref: 'Goudla/Tilemoth/.github/workflows/publish.yml@refs/heads/main', ...claims };
   const h = b64u(JSON.stringify({ alg: 'RS256', kid: 'k1', typ: 'JWT', ...head })), p = b64u(JSON.stringify(c));
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keys.privateKey, new TextEncoder().encode(h + '.' + p));
   return h + '.' + p + '.' + b64u(new Uint8Array(sig));
@@ -47,6 +47,8 @@ r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: a
 ok(r.status === 401, 'production refuses a workflow other than Publish');
 r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: await token({ repository_id: '999' }), body: { pictures: sched, data: {} } }), env });
 ok(r.status === 401, 'another repository is refused');
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: await token({ event_name: 'pull_request_target' }), body: { pictures: sched, data: { a, b, future: fut } } }), env });
+ok(r.status === 401, 'a pull_request_target run is refused even on main');
 r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: await token({ exp: Math.floor(Date.now() / 1000) - 10 }), body: { pictures: sched, data: {} } }), env });
 ok(r.status === 401, 'an expired token is refused');
 const forged = (await token()).split('.'); forged[1] = b64u(JSON.stringify({ ...JSON.parse(Buffer.from(forged[1], 'base64url')), repository_id: REPO_ID, ref: 'refs/heads/main', aud: 'tilemoth' , extra: 1 }));
@@ -67,24 +69,43 @@ ok(env.CONTENT.m.size === 0, 'a refused publish writes nothing');
 r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: sched, data: { a, b, future: fut } } }), env });
 const res = await r.json();
 ok(r.status === 200 && res.written === 3, 'a good publish stores the pictures: ' + JSON.stringify(res));
-r = await feed({ env });
+r = await feed({ request: req('/api/feed'), env });
 const list = (await r.json()).pictures;
 ok(list.map((p) => p.id).join() === 'a,b', 'the feed lists published pictures in date order, not future ones');
 ok(/max-age=300/.test(r.headers.get('cache-control')), 'the feed can be cached for 5 minutes');
-r = await getPic({ env, params: { id: 'a' } });
+const picReq = (p, hash) => ({ request: req(`/api/pic/${p}?h=${hash}`), env, params: { id: p } });
+r = await getPic(picReq('a', sched[0].hash));
 ok(r.status === 200 && (await r.json()).d === a.d && /immutable/.test(r.headers.get('cache-control')), 'a published picture is served and cached for good');
-r = await getPic({ env, params: { id: 'future' } });
-ok(r.status === 404, 'a future picture is not served early');
+r = await getPic(picReq('a', 'ffffffffffff'));
+ok(r.status === 404, 'a picture is only served under its own hash');
+r = await getPic(picReq('future', 'nothex'));
+ok(r.status === 404, 'a malformed hash gets nothing');
 ok(openDate(Date.UTC(2026, 0, 1, 10, 0)) === '2026-01-02', 'a date opens when it begins in UTC+14');
 r = await adminManifest({ request: req('/api/admin/manifest', { auth: t }), env });
 ok(r.status === 200 && (await r.json()).pictures.length === 3, 'the publish step can read the whole schedule, future included');
 
-// ---- republish: change one picture, drop one; unchanged ones need no data
+// ---- once out, a picture is fixed: no changes, moves or silent drops
 const a2 = { ...a, name: 'Pic a, fixed' };
-r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [await line(a2, day(-2)), sched[2]], data: { a: a2 } } }), env });
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [await line(a2, day(-2)), sched[1], sched[2]], data: { a: a2 } } }), env });
+ok(r.status === 400, 'a picture that is already out cannot change');
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [{ ...sched[0], date: day(3) }, sched[1], sched[2]] } }), env });
+ok(r.status === 400, 'a picture that is already out cannot move');
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [] } }), env });
+ok(r.status === 400, 'an empty schedule cannot take everything down');
+// retire b by name, fix the future picture before it opens; a is unchanged and needs no data
+const fut2 = { ...fut, name: 'Future, fixed' };
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [sched[0], await line(fut2, day(5))], data: { future: fut2 }, retire: ['b'] } }), env });
 const res2 = await r.json();
-ok(r.status === 200 && res2.written === 1 && res2.dropped === 2, 'a republish writes only what changed and removes the rest: ' + JSON.stringify(res2));
-ok(![...env.CONTENT.m.keys()].some((k) => k.startsWith('pic:b:')), "a dropped picture's data is deleted");
+ok(r.status === 200 && res2.written === 1 && res2.dropped === 1 && res2.retired === 1, 'retire one, fix a future one: ' + JSON.stringify(res2));
+ok([...env.CONTENT.m.keys()].some((k) => k.startsWith('pic:b:')), "a retired picture's data stays, for devices that have it");
+ok(![...env.CONTENT.m.keys()].some((k) => k === 'pic:future:' + sched[2].hash), "the replaced future picture's old data is deleted");
+r = await feed({ request: req('/api/feed'), env });
+const f2 = await r.json();
+ok(f2.retired.includes('b') && !f2.pictures.some((p) => p.id === 'b'), 'the feed names the retired picture so devices drop it');
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [sched[0]], retire: ['nope'] } }), env });
+ok(r.status === 400, 'only a published picture can be retired');
+r = await publish({ request: req('/api/admin/publish', { method: 'POST', auth: t, body: { pictures: [await line(pic('my-photo'), day(-1))], data: { 'my-photo': pic('my-photo') } } }), env });
+ok(r.status === 400, "ids starting my- are kept for players' own photo pictures");
 
 // ---- previews take any branch of this repository, but still only this repository
 const penv = { CONTENT: kv(), TM_ENV: 'preview' };

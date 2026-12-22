@@ -5,6 +5,7 @@ function tmCheckPicture(p) {
   const bad = (why) => { throw new Error(`picture ${p && p.id ? p.id : '?'}: ${why}`); };
   if (!p || typeof p !== 'object') bad('not an object');
   if (typeof p.id !== 'string' || !/^[a-z0-9][a-z0-9-]{0,62}$/.test(p.id)) bad('id must be lower-case letters, digits and dashes');
+  if (p.id.startsWith('my-')) bad('ids starting with my- belong to pictures made from photos');
   if (typeof p.name !== 'string' || !p.name.trim() || p.name.length > 40) bad('name must be 1 to 40 characters');
   if (![0, 1, 2, 3].includes(p.tier)) bad('tier must be 0, 1, 2 or 3');
   if (!Number.isInteger(p.w) || !Number.isInteger(p.h) || p.w < 8 || p.h < 8 || p.w > 160 || p.h > 160) bad('w and h must be whole numbers from 8 to 160');
