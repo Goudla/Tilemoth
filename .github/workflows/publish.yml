@@ -1,0 +1,29 @@
+# Publishes the picture schedule in content/ to the live app (Cloudflare KV, through
+# /api/admin/publish). The server checks this run's GitHub OIDC token: only this workflow, on main.
+name: Publish pictures
+on:
+  push:
+    branches: [main]
+    paths: ['content/pictures/**', 'content/retired.json']
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+concurrency: { group: publish, cancel-in-progress: false }
+defaults:
+  run: { shell: bash }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --no-audit --no-fund
+      - name: Content checks
+        run: node test/content.js | grep -v '^PASS'
+      - name: Publish
+        run: node tools/pipeline/publish.js --api https://tilemoth-2vd.pages.dev
+      - name: The live feed answers
+        run: curl -fsS https://tilemoth-2vd.pages.dev/api/feed | head -c 400

@@ -47,7 +47,10 @@ export async function verifyGitHubRun(request, env, { workflows, now = Date.now(
   if (String(c.repository_id) !== REPO_ID) throw new Error('wrong repository');
   // only runs started by a push, by hand or on a schedule: never pull_request_target or workflow_run,
   // which also carry ref main but can run someone else's code
-  if (!['push', 'workflow_dispatch', 'schedule'].includes(c.event_name)) throw new Error('event not allowed');
+  // (previews also take pull_request, so a pull request can try the pipeline against its own preview;
+  // GitHub gives no OIDC token to pull requests from forks)
+  const events = env.TM_ENV === 'preview' ? ['push', 'workflow_dispatch', 'schedule', 'pull_request'] : ['push', 'workflow_dispatch', 'schedule'];
+  if (!events.includes(c.event_name)) throw new Error('event not allowed');
   if (env.TM_ENV !== 'preview') {
     if (c.ref !== 'refs/heads/main') throw new Error('only main may change production');
     const file = String(c.workflow_ref || '').split('@')[0].split('/').pop();
