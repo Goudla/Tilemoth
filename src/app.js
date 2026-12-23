@@ -10,7 +10,8 @@ const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y
 const inkOn = (h) => (contrast(h, '#2a2433') >= contrast(h, '#ffffff') ? '#2a2433' : '#ffffff');
 const mix = (h, t, a) => { const p = rgb(h), q = rgb(t); return '#' + p.map((v, i) => Math.round(v + (q[i] - v) * a).toString(16).padStart(2, '0')).join(''); };
 // the picture before it's painted: a light grey that keeps the shapes readable and the numbers legible
-const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.8 + 0.18 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+// unpainted squares in grey by lightness; the darkest (#bababa) keeps the ink numbers at 4.5:1
+const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.73 + 0.25 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
 const now = () => (performance && performance.now ? performance.now() : Date.now());
 const calm = () => settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
@@ -546,7 +547,7 @@ function renderGallery(p, prog, finished) {
   const t0 = new Date(); t0.setHours(0, 0, 0, 0);
   const when = (t) => { const d = Math.round((t0 - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'Today' : d === 1 ? 'Yesterday' : d < 7 ? new Date(t).toLocaleDateString('en-AU', { weekday: 'long' }) : new Date(t).toLocaleDateString('en-AU', { day: 'numeric', month: 'short' }); };
   const recent = list.filter((pic) => t0 - prog[pic.id].t < 6 * 864e5), older = list.filter((pic) => !recent.includes(pic));
-  const tiles = (arr) => `<div class="ggrid">${arr.map((pic) => `<button class="gt" data-view="${pic.id}" aria-label="${esc(pic.name)}, finished ${when(prog[pic.id].t)}"><div class="th">${w.cards.includes(pic.id) ? `<span class="mt"><img src="${mothURL('classic', 3)}" alt=""></span>` : ''}</div>${when(prog[pic.id].t)}</button>`).join('')}</div>`;
+  const tiles = (arr) => `<div class="ggrid">${arr.map((pic) => `<button class="gt" data-view="${pic.id}" aria-label="${esc(pic.name)}, finished ${when(prog[pic.id].t)}"><div class="th">${w.cards.includes(pic.id) ? `<span class="mt"><img src="${mothURL('classic', 3)}" alt=""></span>` : ''}</div><b>${esc(pic.name)}</b><small>${when(prog[pic.id].t)}</small></button>`).join('')}</div>`;
   box.innerHTML = `<div class="ghead"><h2>${esc(p.name)}’s gallery</h2><p>${list.length} finished · ${sq.toLocaleString()} squares · ${found} moth${found === 1 ? '' : 's'} found</p></div>
     ${list.length ? `${recent.length ? `<div class="gsec">This week</div>${tiles(recent)}` : ''}${older.length ? `<div class="gsec">Earlier</div>${tiles(older)}` : ''}`
       : `<div class="empty"><img src="${mothURL('classic', 6)}" alt="">Finished pictures land here, ready to replay and share.</div>`}
@@ -1415,14 +1416,14 @@ function replayInto(c, pic, order, done) {
   requestAnimationFrame(step);
 }
 // Save: the share sheet where there is one (Save Image on iPhone), otherwise a download
-async function savePicture(pic, shareOnly) {
+// Share opens the share sheet with the picture (on iPhone it includes Save Image); where files can't be shared it downloads
+async function savePicture(pic) {
   const url = finishedPNG(pic); if (!url) return;
   const name = `${pic.name.replace(/[^\w -]/g, '')}.png`;
   try {
     const blob = await (await fetch(url)).blob(), file = new File([blob], name, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: pic.name }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; }
-  if (shareOnly && navigator.share) { try { await navigator.share({ title: pic.name, text: `I coloured ${pic.name} in Tilemoth` }); } catch (e) {} return; }
   const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
 }
 function finishedPNG(pic) {
@@ -1472,16 +1473,14 @@ function renderViewer() {
     ${n > 1 ? `<div class="dots" aria-hidden="true">${viewer.list.map((_, j) => `<i class="${j === viewer.i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     <div class="vinfo"><h2>${esc(pic.name)}</h2><p>Finished ${when ? (/^(Today|Yesterday)$/.test(when) ? when.toLowerCase() : 'on ' + when) : ''} · ${pic.colors.length} colours · ${paintable(pic).toLocaleString()} squares</p>
       ${w.cards.includes(id) ? `<span class="mtag"><img src="${mothURL('classic', 3)}" alt="">You found the hidden moth</span>` : ''}</div>
-    <div class="vbtns"><button class="btn pri" id="v-replay">${ICON('replay')}Watch replay</button>
-      <div class="row2"><button class="btn" id="v-save">${ICON('save')}Save to Photos</button><button class="btn" id="v-share">${ICON('share')}Share</button></div>
+    <div class="vbtns"><div class="row2"><button class="btn" id="v-share">${ICON('share')}Share</button><button class="btn pri" id="v-replay">${ICON('replay')}Watch replay</button></div>
       <button class="again" id="v-again">Colour it again</button></div>`;
   const art = artCanvas(pic, Math.max(2, Math.ceil(600 / Math.max(pic.w, pic.h))));
   el.querySelector('.vbox>div').appendChild(art);
   el.querySelector('#v-x').addEventListener('click', () => { show('home'); renderHome(); });
   const rb = el.querySelector('#v-replay');
   rb.addEventListener('click', () => { rb.innerHTML = `${ICON('replay')}Replaying…`; replayInto(art, pic, loadProgress(pic).order, () => { rb.innerHTML = `${ICON('replay')}Watch replay`; }); });
-  el.querySelector('#v-save').addEventListener('click', () => savePicture(pic));
-  el.querySelector('#v-share').addEventListener('click', () => savePicture(pic, true));
+  el.querySelector('#v-share').addEventListener('click', () => savePicture(pic));
   armed(el.querySelector('#v-again'), 'Tap again to start it over', () => { store.del(pkey(pic.id)); go(pic.id); });
   // swipe sideways for the next or previous picture
   const tr = el.querySelector('#v-track'); let sx = null, dx = 0;

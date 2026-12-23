@@ -334,7 +334,7 @@ test.describe('screens look as expected', () => {
     await fresh(page); await openPic(page, 'lighthouse-bay');
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('colouring-whole.png');
-    await page.evaluate(() => { const T = window.__tm; T.G.sel = 9; T.updateSwatches(false); T.centreOn(30, 40, 26, false); });
+    await page.evaluate(() => { const T = window.__tm; T.G.sel = 9; T.updateSwatches(true); T.centreOn(30, 40, 26, false); });
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('colouring-zoomed.png');
   });
@@ -347,12 +347,19 @@ test.describe('screens look as expected', () => {
     await page.locator('#d-x').click();
     await page.getByRole('tab', { name: /Gallery/ }).click();
     await page.waitForTimeout(300);
+    // gallery tiles are two across, with the picture's name under each
+    const gt = page.locator('.gt[data-view="lift-off"]');
+    await expect(gt.locator('b')).toHaveText('Lift-off');
+    expect((await gt.boundingBox()).width).toBeGreaterThan(160);
     await expect(page).toHaveScreenshot('gallery.png');
     await page.locator('.gt[data-view="lift-off"]').click();
     await page.waitForTimeout(300);
     // the artwork stays inside its frame and never covers the picture's name
     const h = await page.locator('#view h2').boundingBox();
     expect(await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('h2') != null, { x: h.x + 8, y: h.y + h.height / 2 })).toBe(true);
+    // every button fits on screen at iPhone height, with Colour it again last
+    const vh = page.viewportSize().height;
+    for (const sel of ['#v-share', '#v-replay', '#v-again']) { const b = await page.locator(sel).boundingBox(); expect(b.y + b.height).toBeLessThanOrEqual(vh); }
     await expect(page).toHaveScreenshot('viewer.png');
   });
   test('sheets and the power-ups card', async ({ page }) => {
