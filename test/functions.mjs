@@ -4,7 +4,7 @@ import { onRequestGet as feed } from '../functions/api/feed.js';
 import { onRequestGet as getPic } from '../functions/api/pic/[id].js';
 import { onRequestPost as publish } from '../functions/api/admin/publish.js';
 import { onRequestGet as adminManifest } from '../functions/api/admin/manifest.js';
-import { onRequestPost as generate } from '../functions/api/admin/generate.js';
+import { onRequestPost as generate, budgetKey } from '../functions/api/admin/generate.js';
 import { hashPicture, openDate } from '../server/content.js';
 import { resetKeyCache, REPO_ID } from '../server/github-oidc.js';
 
@@ -118,10 +118,25 @@ ok(r.status === 401, 'generate refuses the Publish workflow');
 const gt = await token({ workflow_ref: 'Goudla/Tilemoth/.github/workflows/pictures.yml@refs/heads/main' });
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
 let asked = null;
-r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: { TM_ENV: 'production', AI: { run: async (m, i) => { asked = [m, i]; return { image: png.toString('base64') }; } } } });
+const genv = { TM_ENV: 'production', CONTENT: kv(), AI: { run: async (m, i) => { asked = [m, i]; return { image: png.toString('base64') }; } } };
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: genv });
 ok(r.status === 200 && r.headers.get('content-type') === 'image/png' && asked[0].includes('flux-1-schnell') && asked[1].prompt === 'a fox', 'generate runs the model and returns the image');
-r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox', model: 'other' } }), env: { TM_ENV: 'production', AI: { run: async () => ({}) } } });
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox', model: 'other' } }), env: { TM_ENV: 'production', CONTENT: kv(), AI: { run: async () => ({}) } } });
 ok(r.status === 400, 'generate only runs the listed models');
+// the daily budget: 4 drawings in production (the first above counted), then refused until the next UTC day
+for (let i = 0; i < 3; i++) await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: genv });
+asked = null;
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: genv });
+ok(r.status === 429 && asked === null && /daily drawing budget/.test((await r.json()).error), 'generate stops at the daily budget without calling the model');
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: genv, now: Date.now() + 86400000 });
+ok(r.status === 200, 'the budget starts again the next UTC day');
+ok(genv.CONTENT.m.get(budgetKey()) === '4', 'the budget is counted in KV by UTC date');
+const thrower = { TM_ENV: 'preview', CONTENT: kv(), AI: { run: async () => { throw new Error('busy'); } } };
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: thrower });
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: thrower });
+ok(r.status === 429, 'a preview gets one drawing a day, and a failed drawing still counts');
+r = await generate({ request: req('/api/admin/generate', { method: 'POST', auth: gt, body: { prompt: 'a fox' } }), env: { ...thrower, CONTENT: kv(), TM_AI_IMAGES_PER_DAY: '0' } });
+ok(r.status === 429, 'TM_AI_IMAGES_PER_DAY overrides the budget');
 
 resetKeyCache();
 console.log(fails ? `${fails} FAILED` : 'ALL PASSED');

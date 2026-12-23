@@ -96,8 +96,8 @@ const score = (g, t) => g.warnings.length + g.m.hotspot / 20 + g.m.smallShare + 
         const seed = seedOf(`${idea.id}:${opening}:${k}`);
         try { const c = await candidate(idea, seed); results.push({ ...c, g: L.gate(c.pic) }); }
         catch (e) {
-          // Workers AI's free daily allowance (10,000 neurons, about 6 drawings) is spent: stop, the next run carries on
-          if (/daily free allocation|4006/.test(e.message)) { outOfAllowance = true; break; }
+          // the day's drawing budget (kept inside Workers AI's free 10,000 neurons) is spent: stop, the next run carries on
+          if (/daily drawing budget|daily free allocation|4006/.test(e.message)) { outOfAllowance = true; break; }
           results.push({ error: e.message }); sourceErrors++;
         }
       }
