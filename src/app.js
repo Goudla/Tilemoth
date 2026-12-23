@@ -1252,6 +1252,7 @@ function paintLine(a, b) {
   }
   return any;
 }
+const HOLD_PAINT = 400; // the ring under the finger fills in the same time
 function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (G) G.hold = null; }
 function startPinch() {
   cancelHold();
@@ -1276,32 +1277,24 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   if (G.armed === 'bomb') { mode = 'pending'; gest = { start: p, last: p, i }; return; }
-  // Fill on: a tap paints the patch (on lift), a drag pans, and a long press paints square by square as you drag
-  if (fillOn() && G.left > 0 && e.button !== 2) {
+  // One finger: a tap paints (the whole patch with Fill on, one square with it off) and a drag pans.
+  // Press and hold starts drag painting: every square of the chosen colour the finger then passes over.
+  // Drag painting is free, like tapping: it is your own painting, one colour, square by square.
+  if (G.left > 0 && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i };
     gest.holdT = setTimeout(() => {
       if (mode !== 'pending' || !G) return;
-      gest.holdT = 0; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
+      gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
       if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
-      toast(`Painting ${G.sel + 1}s: drag over them`, 1800);
+      if (!G.toldDrag) { G.toldDrag = true; toast(`Painting ${G.sel + 1}s: drag over them`, 1800); }
       if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
       requestDraw();
-    }, 380);
+    }, HOLD_PAINT);
+    // a ring fills under the finger while you hold, so you can see the hold working
+    setTimeout(() => { if (mode === 'pending' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 100);
     return;
   }
-  if (!fillOn() && G.left > 0 && i >= 0 && G.pic.cells[i] === G.sel && G.remain[G.sel] > 0 && e.button !== 2) {
-    mode = 'paint'; gest = { last: p, start: p, i, n: 0 }; G.brush = { x: p.x, y: p.y, k: G.sel, up: 0 };
-    if (matches(i) && fillCell(i)) gest.n++;
-    updateProgressUI(); requestDraw();
-    gest.holdT = setTimeout(() => {
-      if (mode !== 'paint') return;
-      const n = floodFrom(gest.i); gest.n += n; G.hold = null; gest.holdT = 0;
-      if (n) afterFill(); else requestDraw();
-    }, 450);
-    setTimeout(() => { if (mode === 'paint' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 150);
-  } else {
-    mode = 'pending'; gest = { start: p, last: p, i };
-  }
+  mode = 'pending'; gest = { start: p, last: p, i };
 });
 cv.addEventListener('pointermove', (e) => {
   if (!ptrs.has(e.pointerId) || !G) return;

@@ -67,7 +67,7 @@ async function start(storage, W, H) {
   T.fitView();
   const fx0 = T.view.ox, fx = T.view.ox + G.pic.w * T.view.s, fy = T.view.oy + G.pic.h * T.view.s;
   ok(fx0 >= 19 && fx <= T.VW() - 19 && fy <= T.VH() - 19 && Math.abs(fx0 - (T.VW() - fx)) < 1, `fitted picture is whole and centred (${fx0.toFixed(0)}..${fx.toFixed(0)})`);
-  // with Fill off, a drag along a diagonal line paints it
+  // with Fill off, press and hold then drag along a diagonal line paints it
   doc.getElementById('bucket').click();
   const diag = [];
   for (let i = 0; i < cells.length && !diag.length; i++) {
@@ -80,7 +80,7 @@ async function start(storage, W, H) {
     const v = T.view, pt = (i) => ({ x: v.ox + (i % W + 0.5) * v.s, y: v.oy + (((i / W) | 0) + 0.5) * v.s });
     const a = pt(diag[0]), b = pt(diag[1]);
     // trace slightly off the true diagonal, as a finger does
-    ptr(win, 'pointerdown', a.x, a.y); ptr(win, 'pointermove', (a.x + b.x) / 2 + v.s * 0.3, (a.y + b.y) / 2); ptr(win, 'pointermove', b.x, b.y); ptr(win, 'pointerup', b.x, b.y);
+    ptr(win, 'pointerdown', a.x, a.y); await wait(450); ptr(win, 'pointermove', (a.x + b.x) / 2 + v.s * 0.3, (a.y + b.y) / 2); ptr(win, 'pointermove', b.x, b.y); ptr(win, 'pointerup', b.x, b.y);
     ok(G.filled[diag[0]] && G.filled[diag[1]], 'dragging along a diagonal step paints both squares');
   }
   ok(!errors.length, 'no errors (capybara): ' + errors.join(' | '));

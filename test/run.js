@@ -61,28 +61,35 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const cx = v.ox + (target % G.pic.w + 0.5) * v.s, cy = v.oy + (((target / G.pic.w) | 0) + 0.5) * v.s;
   ptr(win, 'pointerdown', cx, cy); ptr(win, 'pointerup', cx, cy);
   ok(G.filled[target] === 1, 'tap fills matching cell (scale ' + v.s.toFixed(1) + ')');
-  doc.getElementById('bucket').click(); // Fill off: drag paints, hold floods
+  doc.getElementById('bucket').click(); // Fill off: a tap paints one square, a drag pans, press and hold then drag paints
   // wrong tap
   const wrong = [...G.pic.cells].findIndex((k, i) => k >= 0 && k !== G.sel && !G.filled[i]);
   const wx = v.ox + (wrong % G.pic.w + 0.5) * v.s, wy = v.oy + (((wrong / G.pic.w) | 0) + 0.5) * v.s;
   const before = G.order.length;
   ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
   ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
-  // drag paint across row of same colour
+  // a plain drag pans, even when it starts on a square of the chosen colour, and paints nothing
   const d0 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
   const cy2 = v.oy + (((d0 / G.pic.w) | 0) + 0.5) * v.s, cx2 = v.ox + (d0 % G.pic.w + 0.5) * v.s;
-  let n0 = G.order.length;
-  ptr(win, 'pointerdown', cx2, cy2); for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy2);
-  ok(G.brush && !G.brush.up && Math.abs(G.brush.x - (v.ox + (G.pic.w - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
+  let n0 = G.order.length; const ox0 = v.ox;
+  ptr(win, 'pointerdown', cx2, cy2); for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', cx2 + k * 6, cy2); ptr(win, 'pointerup', cx2 + 36, cy2);
+  ok(G.order.length === n0 && v.ox !== ox0, 'a quick drag pans and paints nothing');
+  v.ox = ox0; T.clampView();
+  // press and hold, then drag across the row: paints the matching squares the finger passes over
+  n0 = G.order.length;
+  ptr(win, 'pointerdown', cx2, cy2); await wait(460);
+  ok(G.brush && !G.brush.up, 'holding starts drag painting');
+  for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy2);
+  ok(Math.abs(G.brush.x - (v.ox + (G.pic.w - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
   ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, cy2);
-  ok(G.order.length > n0, 'drag paints more cells: +' + (G.order.length - n0));
+  ok(G.order.length > n0 + 1, 'hold then drag paints more cells: +' + (G.order.length - n0));
   ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
-  // hold to fill
+  // holding without moving paints just the square under the finger (it never fills a patch for free)
   const t2 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
   if (t2 >= 0) {
     const hx = v.ox + (t2 % G.pic.w + 0.5) * v.s, hy = v.oy + (((t2 / G.pic.w) | 0) + 0.5) * v.s;
     n0 = G.order.length; ptr(win, 'pointerdown', hx, hy); await wait(520); ptr(win, 'pointerup', hx, hy);
-    ok(G.order.length - n0 > 1, 'hold floods: +' + (G.order.length - n0));
+    ok(G.order.length - n0 === 1, 'hold paints one square: +' + (G.order.length - n0));
   }
   // bucket fills a whole patch in one tap
   doc.getElementById('bucket').click();
