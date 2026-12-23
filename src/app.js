@@ -821,7 +821,7 @@ function resize() {
   AREA = top > 0 && bot - top > 120 ? { x: 12, y: top, w: VW - 24, h: bot - top } : { x: 20, y: 20, w: VW - 40, h: VH - 40 };
   // Fill and Find sit in the bottom-right corner: the whole picture keeps clear of them when it can
   const t = $('bucket').getBoundingClientRect();
-  TOOLS = t.width ? { x: t.left - r.left - 10, y: t.top - r.top - 10 } : null;
+  TOOLS = t.width ? { x: t.left - r.left - 18, y: t.top - r.top - 18 } : null; // room for the picture's frame
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   ctx = cv.getContext('2d');
   if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
@@ -922,11 +922,11 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', 'Swipe to paint every square you cross', price(ER.brush), w.dust < ER.brush)}
-    ${row('bomb', 'bomb', 'Bomb', 'Tap to paint every square nearby', price(ER.bomb), w.dust < ER.bomb)}
+    ${row('brush', 'brush', 'Brush', 'Swipe to paint squares', price(ER.brush), w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
-    ${w.dust < Math.max(ER.lantern, wc) ? `<p class="pw-f">${ICON('dust')}Earn Moondust by colouring squares yourself</p>` : ''}`;
+    ${w.dust < Math.max(ER.lantern, wc) ? `<p class="pw-f">${ICON('dust')}Earn Moondust by colouring by hand</p>` : ''}`;
 }
 function openPower() {
   if (!G || G.left === 0) return;
