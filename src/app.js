@@ -1456,9 +1456,9 @@ function showFinish(fresh) {
   const pic = G.pic, nx = nextPicture(), pay0 = fresh && G.payout, earned = pay0 ? pay0.finish + pay0.daily : 0;
   const el = $('done');
   el.innerHTML = `<button class="x" id="d-x" aria-label="Back to pictures">${ICON('close')}</button>
-    <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1>
+    <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1><p class="dfacts">${paintable(pic).toLocaleString()} squares · ${pic.colors.length} colours</p>
     <div class="mat"><img class="mo-on" src="${pid() ? mothURL(eco.wallet(pid()).comp, 6) : spriteURL('moth', 6)}" alt=""></div>
-    <div class="pills">${earned ? `<span class="dpill">${ICON('dust')}+${earned} Moondust</span>` : ''}<span class="cap">${paintable(pic).toLocaleString()} squares</span></div>
+    ${earned ? `<div class="pills"><span class="dpill">${ICON('dust')}+${earned} Moondust</span></div>` : ''}
     ${pay0 && pay0.helped ? `<p class="helped">${pay0.helped >= 100 ? 'Painted with power-ups, so no Moondust this time' : `${pay0.helped}% painted with power-ups, so it earned a bit less`}</p>` : ''}
     ${pay0 && pay0.daily ? '<p class="helped">With today’s picture bonus</p>' : ''}
     <div class="dbtns">
@@ -1547,7 +1547,7 @@ function timeLeft(ms) {
 }
 function weekDots(days) {
   const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-  return 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = days.includes(dayKey(t)); return `<span><i class="${on ? 'on' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
+  return 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = days.includes(dayKey(t)), today = dayKey(t) === dayKey(); return `<span><i class="${on ? 'on' : ''}${today ? ' today' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
 }
 function weekGoalText(k) {
   const n = k.days.length, goal = ER.weekGoal;
@@ -1779,7 +1779,7 @@ $('photo').addEventListener('change', () => {
     URL.revokeObjectURL(url);
     // one slider from Easy to Hard sets both how many squares across and how many colours;
     // Fine tune has the two on their own. The preview follows as they move.
-    const level = (t) => ({ long: 16 + Math.round((t * 80) / 4) * 4, k: Math.round(5 + t * 19) });
+    const level = (t) => ({ long: 16 + Math.round((t * 64) / 4) * 4, k: Math.round(5 + t * 19) });
     const opt = level(0.3);
     let made = null, buildT = 0;
     const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
@@ -1809,7 +1809,7 @@ $('photo').addEventListener('change', () => {
       <p class="hint" id="mk-note"></p>
       <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="30" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
       <details class="fine"><summary>Fine tune</summary>
-        <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="96" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
+        <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="80" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
         <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="24" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
       </details>
       <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>

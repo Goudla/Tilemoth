@@ -115,7 +115,7 @@ test('a photo becomes a picture, with one slider from Easy to Hard', async ({ pa
   await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300); const hard = await size();
   expect(hard.sq).toBeGreaterThan(easy.sq * 4); expect(hard.k).toBeGreaterThan(easy.k);
   // the fine-tune sliders follow the main one
-  expect(await page.locator('#mk-long').inputValue()).toBe('96');
+  expect(await page.locator('#mk-long').inputValue()).toBe('80');
   await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
   // it says roughly how long the picture takes
   await expect(note).toContainText('or so');
@@ -133,6 +133,8 @@ test('the week cards: one countdown, and the Photo button tucks away while scrol
   await expect(page.locator('#ev-week [data-cd]')).toHaveCount(1);
   await expect(page.locator('#ev-hunt [data-cd]')).toHaveCount(0);
   await expect(page.locator('#ev-hunt')).toContainText('Any picture');
+  // today is marked, so you can see where you are in the week
+  await expect(page.locator('#ev-week .week i.today')).toHaveCount(1);
   const cta = page.locator('#photo-cta');
   await page.locator('#home').evaluate((h) => { h.scrollTop = 600; });
   await expect(cta).toHaveClass(/tuck/);
@@ -360,6 +362,7 @@ test.describe('screens look as expected', () => {
     await fresh(page); await openPic(page, 'lift-off');
     await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });
     await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
+    await expect(page.locator('#done .dfacts')).toHaveText('480 squares · 6 colours');
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('finished.png');
     await page.locator('#d-x').click();
@@ -412,6 +415,8 @@ test.describe('screens look as expected', () => {
   test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);
     await expect(page).toHaveScreenshot('ipad-pictures.png');
+    // the week card's days are a size up on the iPad (the iPad sizes must come after the phone ones)
+    expect((await page.locator('#ev-week .week i').first().boundingBox()).width).toBe(30);
     await openPic(page, 'lighthouse-bay'); await page.waitForTimeout(400);
     // Fill and Find are a size up on the iPad (the iPad sizes must come after the phone ones)
     expect((await page.locator('#find').boundingBox()).width).toBe(60);
