@@ -1,7 +1,7 @@
 # Makes new pictures ahead of time and opens a pull request for review. Every picture is looked
 # at by eye (shape, anatomy) before the pull request is merged; merging publishes them (publish.yml).
 # Runs every morning (Sydney) and does nothing while a pictures pull request is waiting or the
-# schedule is already full. On a pull request that changes the pipeline, it makes two pictures
+# schedule is already full. On a pull request that changes the pipeline, it draws one picture
 # against that pull request's own preview, as a test, and commits nothing.
 name: Pictures
 on:
@@ -61,7 +61,7 @@ jobs:
         if: github.event_name == 'pull_request' || steps.wait.outputs.open == '0'
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            node tools/pipeline/generate.js --source workers --days 7 --max 2 --report /tmp/report.md --strict --keep-rejects
+            node tools/pipeline/generate.js --source workers --days 7 --max 1 --candidates 1 --report /tmp/report.md --strict --keep-rejects
           else
             node tools/pipeline/generate.js --source "$SOURCE" --days "$DAYS" --max "$MAX" --report /tmp/report.md --api https://tilemoth-2vd.pages.dev
           fi
