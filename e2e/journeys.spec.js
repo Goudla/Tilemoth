@@ -95,6 +95,33 @@ test('the pictures screen shows this week and the moth hunt, with time left, and
   await expect(page.locator('#sheet')).toContainText('Moondust');
 });
 
+// a small photo-like PNG: soft colour bands with a circle, made here so the test needs no file
+function photoPNG(w = 120, h = 90) {
+  const zlib = require('zlib'), raw = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) { const o = y * (w * 3 + 1) + 1 + x * 3, inC = Math.hypot(x - 60, y - 45) < 25; raw[o] = inC ? 240 : 40 + x; raw[o + 1] = inC ? 200 : 90 + y; raw[o + 2] = inC ? 40 : 200 - x; } }
+  const crc = (b) => { let c = ~0; for (const v of b) { c ^= v; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1)); } return ~c >>> 0; };
+  const chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([l, td, c]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+}
+test('a photo becomes a picture, with one slider from Easy to Hard', async ({ page }) => {
+  await fresh(page);
+  await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
+  await expect(page.locator('#mk-lvl')).toBeVisible();
+  await expect(page.locator('#sheet')).toContainText('Your photo stays on this device');
+  const note = page.locator('#mk-note'), size = async () => { const m = (await note.textContent()).match(/(\d+) × (\d+) squares.*?(\d+) colours/); return { sq: +m[1] * +m[2], k: +m[3] }; };
+  await expect(note).toContainText('squares');
+  await page.locator('#mk-lvl').fill('0'); await page.waitForTimeout(300); const easy = await size();
+  await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300); const hard = await size();
+  expect(hard.sq).toBeGreaterThan(easy.sq * 4); expect(hard.k).toBeGreaterThan(easy.k);
+  // the fine-tune sliders follow the main one
+  expect(await page.locator('#mk-long').inputValue()).toBe('96');
+  await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
+  await page.locator('#mk-go').click();
+  await expect(page.locator('#play')).toHaveClass(/on/);
+  expect(await page.evaluate(() => window.__tm.G.pic.user)).toBeTruthy();
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));
@@ -344,6 +371,18 @@ test.describe('screens look as expected', () => {
     await openPic(page, 'lift-off');
     await page.locator('#more').click(); await expect(page.locator('#power')).toBeVisible(); await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('power-ups.png');
+  });
+  test('making a picture from a photo, Easy and Hard', async ({ page }) => {
+    await fresh(page);
+    await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
+    await expect(page.locator('#mk-lvl')).toBeVisible(); await page.waitForTimeout(400);
+    await page.locator('#mk-lvl').fill('0'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('photo-easy.png');
+    await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('photo-hard.png');
+    await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
+    await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-picture.png');
   });
   test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);
