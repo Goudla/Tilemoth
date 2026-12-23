@@ -124,6 +124,9 @@ test('Find puts the square in the middle of the free area from three zooms, even
   for (const s of [0, 20, 48]) {
     await page.evaluate((s) => { const T = window.__tm; if (s) T.centreOn(0, 0, s, false); else T.fitView(); }, s);
     await page.locator('#find').click(); await page.waitForTimeout(800);
+    // a quick tap is a Find, never a hold that opens Power-ups
+    await expect(page.locator('#power')).not.toHaveClass(/on/);
+    expect(await page.evaluate(() => window.__tm.G.lastFind)).toBe(last);
     const p = await cellXY(page, last), a = await page.evaluate(() => window.__tm.AREA()), r = await rect(page, '#cv');
     expect(Math.abs(p.x - (r.x + a.x + a.w / 2))).toBeLessThan(p.s);
     expect(Math.abs(p.y - (r.y + a.y + a.h / 2))).toBeLessThan(p.s);

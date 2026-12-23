@@ -922,12 +922,19 @@ $('power').addEventListener('click', (e) => {
   const what = b.dataset.pw; closePower();
   if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
 });
-// Find: a tap finds, holding it opens the power-ups
+// Find: a tap finds, holding it opens the power-ups. How long the finger was down decides, not which
+// timer ran first, so a busy moment can't turn a quick tap into a hold.
 (() => {
-  const f = $('find'); let held = 0, fired = false;
-  f.addEventListener('pointerdown', () => { fired = false; clearTimeout(held); held = setTimeout(() => { fired = true; openPower(); }, 420); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => f.addEventListener(ev, () => clearTimeout(held)));
-  f.addEventListener('click', (e) => { if (fired) { e.preventDefault(); fired = false; return; } findNext(); });
+  const f = $('find'), HOLD = 420; let held = 0, fired = false, downT = 0, upT = 0;
+  f.addEventListener('pointerdown', (e) => { fired = false; downT = e.timeStamp; upT = 0; clearTimeout(held); held = setTimeout(() => { fired = true; openPower(); }, HOLD); });
+  f.addEventListener('pointerup', (e) => { upT = e.timeStamp; clearTimeout(held); });
+  ['pointerleave', 'pointercancel'].forEach((ev) => f.addEventListener(ev, () => clearTimeout(held)));
+  f.addEventListener('click', (e) => {
+    const quick = upT && upT - downT < HOLD;
+    if (fired && !quick) { e.preventDefault(); fired = false; return; }
+    if (fired) { fired = false; closePower(); }
+    findNext();
+  });
   f.addEventListener('contextmenu', (e) => e.preventDefault());
 })();
 function spendDust(cost, what) {
