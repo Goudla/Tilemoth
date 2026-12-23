@@ -54,6 +54,17 @@ New pictures reach the app without a release. Pages Functions in `functions/api/
 
 `src/feed.js` fetches the list, downloads each new picture once and keeps them in Cache Storage (`tm-content-1`) so they open offline. Published pictures lead their section, stay NEW for 14 days, and today's one is the picture of the day. If the backend is missing or down, the app shows its built-in pictures as before. `src/picture-check.js` is the one picture shape check shared by the app, the functions and the pipeline.
 
+## Daily pictures (pipeline)
+
+`content/` is the picture schedule: `pictures/<id>.json` (the picture plus `date`, `source`, `prompt`), `previews/<id>.png`, `ideas.json` (the queue of picture ideas, marked `used` as they're drawn) and `retired.json`.
+
+1. **Make** (`.github/workflows/pictures.yml`, every morning, or by hand): `tools/pipeline/generate.js` fills empty dates up to 14 days ahead. One picture a day, kept easy because it's the picture of the day (Quick Mon/Wed/Fri, Getting good Tue/Thu/Sun, a Big one Saturday), plus a Masterpiece on Sundays: 8 a week. For each date it takes the next idea of that size, draws 2 candidates, converts each with `tools/convert.js` (pixel mode) and keeps the best that passes the gate.
+2. **Gate** (`tools/pipeline/lib.js`): size and colour count for the tier, no colour under 3 squares, no two colours that look alike, not mostly noise or blank, time to colour near the tier's target. Calibrated on the hand-checked dragon and capybara. `test/content.js` runs it over the whole schedule in CI.
+3. **Review:** the workflow opens a `claude/pictures-<date>` pull request with a contact sheet and a preview of each picture. Someone looks at every picture by eye (anatomy too) before merging; to drop one, delete its files on the branch. From a phone: the GitHub app shows the sheet and merges.
+4. **Publish** (`.github/workflows/publish.yml`, on merge): `tools/pipeline/publish.js` sends the schedule to `/api/admin/publish`. Pictures appear on their dates with no app release. A picture that's out can't change; retire it by adding its id to `retired.json`.
+
+Sources (`tools/pipeline/sources.js`, set with the repo variable `TM_PICTURE_SOURCE` or the workflow's input): `workers` (Cloudflare Workers AI, the default: FLUX.2 klein 9B at 512 px, about 6 drawings a day in the free allowance; a run that runs out stops and the next morning carries on; `TM_WORKERS_MODEL` can pick `flux-2-klein-4b`, about 45 a day), `retro` (Retro Diffusion, true pixel grid; needs the `RD_API_KEY` secret) and `inbox` (images dropped in `content/inbox/<idea-id>.png`).
+
 ## Deploy
 
 Cloudflare Pages project `tilemoth` builds the `live` branch with build command `node tools/build.js site` and output directory `site`. Nothing pushes to `live` by hand: when the Tests workflow passes on `main`, the Release workflow (`.github/workflows/release.yml`) moves `live` to that commit, tags it, and smoke-tests the live site. Run Release by hand with an older commit to roll back. Branches named `claude/*` get preview deployments. See CLAUDE.md for the full process.

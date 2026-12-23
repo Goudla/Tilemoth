@@ -5,6 +5,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # the Pictures workflow starts it on the pull requests it opens
 permissions:
   contents: write
 jobs:

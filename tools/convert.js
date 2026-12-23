@@ -13,7 +13,9 @@
 // 4. Small patches (fur strokes, specks) are merged into the neighbour they share most edge with,
 //    and colours left with only a handful of tiles are folded into their nearest colour.
 // 5. Colours are named (auto names, overridable in images.json) and numbered by size.
-const { createCanvas, loadImage } = require('/tmp/jsd/node_modules/@napi-rs/canvas');
+// @napi-rs/canvas from the repo's own install (npm ci), or a shared copy where there is none
+let canvasLib; try { canvasLib = require('@napi-rs/canvas'); } catch (e) { canvasLib = require('/tmp/jsd/node_modules/@napi-rs/canvas'); }
+const { createCanvas, loadImage } = canvasLib;
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 
@@ -332,8 +334,9 @@ function pixelArt(def, px, W, H) {
   return { nx, ny, cellsLab, bounds: { bx, by } };
 }
 
+// def.buffer (image bytes, used by tools/pipeline) or def.src (a file in images/)
 async function convertPixel(def) {
-  const img = await loadImage(path.resolve(ROOT, 'images', def.src));
+  const img = await loadImage(def.buffer || path.resolve(ROOT, 'images', def.src));
   const cv = createCanvas(img.width, img.height), x = cv.getContext('2d');
   x.drawImage(img, 0, 0);
   const [cx0, cy0, cx1, cy1] = def.crop || [0, 0, 1, 1];
@@ -415,7 +418,8 @@ function sheet(list, file, T = 6) {
   fs.writeFileSync(file, c.toBuffer('image/png'));
 }
 
-(async () => {
+module.exports = { convertPixel, lab, d2, hex, sheet };
+if (require.main === module) (async () => {
   const listFile = process.argv.includes('--list') ? process.argv[process.argv.indexOf('--list') + 1] : path.join(__dirname, 'images.json');
   const defs = JSON.parse(fs.readFileSync(listFile, 'utf8'));
   const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf('--only') + 1] : null;
