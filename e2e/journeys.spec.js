@@ -117,9 +117,27 @@ test('a photo becomes a picture, with one slider from Easy to Hard', async ({ pa
   // the fine-tune sliders follow the main one
   expect(await page.locator('#mk-long').inputValue()).toBe('96');
   await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
+  // it says roughly how long the picture takes
+  await expect(note).toContainText('or so');
   await page.locator('#mk-go').click();
   await expect(page.locator('#play')).toHaveClass(/on/);
   expect(await page.evaluate(() => window.__tm.G.pic.user)).toBeTruthy();
+  // a wide picture sits above Fill and Find, not under them
+  await page.waitForTimeout(400);
+  const pic = await page.evaluate(() => { const T = window.__tm, v = T.view, r = document.getElementById('cv').getBoundingClientRect(); return { bottom: r.top + v.oy + T.G.pic.h * v.s }; });
+  expect(pic.bottom).toBeLessThanOrEqual((await page.locator('#bucket').boundingBox()).y);
+});
+
+test('the week cards: one countdown, and the Photo button tucks away while scrolling down', async ({ page }) => {
+  await fresh(page);
+  await expect(page.locator('#ev-week [data-cd]')).toHaveCount(1);
+  await expect(page.locator('#ev-hunt [data-cd]')).toHaveCount(0);
+  await expect(page.locator('#ev-hunt')).toContainText('Any picture');
+  const cta = page.locator('#photo-cta');
+  await page.locator('#home').evaluate((h) => { h.scrollTop = 600; });
+  await expect(cta).toHaveClass(/tuck/);
+  await page.locator('#home').evaluate((h) => { h.scrollTop = 300; });
+  await expect(cta).not.toHaveClass(/tuck/);
 });
 
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {

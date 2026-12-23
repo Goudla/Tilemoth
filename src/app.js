@@ -567,7 +567,13 @@ $('home').addEventListener('click', (e) => {
 });
 $('tab-pics').addEventListener('click', () => { homeTab = 'pictures'; renderHome(); $('home').scrollTop = 0; });
 $('tab-gal').addEventListener('click', () => { homeTab = 'gallery'; renderHome(); $('home').scrollTop = 0; });
-$('home').addEventListener('scroll', () => document.querySelector('#home .top').classList.toggle('edge', $('home').scrollTop > 4), { passive: true });
+// the Photo button tucks away while you scroll down the pictures, and comes back when you scroll up
+let homeY = 0;
+$('home').addEventListener('scroll', () => {
+  const y = $('home').scrollTop;
+  document.querySelector('#home .top').classList.toggle('edge', y > 4);
+  if (Math.abs(y - homeY) > 8) { $('photo-cta').classList.toggle('tuck', y > homeY && y > 80); homeY = y; }
+}, { passive: true });
 $('who').addEventListener('click', () => settingsSheet());
 $('jar').addEventListener('click', () => shopSheet());
 $('jar2').addEventListener('click', () => shopSheet());
@@ -813,16 +819,26 @@ function resize() {
   // the whole picture fits between the top buttons and the colour bar, as wide as the screen allows
   const top = $('back').getBoundingClientRect().bottom - r.top + 14, bot = $('cbar').getBoundingClientRect().top - r.top - 14;
   AREA = top > 0 && bot - top > 120 ? { x: 12, y: top, w: VW - 24, h: bot - top } : { x: 20, y: 20, w: VW - 40, h: VH - 40 };
+  // Fill and Find sit in the bottom-right corner: the whole picture keeps clear of them when it can
+  const t = $('bucket').getBoundingClientRect();
+  TOOLS = t.width ? { x: t.left - r.left - 18, y: t.top - r.top - 18 } : null; // room for the picture's frame
   cv.width = Math.round(VW * dpr); cv.height = Math.round(VH * dpr);
   ctx = cv.getContext('2d');
   if (G && had) { view.ox = VW / 2 - cx * view.s; view.oy = VH / 2 - cy * view.s; clampView(); }
   requestDraw();
 }
-let AREA = { x: 20, y: 20, w: 300, h: 300 };
-// the whole picture, as big as fits in the free area
+let AREA = { x: 20, y: 20, w: 300, h: 300 }, TOOLS = null;
+// The whole picture, as big as the free area allows. If it can stay clear of Fill and Find for at most
+// 15% less size, it does: above them (wide pictures on a phone) or left of them (tall ones on an iPad).
 function fitBox() {
-  const s = Math.max(1, Math.min(AREA.w / G.pic.w, AREA.h / G.pic.h));
-  return { s, ox: AREA.x + (AREA.w - G.pic.w * s) / 2, oy: AREA.y + (AREA.h - G.pic.h * s) / 2 };
+  const W = G.pic.w, H = G.pic.h, fit = (w, h) => Math.max(1, Math.min(w / W, h / H));
+  const s = fit(AREA.w, AREA.h), box = { s, ox: AREA.x + (AREA.w - W * s) / 2, oy: AREA.y + (AREA.h - H * s) / 2 };
+  if (!TOOLS || box.ox + W * s <= TOOLS.x || box.oy + H * s <= TOOLS.y) return box;
+  const cx = AREA.x + AREA.w / 2, aboveH = TOOLS.y - AREA.y, leftW = 2 * (TOOLS.x - cx);
+  const above = aboveH > 0 ? fit(AREA.w, aboveH) : 0, left = leftW > 0 ? fit(leftW, AREA.h) : 0;
+  if (Math.max(above, left) < s * 0.85) return box;
+  if (above >= left) return { s: above, ox: AREA.x + (AREA.w - W * above) / 2, oy: AREA.y + (aboveH - H * above) / 2 };
+  return { s: left, ox: cx - (W * left) / 2, oy: AREA.y + (AREA.h - H * left) / 2 };
 }
 const fitScale = () => fitBox().s;
 const minScale = () => Math.min(fitScale() * 0.85, 6);
@@ -906,10 +922,11 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', 'One swipe, every colour', price(ER.brush), w.dust < ER.brush)}
-    ${row('bomb', 'bomb', 'Bomb', 'Every colour round a tap', price(ER.bomb), w.dust < ER.bomb)}
+    ${row('brush', 'brush', 'Brush', 'Swipe to paint squares', price(ER.brush), w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
-    ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}`;
+    ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
+    ${w.dust < Math.max(ER.lantern, wc) ? `<p class="pw-f">${ICON('dust')}Earn Moondust by colouring by hand</p>` : ''}`;
 }
 function openPower() {
   if (!G || G.left === 0) return;
@@ -1542,11 +1559,11 @@ function weekGoalText(k) {
 function eventsHTML(id) {
   const k = eco.week(id), cd = timeLeft(weekEnds() - Date.now());
   const streak = k.streak ? `${k.streak} day${k.streak === 1 ? '' : 's'} in a row` : 'Colour today to start';
-  const slots = Array.from({ length: ER.huntGoal }, (_, j) => `<i class="${j < k.moths ? 'on' : ''}">${j < k.moths ? `<img src="${mothURL('classic', 2)}" alt="">` : ''}</i>`).join('');
+  const slots = Array.from({ length: ER.huntGoal }, (_, j) => `<i class="${j < k.moths ? 'on' : ''}"><img src="${mothURL('classic', 2)}" alt=""></i>`).join('');
   const hunt = k.huntPaid ? `All ${ER.huntGoal} found` : `+${ER.huntDust} for ${ER.huntGoal}`;
   return `<div class="events">
     <button class="ev" id="ev-week" aria-label="This week: ${k.days.length} of 7 days coloured, ${streak}. ${weekGoalText(k)}. ${cd}"><small>This week<span data-cd>${cd}</span></small><div class="week">${weekDots(k.days)}</div><b>${streak}</b><em>${ICON('dust')}${weekGoalText(k)}</em></button>
-    <button class="ev" id="ev-hunt" aria-label="Moth hunt: ${k.moths} of ${ER.huntGoal} hidden moths found this week. ${hunt}. ${cd}"><small>Moth hunt<span data-cd>${cd}</span></small><div class="slots">${slots}</div><b>${Math.min(k.moths, ER.huntGoal)} of ${ER.huntGoal} moths</b><em>${ICON('dust')}${hunt}</em></button>
+    <button class="ev" id="ev-hunt" aria-label="Moth hunt: ${k.moths} of ${ER.huntGoal} hidden moths found this week, hidden in any picture. ${hunt}. ${cd}"><small>Moth hunt<span>Any picture</span></small><div class="slots">${slots}</div><b>${Math.min(k.moths, ER.huntGoal)} of ${ER.huntGoal} moths</b><em>${ICON('dust')}${hunt}</em></button>
   </div>`;
 }
 $('cont').addEventListener('click', (e) => { if (e.target.closest('#ev-week, #ev-hunt')) shopSheet(); });
@@ -1783,12 +1800,11 @@ $('photo').addEventListener('change', () => {
       made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
       const prev = $('sheet').querySelector('.mk-prev');
       if (prev && made) { const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0); }
-      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares (${paintable(made).toLocaleString()} to colour), ${made.colors.length} colours`;
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares (${paintable(made).toLocaleString()} to colour), ${made.colors.length} colours · ${roughTime(paintable(made))}`;
     };
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
-      <h3>Make a picture</h3>
-      <p>Your photo stays on this device.</p>
+      <p class="mk-sub">Your photo stays on this device.</p>
       <canvas class="mk-prev" style="width:min(100%,320px)"></canvas>
       <p class="hint" id="mk-note"></p>
       <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="30" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
@@ -1810,11 +1826,20 @@ $('photo').addEventListener('change', () => {
         if (!saveUserPic(made) && store.ok) toast('There’s no room left to keep this one');
         closeSheet(); go(made.id);
       });
-    }, { cancel: true });
+    }, { cancel: true, title: 'Make a picture' });
     try { build(); } catch (e) { closeSheet(); toast('That photo couldn’t be used. Try another one.'); }
   };
   img.src = url;
 });
+
+// about 0.6 seconds a square, from timing the built-in pictures (5 minutes for 480 squares)
+function roughTime(squares) {
+  const m = (squares * 0.6) / 60;
+  if (m < 2) return 'a minute or two';
+  if (m < 50) return `${m < 10 ? Math.round(m) : Math.round(m / 5) * 5} minutes or so`;
+  const h = Math.round(m / 30) / 2;
+  return h <= 1 ? 'an hour or so' : `${h} hours or so`;
+}
 
 // ============================================================ routing
 function show(id) { ['home', 'play', 'done', 'view'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }
