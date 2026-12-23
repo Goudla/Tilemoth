@@ -143,6 +143,7 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
   await page.waitForTimeout(350);
   expect(+(await page.locator('#dock').evaluate((d) => getComputedStyle(d).opacity))).toBeLessThan(0.05);
   await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
+  await expect(page.locator('#d-share')).toHaveText(/Share/);
   await page.locator('#d-x').click();
   await expect(page.locator('#home')).toHaveClass(/on/);
   expect(await page.evaluate(() => location.hash)).toBe('');
@@ -155,6 +156,8 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
     const b = await badge.boundingBox();
     const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('.mt') != null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
     expect(top).toBe(true);
+    const th = await tile.locator('.th').boundingBox();
+    expect(b.x >= th.x && b.y >= th.y && b.x + b.width <= th.x + th.width && b.y + b.height <= th.y + th.height, 'the badge sits inside the tile').toBe(true);
   }
 });
 
@@ -295,6 +298,11 @@ test.describe('screens look as expected', () => {
   test('sheets and the power-ups card', async ({ page }) => {
     await fresh(page);
     await page.locator('#who').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);
+    // "Add a player" sits beside its plus, lined up with the avatars above, like an iOS list row
+    const add = page.locator('#s-add'), avatar = await page.locator('.set .av').first().boundingBox();
+    const icon = await add.locator('svg').boundingBox();
+    expect(Math.abs((icon.x + icon.width / 2) - (avatar.x + avatar.width / 2))).toBeLessThan(3);
+    expect(await add.evaluate((b) => { const r = document.createRange(); r.selectNodeContents(b); const t = [...r.getClientRects()].pop(); return t.left - b.querySelector('svg').getBoundingClientRect().right; })).toBeLessThan(24);
     await expect(page).toHaveScreenshot('settings.png');
     await page.keyboard.press('Escape'); await page.waitForTimeout(400);
     await page.locator('#jar').click(); await expect(page.locator('#sheet')).toBeVisible(); await page.waitForTimeout(400);

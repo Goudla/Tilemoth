@@ -10,6 +10,13 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # Playwright's own image has WebKit, Chromium and their system libraries already in it, so CI never
+    # waits on the apt mirror (it crawled at ~60 KB/s on 22 Dec and the install timed out). Keep the tag
+    # in step with @playwright/test in package.json. User 1001 is the runner's user, as Playwright's docs show.
+    # The image also pins the fonts, so screenshots no longer shift when the runner's packages change.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-resolute
+      options: --user 1001
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -18,9 +25,9 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Unit and interaction tests
         run: bash tools/test.sh
-      - name: Install the test browsers
-        # the apt mirror sometimes stalls; give each try 5 minutes, three tries
-        run: for i in 1 2 3; do timeout 300 npx playwright install --with-deps webkit chromium && exit 0; echo "try $i stalled"; done; exit 1
+        env: { TM_SKIP_E2E: '1' }
+      - name: The image matches the pinned Playwright
+        run: test "$(node -p "require('@playwright/test/package.json').version")" = "1.63.0" && git --version
       - name: End-to-end tests (iPhone and iPad in WebKit, service worker in Chromium)
         run: npx playwright test -c e2e/playwright.config.js --update-snapshots=missing
         env: { CI: '1' }
