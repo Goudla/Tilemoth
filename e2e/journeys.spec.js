@@ -372,6 +372,18 @@ test.describe('screens look as expected', () => {
     await page.locator('#more').click(); await expect(page.locator('#power')).toBeVisible(); await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('power-ups.png');
   });
+  test('making a picture from a photo, Easy and Hard', async ({ page }) => {
+    await fresh(page);
+    await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
+    await expect(page.locator('#mk-lvl')).toBeVisible(); await page.waitForTimeout(400);
+    await page.locator('#mk-lvl').fill('0'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('photo-easy.png');
+    await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('photo-hard.png');
+    await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
+    await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-picture.png');
+  });
   test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);
     await expect(page).toHaveScreenshot('ipad-pictures.png');
