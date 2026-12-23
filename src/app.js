@@ -1800,7 +1800,7 @@ $('photo').addEventListener('change', () => {
       made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
       const prev = $('sheet').querySelector('.mk-prev');
       if (prev && made) { const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0); }
-      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares (${paintable(made).toLocaleString()} to colour), ${made.colors.length} colours · ${roughTime(paintable(made))}`;
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours · ${roughTime(paintable(made))}`;
     };
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
