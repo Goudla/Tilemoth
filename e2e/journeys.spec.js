@@ -65,6 +65,24 @@ test('@smoke @ipad a tap paints the square under the finger, zoomed right out, a
   expect(after.s).toBeCloseTo(before.s, 3);
 });
 
+test('the Bomb paints every colour round a tap for 8 Moondust and puts itself away', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  const dust = () => page.evaluate(() => window.__tm.eco.wallet(JSON.parse(localStorage.getItem('tm:players'))[0].id).dust);
+  await page.evaluate(() => { window.__tm.eco.wallet(JSON.parse(localStorage.getItem('tm:players'))[0].id).dust = 40; });
+  await page.locator('#more').click();
+  await page.locator('[data-pw=bomb]').click();
+  await expect(page.locator('#more')).toHaveClass(/armed/);
+  await expect(page.locator('#pill')).toContainText('Tap where the bomb');
+  const before = await state(page), p = await cellXY(page, await target(page));
+  await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(400);
+  const after = await state(page);
+  expect(after.filled - before.filled).toBeGreaterThan(10);
+  expect(await page.evaluate(() => new Set(window.__tm.G.order.slice(-12).map((i) => window.__tm.G.pic.cells[i])).size)).toBeGreaterThan(1);
+  expect(await dust()).toBe(32);
+  await expect(page.locator('#more')).not.toHaveClass(/armed/);
+  expect(after.s).toBeCloseTo(before.s, 3);
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));
@@ -106,6 +124,9 @@ test('Find puts the square in the middle of the free area from three zooms, even
   for (const s of [0, 20, 48]) {
     await page.evaluate((s) => { const T = window.__tm; if (s) T.centreOn(0, 0, s, false); else T.fitView(); }, s);
     await page.locator('#find').click(); await page.waitForTimeout(800);
+    // a quick tap is a Find, never a hold that opens Power-ups
+    await expect(page.locator('#power')).not.toHaveClass(/on/);
+    expect(await page.evaluate(() => window.__tm.G.lastFind)).toBe(last);
     const p = await cellXY(page, last), a = await page.evaluate(() => window.__tm.AREA()), r = await rect(page, '#cv');
     expect(Math.abs(p.x - (r.x + a.x + a.w / 2))).toBeLessThan(p.s);
     expect(Math.abs(p.y - (r.y + a.y + a.h / 2))).toBeLessThan(p.s);
@@ -316,6 +337,9 @@ test.describe('screens look as expected', () => {
     await fresh(page);
     await expect(page).toHaveScreenshot('ipad-pictures.png');
     await openPic(page, 'lighthouse-bay'); await page.waitForTimeout(400);
+    // Fill and Find are a size up on the iPad (the iPad sizes must come after the phone ones)
+    expect((await page.locator('#find').boundingBox()).width).toBe(60);
+    expect((await page.locator('#bucket').boundingBox()).width).toBe(60);
     await expect(page).toHaveScreenshot('ipad-colouring.png');
   });
 });
