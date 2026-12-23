@@ -904,8 +904,8 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', 'One swipe paints every colour', price(ER.brush), w.dust < ER.brush)}
-    ${row('bomb', 'bomb', 'Bomb', 'Paints every colour where you tap', price(ER.bomb), w.dust < ER.bomb)}
+    ${row('brush', 'brush', 'Brush', 'One swipe, every colour', price(ER.brush), w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', 'Every colour round a tap', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}`;
 }
