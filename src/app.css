@@ -62,8 +62,9 @@ svg.i .f{fill:currentColor;stroke:none}
 @media(min-width:700px){.seg{max-width:400px}}
 .wrap{width:100%;max-width:1040px;margin:0 auto;padding:4px calc(16px + var(--sar)) 0 calc(16px + var(--sal))}
 .continue{margin-top:12px;display:flex;align-items:center;gap:14px;width:100%;min-height:88px;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px}
-.continue .th{width:64px;height:64px;border-radius:14px;background:var(--surface2);display:grid;place-items:center;flex:none;padding:4px}
-.continue .th canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;border-radius:4px}
+.continue .th{position:relative;width:64px;height:64px;border-radius:14px;background:var(--surface2);flex:none}
+/* the art fits inside its tile whatever its shape: a tall picture used to run out of the bottom */
+.continue .th canvas{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;image-rendering:pixelated;border-radius:4px}
 .continue .tx{flex:1}
 .continue small{display:block;color:var(--ink2);font-size:13px;font-weight:700}
 .continue b{display:block;font-size:18px;font-weight:900;line-height:1.25}
@@ -72,7 +73,8 @@ svg.i .f{fill:currentColor;stroke:none}
 .continue .go{margin-left:auto;background:var(--accent);color:var(--accent-ink);border-radius:20px;min-width:92px;height:40px;padding:0 16px;display:grid;place-items:center;font-weight:900;font-size:15px;flex:none}
 /* today's picture: the art leads */
 .continue.daily{background:var(--dark);color:#fff;box-shadow:none;min-height:120px;gap:16px}
-.continue.daily .th{width:96px;height:96px;border-radius:18px;padding:6px;background:rgba(255,255,255,.1)}
+.continue.daily .th{width:96px;height:96px;border-radius:18px;background:rgba(255,255,255,.1)}
+.continue.daily .th canvas{inset:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
 .continue.daily b{font-size:20px}
 .continue.daily small{color:var(--sun)}
 .continue.daily .sub{display:flex;align-items:center;gap:4px;color:rgba(255,255,255,.82);font-weight:700;margin-top:2px}

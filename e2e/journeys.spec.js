@@ -142,6 +142,19 @@ test('the week cards: one countdown; the photo button sits in the header, clear 
   expect(chooser).toBeTruthy();
 });
 
+test('the picture in Keep going and Today\'s picture stays inside its tile, even a tall one', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  const p = await cellXY(page, await target(page)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  await page.locator('#back').click(); await expect(page.locator('#home')).toHaveClass(/on/);
+  await expect(page.locator('.continue[data-id="lighthouse-bay"]')).toBeVisible();
+  const out = await page.evaluate(() => [...document.querySelectorAll('.continue .th')].map((t) => {
+    const a = t.getBoundingClientRect(), c = t.querySelector('canvas').getBoundingClientRect();
+    return c.top >= a.top - 0.5 && c.bottom <= a.bottom + 0.5 && c.left >= a.left - 0.5 && c.right <= a.right + 0.5;
+  }));
+  expect(out.length).toBeGreaterThanOrEqual(2);
+  expect(out.every(Boolean)).toBe(true);
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));
