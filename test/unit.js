@@ -52,6 +52,19 @@ ok(wk === 25, 'colouring on 4 days in a week pays 25 (got ' + wk + ')');
 const W2b = world(), e2b = W2b.eco;
 let wk2 = 0; for (let i = 0; i < 4; i++) { wk2 += e2b.onTiles('b', 'x' + i, 0).week; W2b.next(); }
 ok(wk2 === 0, 'days coloured only with power-ups don’t count toward the week');
+// day 7, days in a row, and the moth hunt
+const W9 = world(), e9 = W9.eco;
+let w7d = 0; for (let i = 0; i < 7; i++) { const r9 = e9.onTiles('s', 'x' + i, 30); w7d += r9.week7 || 0; ok(e9.week('s').streak === i + 1, `day ${i + 1}: ${i + 1} days in a row`); if (i < 6) W9.next(); }
+ok(w7d === 40 && e9.week('s').allPaid, 'colouring on all 7 days of a week pays 40 on day 7');
+W9.next(); ok(e9.week('s').streak === 7 && e9.week('s').days.length === 0, 'a new week starts empty; the streak holds until a day is missed');
+W9.next(); ok(e9.week('s').streak === 0, 'missing a whole day ends the streak');
+e9.onTiles('s', 'y', 30); ok(e9.week('s').streak === 1, '... and colouring again starts it at 1');
+const W10 = world(), e10 = W10.eco; let hunt = 0;
+e10.onMoth('h', 'm0', 1, false); ok(e10.week('h').moths === 0, 'a moth a power-up showed doesn’t count for the hunt');
+for (const id of ['m1', 'm2', 'm3']) hunt += e10.onMoth('h', id, 1).hunt || 0;
+ok(hunt === 15 && e10.week('h').moths === 3 && e10.week('h').huntPaid, 'finding 3 moths yourself in a week pays 15');
+ok(!e10.onMoth('h', 'm4', 1).hunt, 'the hunt pays once a week');
+W10.next(7); ok(e10.week('h').moths === 0 && !e10.week('h').huntPaid, 'a new week starts a new hunt');
 // moths
 const W3 = world(), e3 = W3.eco;
 e3.onTiles('c', 'q', 75 * 70);
@@ -66,12 +79,18 @@ ok(e6.wallet('z').dust < start, `power-ups only: Moondust only goes down (${star
 const db7 = {}, eco7 = E.create({ load: (p) => (db7[p] ? JSON.parse(db7[p]) : null), save: (p, w) => (db7[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 db7.old = JSON.stringify({ v: 1, dust: 137, finds: 14, day: '2026-12-21', dn: 20808, charge: 12, charged: 1, pics: { x: { t: 500, c: [1], f: 1, m: 0 } }, moths: ['classic', 'rosy'], comp: 'rosy', cards: ['x'], tiles: {}, week: { n: 2972, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 0 }, earned: 300 });
 const w7 = eco7.wallet('old');
-ok(w7.v === 2 && w7.dust === 137 && w7.finds === 9 && !('charged' in w7) && w7.moths.length === 2 && w7.comp === 'rosy' && w7.cards.length === 1, 'old wallet: Moondust, moths and Mothbook kept; Finds trimmed to the new cap');
+ok(w7.v === 3 && w7.dust === 137 && w7.finds === 9 && !('charged' in w7) && w7.moths.length === 2 && w7.comp === 'rosy' && w7.cards.length === 1, 'old wallet: Moondust, moths and Mothbook kept; Finds trimmed to the new cap');
 const db8 = { old: JSON.stringify({ dust: 9, finds: 4, charge: 3, charged: 1, moths: ['classic'] }) };
 const e8 = E.create({ load: (pid) => (db8[pid] ? JSON.parse(db8[pid]) : null), save: (pid, w) => (db8[pid] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 const w8 = e8.wallet('old');
-ok(w8.v === 2 && !('charge' in w8) && w8.dust === 9, 'a saved wallet with no version is treated as v1 and moved to the new rules');
+ok(w8.v === 3 && !('charge' in w8) && w8.dust === 9, 'a saved wallet with no version is treated as v1 and moved to the new rules');
 ok(eco7.onPictureDone('old', 'x', 3, false).finish === 0, 'old wallet: a picture already paid stays paid');
+// v2 wallets (before streaks and the moth hunt) keep this week's days and reward, and start the new ones fresh
+const db11 = { v2: JSON.stringify({ v: 2, dust: 55, finds: 4, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: ['a', 'b'], tiles: {}, week: { n: 2973, days: ['2026-12-21'] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 1 }, earned: 90 }) };
+const e11 = E.create({ load: (p) => (db11[p] ? JSON.parse(db11[p]) : null), save: (p, w) => (db11[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
+const w11 = e11.wallet('v2'), k11 = e11.week('v2');
+ok(w11.v === 3 && w11.dust === 55 && w11.finds === 4 && w11.cards.length === 2 && JSON.parse(db11.v2).v === 3, 'v2 wallet moves to v3 with its Moondust, Finds and Mothbook kept');
+ok(k11.days.length === 1 && k11.streak === 0 && k11.moths === 0 && !k11.allPaid && !k11.huntPaid, 'v2 wallet keeps this week’s day; streak and moth hunt start fresh');
 // gentle hints and Plus
 const W4 = world({ gentle: true }); ok(W4.eco.wallet('g').finds === 15, 'gentle hints: 15 a day');
 const W5 = world({ plus: true }); ok(W5.eco.wallet('p').finds === 13, 'Plus: 10 more a day');

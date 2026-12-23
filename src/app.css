@@ -389,6 +389,20 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .week i.on{background:var(--accent)}
 .week i svg{width:12px;height:12px;stroke-width:3}
 .wk{margin-top:10px;font-size:13px;font-weight:900}
+.events{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.ev{display:flex;flex-direction:column;align-items:flex-start;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px 12px 14px;min-height:150px}
+.ev small{display:flex;justify-content:space-between;align-items:baseline;gap:6px;width:100%;color:var(--ink2);font-size:13px;font-weight:900}
+.ev small span{font-size:12px;font-weight:700;white-space:nowrap}
+.ev .week{margin-top:10px;gap:2px}
+.ev .week span{font-size:11px;gap:4px}
+.ev .week i{width:17px;height:17px}
+.ev .slots{display:flex;gap:8px;margin-top:10px}
+.ev .slots i{width:34px;height:34px;border-radius:11px;background:var(--surface2);display:grid;place-items:center}
+.ev .slots i.on{background:var(--accent-soft)}
+.ev .slots img{width:24px;height:18px;image-rendering:pixelated}
+.ev b{display:block;margin-top:auto;padding-top:10px;font-size:15px;font-weight:900;line-height:1.25}
+.ev em{display:flex;align-items:center;gap:3px;margin-top:4px;font-style:normal;font-size:13px;font-weight:800;color:var(--ink2)}
+.ev em svg{width:16px;height:16px;flex:none}
 .dsec{margin:22px 0 10px;font-size:20px;font-weight:900}
 .moths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .mo{display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 6px 12px;border-radius:18px;background:var(--surface);text-align:center}

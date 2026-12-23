@@ -83,6 +83,18 @@ test('the Bomb paints every colour round a tap for 8 Moondust and puts itself aw
   expect(after.s).toBeCloseTo(before.s, 3);
 });
 
+test('the pictures screen shows this week and the moth hunt, with time left, and opens Moondust', async ({ page }) => {
+  await fresh(page);
+  await expect(page.locator('#ev-week')).toContainText('This week');
+  await expect(page.locator('#ev-week')).toContainText(/left/);
+  await expect(page.locator('#ev-hunt')).toContainText('0 of 3 moths');
+  // the two cards sit side by side and are the same height
+  const a = await page.locator('#ev-week').boundingBox(), b = await page.locator('#ev-hunt').boundingBox();
+  expect(Math.abs(a.y - b.y)).toBeLessThan(1); expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+  await page.locator('#ev-hunt').click();
+  await expect(page.locator('#sheet')).toContainText('Moondust');
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));
@@ -219,7 +231,7 @@ test('an old save opens with its Moondust and moths kept and Finds trimmed', asy
   });
   await expect(page.locator('#home')).toHaveClass(/on/);
   const w = await wallet(page);
-  expect(w.v).toBe(2); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
+  expect(w.v).toBe(3); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
   expect(w.finds).toBeLessThanOrEqual(9);
   expect(w.charge).toBeUndefined();
 });
