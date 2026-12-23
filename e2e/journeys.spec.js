@@ -186,6 +186,21 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   expect(a.s).toBeCloseTo(b.s, 3);
 });
 
+test('Fill uses Fills: the badge counts down, and with none left a tap paints one square', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await expect(page.locator('#filln')).toHaveText('120');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 24, false); });
+  let p = await cellXY(page, await target(page)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  await expect(page.locator('#filln')).toHaveText('119');
+  // none left: the next Fill tap paints one square, Fill turns off, and the badge shows the price of 25 more
+  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).fills = 0; });
+  const two = await page.evaluate(() => { const T = window.__tm, G = T.G, W = G.pic.w; const i = [...G.pic.cells].findIndex((k, j) => k >= 0 && !G.filled[j] && (j % W) + 1 < W && G.pic.cells[j + 1] === k && !G.filled[j + 1]); G.sel = G.pic.cells[i]; T.updateSwatches(false); T.centreOn(i % W, (i / W) | 0, 24, false); return i; });
+  const b = await state(page); p = await cellXY(page, two); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled - b.filled).toBe(1);
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('#filln')).toHaveClass(/cost/);
+});
+
 test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   await page.locator('#bucket').click();
@@ -307,7 +322,7 @@ test('progress is still there after a reload', async ({ page }) => {
   expect((await state(page)).filled).toBe(done);
 });
 
-test('an old save opens with its Moondust and moths kept and Finds trimmed', async ({ page }) => {
+test('an old save opens with its Moondust and moths kept, Finds trimmed and a full stack of Fills', async ({ page }) => {
   const pid = 'oldp1';
   await open(page, {
     ...calm, 'tm:players': JSON.stringify([{ id: pid, name: 'Old', av: 'fox' }]), 'tm:cur': pid,
@@ -315,7 +330,7 @@ test('an old save opens with its Moondust and moths kept and Finds trimmed', asy
   });
   await expect(page.locator('#home')).toHaveClass(/on/);
   const w = await wallet(page);
-  expect(w.v).toBe(3); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
+  expect(w.v).toBe(4); expect(w.fills).toBe(120); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
   expect(w.finds).toBeLessThanOrEqual(9);
   expect(w.charge).toBeUndefined();
 });

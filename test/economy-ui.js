@@ -30,6 +30,26 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   ok(r0 - G.remain[big] > 1, `a tap with Fill paints the patch (${r0 - G.remain[big]} squares)`);
   ok(wallet(win).pics['lighthouse-bay'].e === 1, 'one Fill tap is one tap of effort, however big the patch');
   ok(+doc.querySelector('#jar2 span').textContent.replace(/,/g, '') === wallet(win).dust, 'the Moondust pill on the colouring screen shows the wallet');
+  // Fill uses Fills: a new player has 120; that tap used one
+  const pidF = JSON.parse(win.localStorage.getItem('tm:players'))[0].id, wf = T.eco.wallet(pidF);
+  ok(wallet(win).fills === 119 && doc.getElementById('filln').textContent === '119', 'the Fill tap used one of 120 Fills, and the badge says 119');
+  // with none left, a Fill tap paints just the square under the finger and Fill turns itself off
+  wf.fills = 0;
+  const W = G.pic.w, c1 = [...G.pic.cells].findIndex((k, i) => k >= 0 && !G.filled[i] && (i % W) + 1 < W && G.pic.cells[i + 1] === k && !G.filled[i + 1]);
+  const k1 = G.pic.cells[c1]; G.sel = k1; T.updateSwatches(false);
+  T.centreOn(c1 % W, (c1 / W) | 0, 20, false);
+  const r1 = G.remain[k1]; tap(win, T, c1); await wait(10);
+  ok(c1 >= 0 && r1 - G.remain[k1] === 1 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'out of Fills: the tap paints one square and Fill turns off');
+  ok(G.msg && /Out of Fills/.test(G.msg.text), 'and says so: ' + (G.msg && G.msg.text));
+  ok(doc.getElementById('filln').classList.contains('cost') && /5$/.test(doc.getElementById('filln').textContent), 'the Fill badge shows the Moondust price of 25 more');
+  // tapping Fill with too little Moondust spends nothing and keeps Fill off
+  wf.dust = 3; doc.getElementById('bucket').click(); await wait(5);
+  ok(wf.dust === 3 && wf.fills === 0 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'with 3 Moondust, tapping Fill spends nothing and Fill stays off');
+  ok(G.msg && /come back tomorrow/.test(G.msg.text), 'and says Fills come back tomorrow: ' + (G.msg && G.msg.text));
+  // with enough, tapping Fill gets 25 more for 5 and turns Fill on
+  wf.dust = 12; doc.getElementById('bucket').click(); await wait(5);
+  ok(wf.dust === 7 && wf.fills === 25 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'tapping Fill gets 25 Fills for 5 Moondust and turns Fill on');
+  wf.dust = 0; wf.fills = 119;
   // Find: 3 free, then 5 Moondust; the patch it shows earns nothing; the same square again is free
   const sel = G.remain.findIndex((r, k) => r > 40 && k !== big); G.sel = sel; T.updateSwatches(false);
   T.findNext();
@@ -122,7 +142,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   win.localStorage.setItem(`tm:p:${oldPid}:${lh}`, JSON.stringify({ h: pic.hash, o: [0, 1, 2, 3].filter((i) => pic.cells[i] >= 0).map((n) => n.toString(36)).join('.'), d: 0, t: Date.now() }));
   To.go(''); await wait(20); To.go(lh); await wait(60);
   const wo = JSON.parse(win.localStorage.getItem('tm:w:' + oldPid));
-  ok(wo.v === 3 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
+  ok(wo.v === 4 && wo.fills === 120 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
   ok(To.G && To.G.order.length > 0 && To.G.helped.every((x) => !x), 'old picture progress opens, with nothing marked as helped');
   ok(!errors.length, 'no errors (old save): ' + errors.join(' | '));
 
