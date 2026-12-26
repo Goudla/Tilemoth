@@ -35,6 +35,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+        # on a pull request, the branch itself rather than GitHub's merge with main: the trial waits for the
+        # branch's own preview, and once main has moved on a build of the merge has a different version
+        with: { ref: '${{ github.event.pull_request.head.sha || github.sha }}' }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm ci --no-audit --no-fund
