@@ -155,6 +155,16 @@ test('the picture in Keep going and Today\'s picture stays inside its tile, even
   expect(out.every(Boolean)).toBe(true);
 });
 
+test('Today\'s picture shows the picture in full colour before you start it', async ({ page }) => {
+  await fresh(page);
+  const pale = await page.evaluate(() => {
+    const c = document.querySelector('.continue.daily .th canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0, w = 0; for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; n++; if (d[i] > 225 && d[i + 1] > 225 && d[i + 2] > 225) w++; }
+    return w / n;
+  });
+  expect(pale).toBeLessThan(0.35);
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));

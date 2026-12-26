@@ -506,7 +506,7 @@ function renderPictures(p, prog) {
     const done = dg.done && (dg.t && dayKey(new Date(dg.t)) === dayKey());
     const pct = Math.floor((dg.order.length / paintable(dp)) * 100);
     cont.insertAdjacentHTML('beforeend', `<button class="continue daily" data-id="${dp.id}" aria-label="Today's picture: ${esc(dp.name)}${done ? ', finished' : ''}"><div class="th"></div><div class="tx"><small>${done ? 'Done for today' : 'Today’s picture'}</small><b>${esc(dp.name)}</b><small class="sub">${done ? 'A new one comes tomorrow' : `${ICON('dust')}+${ER.daily} Moondust`}</small></div><span class="go">${done ? ICON('check') : pct ? 'Continue' : 'Start'}</span></button>`);
-    cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done ? allCells(dp) : dg.order));
+    cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done || !dg.order.length ? allCells(dp) : dg.order));
   }
   if (p) cont.insertAdjacentHTML('beforeend', eventsHTML(p.id));
   const gal = $('gal'); gal.innerHTML = '';
@@ -1287,7 +1287,7 @@ function paintLine(a, b) {
 const HOLD_PAINT = 400; // the ring under the finger fills in the same time
 // the hold has lasted long enough: drag painting starts where the finger is
 function startHoldPaint() {
-  if (mode !== 'pending' || !G || !gest) return;
+  if (mode !== 'pending' || !G || !gest) { if (G) G.hold = null; return; }
   if (gest.holdT) clearTimeout(gest.holdT);
   gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
   if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
@@ -1372,7 +1372,8 @@ function endPointer(e, cancelled) {
     return;
   }
   if (ptrs.size) return;
-  if (mode === 'paint') { cancelHold(); if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
+  cancelHold(); // a tap that lifts before the hold time leaves no ring behind
+  if (mode === 'paint') { if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
   else if (mode === 'brush') { if (G.brush) G.brush.up = now(); if (gest.brush.n) { disarm(); afterFill(); } else requestDraw(); }
   else if (mode === 'pending' && !cancelled && G.armed === 'bomb') dropBomb(gest.start);
   else if (mode === 'pending' && !cancelled && G.left > 0) {
@@ -1609,7 +1610,7 @@ function shopSheet() {
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
       <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${weekGoalText(wk)}</div></div>
-      <div class="dcard"><small>Free today</small><div class="big">${eco.fillsLeft(id)}<span>Fills</span></div><p>${eco.availableFinds(id)} Finds. Then ${ER.fillPack} Fills for ${ER.fillPackDust}, a Find for ${ER.find}</p></div>
+      <div class="dcard"><small>Fills left</small><div class="big">${eco.fillsLeft(id)}<span>Fills</span></div><p>${ER.fillFree} more each day. ${eco.availableFinds(id)} free Finds today. Extra: ${ER.fillPack} Fills for ${ER.fillPackDust} Moondust, a Find for ${ER.find}</p></div>
     </div>
     <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>
