@@ -860,11 +860,14 @@ function fitBox() {
   const W = G.pic.w, H = G.pic.h, fit = (w, h) => Math.max(1, Math.min(w / W, h / H));
   const s = fit(AREA.w, AREA.h), box = { s, ox: AREA.x + (AREA.w - W * s) / 2, oy: AREA.y + (AREA.h - H * s) / 2 };
   if (!TOOLS || box.ox + W * s <= TOOLS.x || box.oy + H * s <= TOOLS.y) return box;
-  const cx = AREA.x + AREA.w / 2, aboveH = TOOLS.y - AREA.y, leftW = 2 * (TOOLS.x - cx);
+  const cx = AREA.x + AREA.w / 2, aboveH = TOOLS.y - AREA.y, leftW = 2 * (TOOLS.x - cx), sideW = TOOLS.x - AREA.x;
   const above = aboveH > 0 ? fit(AREA.w, aboveH) : 0, left = leftW > 0 ? fit(leftW, AREA.h) : 0;
-  if (Math.max(above, left) < s * 0.85) return box;
-  if (above >= left) return { s: above, ox: AREA.x + (AREA.w - W * above) / 2, oy: AREA.y + (aboveH - H * above) / 2 };
-  return { s: left, ox: cx - (W * left) / 2, oy: AREA.y + (AREA.h - H * left) / 2 };
+  if (above >= s * 0.85 && above >= left) return { s: above, ox: AREA.x + (AREA.w - W * above) / 2, oy: AREA.y + (aboveH - H * above) / 2 };
+  if (left >= s * 0.85) return { s: left, ox: cx - (W * left) / 2, oy: AREA.y + (AREA.h - H * left) / 2 };
+  // a tall picture on a phone: use the whole column left of the tools, so nothing sits under Fill, Find and +
+  const side = sideW > 0 ? fit(sideW, AREA.h) : 0;
+  if (side >= s * 0.78) return { s: side, ox: AREA.x + (sideW - W * side) / 2, oy: AREA.y + (AREA.h - H * side) / 2 };
+  return box;
 }
 const fitScale = () => fitBox().s;
 const minScale = () => Math.min(fitScale() * 0.85, 6);
