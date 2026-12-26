@@ -52,9 +52,9 @@ svg.i .f{fill:currentColor;stroke:none}
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto}
 .brand img{width:36px;height:27px;image-rendering:pixelated}
 .brand b{font-size:24px;font-weight:900;letter-spacing:-.01em}
-.hbtn{width:44px;height:44px;border-radius:22px;background:var(--surface);color:var(--accent);box-shadow:var(--shadow);display:grid;place-items:center;flex:none}
+.hbtn{width:44px;height:44px;border-radius:22px;--capbg:var(--surface);background:var(--surface);color:var(--accent);box-shadow:var(--shadow);display:grid;place-items:center;flex:none}
 .hbtn svg{width:22px;height:22px}
-.who{width:44px;height:44px;border-radius:22px;background:var(--accent-soft);display:grid;place-items:center}
+.who{width:44px;height:44px;border-radius:22px;--capbg:var(--accent-soft);background:var(--accent-soft);display:grid;place-items:center}
 .who img{width:24px;height:24px;image-rendering:pixelated}
 .seg{max-width:1040px;margin:6px auto 0;display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:20px;padding:4px;height:40px}
 .seg button{border-radius:16px;font-weight:900;font-size:15px;color:var(--ink2)}
@@ -254,6 +254,7 @@ svg.i .f{fill:currentColor;stroke:none}
 /* ---------- Finished picture and gallery viewer ---------- */
 #done{background:var(--bg);overflow-y:auto;align-items:center;padding:calc(max(var(--sat),12px) + 8px) 16px calc(16px + var(--sab))}
 .x{position:absolute;left:calc(12px + var(--sal));top:calc(max(var(--sat),12px) + 8px);width:44px;height:44px;border-radius:22px;background:var(--surface2);display:grid;place-items:center;color:var(--ink)}
+.x{--capbg:var(--surface2)}.x .cbg{filter:none}
 .kick{margin:28px 0 0;font-size:13px;font-weight:900;letter-spacing:.1em;color:var(--accent)}
 #done h1{margin:4px 0 0;font-size:30px;font-weight:900;text-align:center;line-height:1.15}
 .dfacts{margin:4px 0 0;color:var(--ink2);font-size:13px;font-weight:700}
@@ -374,8 +375,9 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .fine summary{font-weight:900;font-size:15px;color:var(--accent);cursor:pointer;min-height:44px;display:flex;align-items:center}
 
 /* ---------- Moondust ---------- */
-.jar{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:22px;background:var(--sun-soft);font-weight:900;font-size:16px;color:var(--ink)}
-.jar.glass{background:var(--glass)}
+.jar{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:22px;--capbg:var(--sun-soft);background:var(--sun-soft);font-weight:900;font-size:16px;color:var(--ink)}
+.jar.glass{background:var(--glass);--capbg:var(--glass)}
+#jar .cbg,.who .cbg{filter:none}
 .jar svg{width:22px;height:22px}
 .jar.bump{animation:bump .5s}
 @keyframes bump{30%{transform:scale(1.18)}}
