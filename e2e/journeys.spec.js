@@ -705,7 +705,7 @@ test.describe('screens look as expected', () => {
   });
   test('a photo picture of a dark dog on grass, whole and zoomed into its fur', async ({ page }) => {
     await fresh(page);
-    // made-up dark fur with fine noise on noisy grass: the fur is one or two numbers, not a speckle of blacks
+    // made-up dark fur with fine noise on noisy grass: the fur is one number, not a speckle of blacks
     const fur = await page.evaluate(() => {
       const T = window.__tm, W = 128, d = new Uint8ClampedArray(W * W * 4); let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
       const inFur = (x, y) => ((x - W * 0.5) / (W * 0.3)) ** 2 + ((y - W * 0.6) / (W * 0.25)) ** 2 < 1;
@@ -716,7 +716,7 @@ test.describe('screens look as expected', () => {
       const k = new Set(); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (inFur(x, y)) k.add(p.cells[y * W + x]);
       return k.size;
     });
-    expect(fur).toBeLessThanOrEqual(2);
+    expect(fur).toBe(1);
     await expect(page.locator('#play')).toHaveClass(/on/);
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('photo-dog-whole.png');

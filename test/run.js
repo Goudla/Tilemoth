@@ -250,7 +250,9 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
       let near = 9; for (let a2 = 0; a2 < Ck.length; a2++) for (let b2 = a2 + 1; b2 < Ck.length; b2++) near = Math.min(near, Math.hypot(Ck[a2][0] - Ck[b2][0], Ck[a2][1] - Ck[b2][1], Ck[a2][2] - Ck[b2][2]));
       ok(near > 0.015, 'no two colours of a photo picture look the same (closest pair ' + near.toFixed(3) + ' apart)');
       const fur = new Set(); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (inFur(x, y)) fur.add(pd.cells[y * W + x]);
-      ok(fur.size <= 2, 'the dark fur is ' + fur.size + ' colours, not a speckle of near-identical blacks');
+      ok(fur.size === 1, 'the dark fur is one colour, not a speckle of near-identical blacks (' + fur.size + ')');
+      let lone = 0, furN = 0; for (let y = 1; y < W - 1; y++) for (let x = 1; x < W - 1; x++) if (inFur(x, y)) { furN++; const v = pd.cells[y * W + x]; if (![1, -1, W, -W].some((o) => pd.cells[y * W + x + o] === v)) lone++; }
+      ok(lone / furN < 0.03, 'and it is not a speckle: ' + ((lone / furN) * 100).toFixed(1) + '% of the fur is lone squares');
     }
     ok(win.__tm.saveUserPic(big), 'it saves');
     win.__tm.go(big.id); await wait(80);
