@@ -165,6 +165,24 @@ test('Today\'s picture shows the picture in full colour before you start it', as
   expect(pale).toBeLessThan(0.35);
 });
 
+test('the whole view keeps a tall picture clear of Fill, Find and + on a phone', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => window.__tm.fitView());
+  await page.waitForTimeout(600);
+  const under = await page.evaluate(() => {
+    const T = window.__tm, G = T.G, v = T.view, cv = document.getElementById('cv').getBoundingClientRect();
+    const btns = ['bucket', 'find', 'more'].map((id) => document.getElementById(id)).filter((b) => b && b.offsetParent).map((b) => b.getBoundingClientRect());
+    let n = 0;
+    for (let i = 0; i < G.pic.cells.length; i++) {
+      if (G.pic.cells[i] < 0) continue;
+      const x = cv.left + v.ox + ((i % G.pic.w) + 0.5) * v.s, y = cv.top + v.oy + (((i / G.pic.w) | 0) + 0.5) * v.s;
+      if (btns.some((r) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) n++;
+    }
+    return n;
+  });
+  expect(under).toBe(0);
+});
+
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lift-off');
   let b = await state(page), p = await cellXY(page, await target(page));
