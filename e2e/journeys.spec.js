@@ -148,6 +148,7 @@ test('with the camera turned off, the camera screen says so plainly and a librar
   await expect(page.locator('#cam-msg')).toContainText('The camera is off for Tilemoth');
   await expect(page.locator('#cam-shot')).toBeDisabled();
   await expect(page.locator('#cam-retry')).toBeVisible();
+  await expect(page.locator('#cam-pick')).toBeVisible();
   // a portrait photo from the library: shown as the picture it will be, square, at full detail
   await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
   await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');

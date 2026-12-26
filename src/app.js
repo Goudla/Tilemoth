@@ -2009,7 +2009,8 @@ function camClose(fromBack) {
 }
 function camMsg(text, retry) {
   const m = $('cam-msg'); m.classList.toggle('on', !!text);
-  m.innerHTML = text ? `<span>${esc(text)}</span>${retry ? '<button class="btn" id="cam-retry">Try again</button>' : ''}` : '';
+  const off = cam.state === 'off' || retry !== undefined;
+  m.innerHTML = text ? `<span>${esc(text)}</span>${off ? `<button class="btn pri" id="cam-pick">${ICON('photo')}Choose a photo</button>` : ''}${retry ? '<button class="btn" id="cam-retry">Try again</button>' : ''}` : '';
 }
 async function camStart() {
   if (!camOK()) { camOff('This browser can’t open the camera here. You can choose a photo instead.'); return; }
@@ -2028,7 +2029,7 @@ async function camStart() {
     else camOff('No camera was found. You can choose a photo instead.');
   }
 }
-function camOff(text, retry) { camStop(); cam.state = 'off'; camMsg(text, retry); camUI(); }
+function camOff(text, retry) { camStop(); cam.state = 'off'; camMsg(text, !!retry); camUI(); }
 function camLoop() {
   cancelAnimationFrame(cam.raf);
   const step = () => { if (!cam.on || cam.state !== 'live') return; camDrawLive(); cam.raf = requestAnimationFrame(step); };
@@ -2080,7 +2081,7 @@ function camUI() {
   shot.disabled = st === 'off';
   shot.setAttribute('aria-label', st === 'still' ? 'Start colouring this picture' : 'Take the photo');
   shot.innerHTML = `<i>${st === 'still' ? ICON('check') : ''}</i>`;
-  back.hidden = !(st === 'still' && camOK());
+  back.hidden = !(st === 'still' && cam.hadLive);
   $('cam-flip').hidden = st !== 'live' || cam.oneCam === true;
   $('cam-cv').classList.toggle('drag', st === 'still' && cam.still && cam.still.w !== cam.still.h);
   camNote();
@@ -2104,7 +2105,7 @@ $('cam-lib').addEventListener('click', () => { $('photo').value = ''; $('photo')
 $('cam-again').addEventListener('click', () => { cam.still = null; cam.made = null; camStart(); });
 $('cam-flip').addEventListener('click', () => { cam.facing = cam.facing === 'user' ? 'environment' : 'user'; camStop(); camStart(); });
 $('cam-lvl').addEventListener('input', (e) => { cam.t = +e.target.value / 100; camNote(); if (cam.state === 'still') camRebuild(); });
-$('cam-msg').addEventListener('click', (e) => { if (e.target.closest('#cam-retry')) camStart(); });
+$('cam-msg').addEventListener('click', (e) => { if (e.target.closest('#cam-retry')) camStart(); else if (e.target.closest('#cam-pick')) { $('photo').value = ''; $('photo').click(); } });
 // in a still library photo that isn't square, drag to choose which square of it to colour
 (() => {
   const cv = $('cam-cv'); let at = null;
