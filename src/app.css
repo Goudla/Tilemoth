@@ -58,7 +58,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .who img{width:24px;height:24px;image-rendering:pixelated}
 .seg{max-width:1040px;margin:6px auto 0;display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:20px;padding:4px;height:40px}
 .seg button{border-radius:16px;font-weight:900;font-size:15px;color:var(--ink2)}
-.seg button[aria-selected=true]{background:var(--surface);color:var(--ink);box-shadow:0 2px 6px rgba(42,36,51,.12)}
+.seg button[aria-selected=true],.seg button[aria-checked=true]{background:var(--surface);color:var(--ink);box-shadow:0 2px 6px rgba(42,36,51,.12)}
 @media(min-width:700px){.seg{max-width:400px}}
 .wrap{width:100%;max-width:1040px;margin:0 auto;padding:4px calc(16px + var(--sar)) 0 calc(16px + var(--sal))}
 .continue{margin-top:12px;display:flex;align-items:center;gap:14px;width:100%;min-height:88px;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px}
@@ -352,6 +352,8 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 
 /* ---------- photo pictures ---------- */
 .mk-sub{margin:0 0 4px;text-align:center;color:var(--ink2)}
+.mk-shape{margin:4px 0 0}
+.mk-prev.drag{cursor:grab;touch-action:none}
 .mk-prev{display:block;margin:8px auto 4px;max-width:100%;height:auto;border-radius:12px;image-rendering:pixelated;box-shadow:var(--shadow)}
 .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 2px}
 .chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--surface2);font-weight:900;font-size:15px}

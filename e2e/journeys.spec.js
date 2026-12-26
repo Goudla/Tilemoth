@@ -120,6 +120,46 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
   });
 }
 
+test('Square crops a photo to a square you can drag', async ({ page }) => {
+  await fresh(page);
+  await page.locator('#photo').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: photoPNG(160, 90) });
+  const note = page.locator('#mk-note');
+  await expect(note).toContainText('squares');
+  await page.locator('.mk-shape [data-sq="1"]').click(); await page.waitForTimeout(300);
+  const m = (await note.textContent()).match(/(\d+) × (\d+) squares/);
+  expect(+m[1]).toBe(+m[2]);
+  const box = await page.locator('.mk-prev').boundingBox();
+  expect(Math.abs(box.width - box.height)).toBeLessThan(2);
+  // dragging the preview moves the square across the photo, so the picture changes
+  const before = await page.evaluate(() => document.querySelector('.mk-prev').toDataURL());
+  await page.locator('.mk-prev').dispatchEvent('pointerdown', { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2, pointerId: 3 });
+  await page.locator('.mk-prev').dispatchEvent('pointermove', { clientX: box.x + box.width * 0.9, clientY: box.y + box.height / 2, pointerId: 3 });
+  await page.locator('.mk-prev').dispatchEvent('pointerup', { pointerId: 3 });
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => document.querySelector('.mk-prev').toDataURL())).not.toBe(before);
+});
+
+test('a photo picture shows a clear greyscale zoomed out, and white squares with numbers zoomed in', async ({ page }) => {
+  await fresh(page);
+  await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
+  await expect(page.locator('#mk-note')).toContainText('squares');
+  await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/);
+  await page.evaluate(() => window.__tm.fitView()); await page.waitForTimeout(500);
+  // zoomed out: the unpainted squares span a wide range of greys, so the photo reads at a glance.
+  // The old light-grey ramp could never span more than 64 steps, even from black to white.
+  const spread = await page.evaluate(() => { const g = window.__tm.G.greys.map((h) => parseInt(h.slice(1, 3), 16)); return Math.max(...g) - Math.min(...g); });
+  expect(spread).toBeGreaterThan(64);
+  // zoomed in to the numbers: an unpainted square reads near white behind its number
+  const px = await page.evaluate(async () => {
+    const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k, j) => k !== G.sel && !G.filled[j] && parseInt(G.greys[k].slice(1, 3), 16) < 140);
+    T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 40, false); await new Promise((r) => setTimeout(r, 400));
+    const v = T.view, cv = document.getElementById('cv'), dpr = cv.width / cv.getBoundingClientRect().width;
+    const x = (v.ox + (i % G.pic.w) * v.s + 3) * dpr, y = (v.oy + ((i / G.pic.w) | 0) * v.s + 3) * dpr;
+    return [...cv.getContext('2d').getImageData(Math.round(x), Math.round(y), 1, 1).data];
+  });
+  expect(Math.min(px[0], px[1], px[2])).toBeGreaterThan(200);
+});
+
 test('a photo becomes a picture, with one slider from Easy to Hard', async ({ page }) => {
   await fresh(page);
   await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
@@ -131,7 +171,7 @@ test('a photo becomes a picture, with one slider from Easy to Hard', async ({ pa
   await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300); const hard = await size();
   expect(hard.sq).toBeGreaterThan(easy.sq * 4); expect(hard.k).toBeGreaterThan(easy.k);
   // the fine-tune sliders follow the main one
-  expect(await page.locator('#mk-long').inputValue()).toBe('80');
+  expect(await page.locator('#mk-long').inputValue()).toBe('128');
   await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
   // it says roughly how long the picture takes
   await expect(note).toContainText('or so');
@@ -254,23 +294,29 @@ test('Fill uses Fills: the badge counts down, and with none left a tap paints on
   expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(7);
 });
 
-test('the press and hold cue shows clear of the thumb, and below the finger near the top', async ({ page }) => {
+test('the press and hold ring is centred on the finger and bigger than a thumb, even at the screen edges', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
   const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   const cv = await page.locator('#cv').boundingBox();
-  for (const [fy, above] of [[cv.y + cv.height * 0.6, true], [cv.y + 40, false]]) {
-    const fx = cv.x + cv.width / 2;
+  for (const [fx, fy] of [[cv.x + cv.width / 2, cv.y + cv.height * 0.6], [cv.x + 12, cv.y + 20]]) {
     await page.evaluate(() => { window.__tm.G.cueAt = null; });
     await touch('pointerdown', fx, fy); await page.waitForTimeout(300);
     const cue = await page.evaluate(() => window.__tm.G.cueAt);
     await touch('pointerup', fx, fy); await page.waitForTimeout(200);
-    expect(cue, 'the cue shows during the hold').toBeTruthy();
-    // a thumb covers about 35px round the touch; the cue's centre sits at least 70px away, above it unless that is off the top
-    const ly = fy - cv.y;
-    expect(Math.abs(cue.y - ly)).toBeGreaterThanOrEqual(70);
-    expect(cue.y < ly).toBe(above);
+    expect(cue, 'the ring shows during the hold').toBeTruthy();
+    // a thumb covers about 30 to 35px round the touch point; the ring sits further out, all the way round
+    expect(Math.abs(cue.x - (fx - cv.x))).toBeLessThan(1); expect(Math.abs(cue.y - (fy - cv.y))).toBeLessThan(1);
+    expect(cue.r).toBeGreaterThanOrEqual(48);
   }
+  // how it looks under a thumb: the full ring with a thumb-sized blob (66px) over the touch point
+  await page.evaluate(({ x, y }) => {
+    const T = window.__tm; T.G.hold = { x, y, t: performance.now() - 10000, show: true }; T.requestDraw();
+    const b = document.createElement('div'); b.id = 'thumb'; b.style.cssText = `position:fixed;left:${x + document.getElementById('cv').getBoundingClientRect().left - 33}px;top:${y + document.getElementById('cv').getBoundingClientRect().top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
+    document.body.appendChild(b);
+  }, { x: cv.width / 2, y: cv.height * 0.45 });
+  await page.waitForTimeout(300);
+  await expect(page).toHaveScreenshot('hold-ring.png');
 });
 
 test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {
