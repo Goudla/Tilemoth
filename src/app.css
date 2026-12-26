@@ -352,7 +352,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 
 /* ---------- photo pictures ---------- */
 .mk-sub{margin:0 0 4px;text-align:center;color:var(--ink2)}
-.mk-prev{display:block;margin:8px auto 4px;max-width:100%;max-height:38dvh;border-radius:12px;image-rendering:pixelated;box-shadow:var(--shadow)}
+.mk-prev{display:block;margin:8px auto 4px;max-width:100%;height:auto;border-radius:12px;image-rendering:pixelated;box-shadow:var(--shadow)}
 .chips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0 2px}
 .chip{min-height:44px;padding:0 16px;border-radius:22px;background:var(--surface2);font-weight:900;font-size:15px}
 .chip[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}

@@ -1833,13 +1833,17 @@ $('photo').addEventListener('change', () => {
       const data = x.getImageData(0, 0, w, h).data;
       made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
       const prev = $('sheet').querySelector('.mk-prev');
-      if (prev && made) { const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0); }
+      if (prev && made) {
+        const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0);
+        // keep the photo's shape: as wide as fits, but never taller than the cap, so a portrait photo isn't squashed
+        const a = made.w / made.h; prev.style.aspectRatio = `${made.w} / ${made.h}`; prev.style.width = `min(100%, 320px, calc(38dvh * ${a.toFixed(4)}))`;
+      }
       const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours · ${roughTime(paintable(made))}`;
     };
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
       <p class="mk-sub">Your photo stays on this device.</p>
-      <canvas class="mk-prev" style="width:min(100%,320px)"></canvas>
+      <canvas class="mk-prev"></canvas>
       <p class="hint" id="mk-note"></p>
       <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="30" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
       <details class="fine"><summary>Fine tune</summary>
