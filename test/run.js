@@ -197,6 +197,33 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   win.location.hash = mp.id; await wait(80);
   doc.getElementById('gear2').click(); const dp = doc.getElementById('s-delpic'); dp.click(); dp.click(); await wait(80);
   ok(!doc.querySelector('.card[data-id="' + mp.id + '"]') && doc.getElementById('home').classList.contains('on'), 'photo picture deleted');
+  // photo quality: a photo-like image (sky, a dark furry animal on noisy grass) keeps its colours closely
+  {
+    const synth = (w, h) => { const d = new Uint8ClampedArray(w * h * 4); let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const n = (r() - 0.5) * 50;
+        let c = y < h * 0.35 ? [120 + y * 2, 170 + y, 235] : [70 + n, 120 + n * 1.4 + (y - h * 0.35) * 0.6, 50 + n * 0.5];
+        if (((x - w * 0.5) / (w * 0.28)) ** 2 + ((y - h * 0.6) / (h * 0.22)) ** 2 < 1) c = [40 + n * 0.6, 34 + n * 0.5, 30 + n * 0.4];
+        d.set([...c.map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * w + x) * 4); }
+      return d; };
+    const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+    const okl = (r, g, b) => { r = lin(r); g = lin(g); b = lin(b); const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), q = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b); return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * q, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q]; };
+    const err = (p, d) => { const C = p.colors.map((c) => okl(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)))); let t = 0; for (let i = 0; i < p.cells.length; i++) { const a = okl(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]), c = C[p.cells[i]]; t += Math.hypot(a[0] - c[0], a[1] - c[1], a[2] - c[2]); } return (t / p.cells.length) * 100; };
+    const d = synth(96, 64), a = win.__tm.makeFromPixels(d, 96, 64, 20, 'Q'), b = win.__tm.makeFromPixels(d, 96, 64, 20, 'Q');
+    const e = err(a, d);
+    ok(e < 1.5, 'a photo-like picture keeps its colours closely (mean colour error ' + e.toFixed(2) + ', was about 4 before the OKLab colour picking)');
+    ok(a.colors.join() === b.colors.join() && a.cells.join() === b.cells.join(), 'the same photo always makes the same picture');
+    // the biggest picture: 128 x 128 squares, 30 colours; it saves, opens, fills, finds and saves progress
+    const big = win.__tm.makeFromPixels(synth(128, 128), 128, 128, 30, 'Big');
+    ok(big.w * big.h === 16384 && big.colors.length <= 30 && big.colors.length >= 20, 'a 128 x 128 photo picture with ' + big.colors.length + ' colours');
+    ok(win.__tm.saveUserPic(big), 'it saves');
+    win.__tm.go(big.id); await wait(80);
+    const G2 = win.__tm.G; ok(G2 && G2.pic.id === big.id, 'it opens');
+    const i0 = [...G2.pic.cells].findIndex((k) => k === G2.sel); const t0 = Date.now(); win.__tm.fillCell(i0); win.__tm.afterFill(); win.__tm.findNext();
+    ok(G2.order.length >= 1 && Date.now() - t0 < 2000, 'painting and Find work on it');
+    win.__tm.go(''); await wait(80);
+    const pk = Object.keys(win.localStorage).find((k2) => k2.endsWith(':' + big.id));
+    ok(pk && JSON.parse(win.localStorage.getItem(pk)).o.length > 0, 'and its progress is saved');
+  }
   ok(errors.length === 0, 'no errors (photo run): ' + errors.join(' | '));
   win.close();
   // ---- masterpieces on a phone
