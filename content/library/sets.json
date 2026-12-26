@@ -1,0 +1,282 @@
+[
+ {
+  "set": "Fruit and treats",
+  "tier": 2,
+  "grid": 72,
+  "fallback": [
+   [
+    1,
+    56
+   ]
+  ],
+  "candidates": 36,
+  "per": 10,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "apple"
+   },
+   {
+    "museum": "commons",
+    "q": "strawberry"
+   },
+   {
+    "museum": "commons",
+    "q": "banana"
+   },
+   {
+    "museum": "commons",
+    "q": "lemon"
+   },
+   {
+    "museum": "commons",
+    "q": "pear"
+   },
+   {
+    "museum": "commons",
+    "q": "cherries"
+   },
+   {
+    "museum": "commons",
+    "q": "pineapple"
+   },
+   {
+    "museum": "commons",
+    "q": "cupcake"
+   },
+   {
+    "museum": "commons",
+    "q": "doughnut"
+   },
+   {
+    "museum": "commons",
+    "q": "watermelon"
+   },
+   {
+    "museum": "commons",
+    "q": "grapes"
+   },
+   {
+    "museum": "commons",
+    "q": "kiwifruit"
+   }
+  ]
+ },
+ {
+  "set": "Flowers",
+  "tier": 2,
+  "grid": 72,
+  "fallback": [
+   [
+    1,
+    56
+   ]
+  ],
+  "candidates": 24,
+  "per": 10,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "sunflower"
+   },
+   {
+    "museum": "commons",
+    "q": "rose"
+   },
+   {
+    "museum": "commons",
+    "q": "tulip"
+   },
+   {
+    "museum": "commons",
+    "q": "gerbera"
+   },
+   {
+    "museum": "commons",
+    "q": "hibiscus"
+   },
+   {
+    "museum": "commons",
+    "q": "poppy"
+   },
+   {
+    "museum": "commons",
+    "q": "lotus"
+   },
+   {
+    "museum": "commons",
+    "q": "daffodil"
+   }
+  ]
+ },
+ {
+  "set": "Little creatures",
+  "tier": 2,
+  "grid": 72,
+  "fallback": [
+   [
+    1,
+    56
+   ]
+  ],
+  "candidates": 24,
+  "per": 10,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "butterfly"
+   },
+   {
+    "museum": "commons",
+    "q": "ladybug"
+   },
+   {
+    "museum": "commons",
+    "q": "beetle"
+   },
+   {
+    "museum": "commons",
+    "q": "snail"
+   },
+   {
+    "museum": "commons",
+    "q": "frog"
+   },
+   {
+    "museum": "commons",
+    "q": "dragonfly"
+   },
+   {
+    "museum": "commons",
+    "q": "bee"
+   },
+   {
+    "museum": "commons",
+    "q": "caterpillar"
+   }
+  ]
+ },
+ {
+  "set": "Animal friends",
+  "tier": 3,
+  "grid": 112,
+  "fallback": [
+   [
+    2,
+    80
+   ]
+  ],
+  "candidates": 36,
+  "per": 10,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "red panda"
+   },
+   {
+    "museum": "commons",
+    "q": "parrot"
+   },
+   {
+    "museum": "commons",
+    "q": "duckling"
+   },
+   {
+    "museum": "commons",
+    "q": "rabbit"
+   },
+   {
+    "museum": "commons",
+    "q": "kitten"
+   },
+   {
+    "museum": "commons",
+    "q": "puppy"
+   },
+   {
+    "museum": "commons",
+    "q": "owl"
+   },
+   {
+    "museum": "commons",
+    "q": "chick"
+   },
+   {
+    "museum": "commons",
+    "q": "penguin"
+   },
+   {
+    "museum": "commons",
+    "q": "goldfish"
+   },
+   {
+    "museum": "commons",
+    "q": "hamster"
+   },
+   {
+    "museum": "commons",
+    "q": "pony"
+   }
+  ]
+ },
+ {
+  "set": "Toys and things",
+  "tier": 2,
+  "grid": 72,
+  "fallback": [
+   [
+    1,
+    56
+   ]
+  ],
+  "candidates": 30,
+  "per": 10,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "toy"
+   },
+   {
+    "museum": "commons",
+    "q": "teddy bear"
+   },
+   {
+    "museum": "commons",
+    "q": "rubber duck"
+   },
+   {
+    "museum": "commons",
+    "q": "hot air balloon"
+   },
+   {
+    "museum": "commons",
+    "q": "umbrella"
+   },
+   {
+    "museum": "commons",
+    "q": "guitar"
+   },
+   {
+    "museum": "commons",
+    "q": "bicycle"
+   },
+   {
+    "museum": "commons",
+    "q": "balloons"
+   },
+   {
+    "museum": "commons",
+    "q": "kite"
+   },
+   {
+    "museum": "commons",
+    "q": "lighthouse"
+   }
+  ]
+ }
+]

@@ -34,10 +34,15 @@ const TM_FEED = (() => {
     const before = await cache.match(LIST);
     const kept = before ? ((await before.json()).pictures || []).filter((m) => meta(m) && !ids.has(m.id) && !retired.has(m.id)) : [];
     const list = fresh.concat(kept);
-    for (const m of list) {
-      if (await cache.match(picURL(m))) continue;
-      try { const r = await fetch(picURL(m), { signal: limit(15000) }); if (r.ok) await cache.put(picURL(m), r); } catch (e) { /* next time */ }
-    }
+    // six at a time, so a big library drop arrives in seconds rather than one picture after another
+    const queue = list.slice();
+    const worker = async () => {
+      for (let m = queue.shift(); m; m = queue.shift()) {
+        if (await cache.match(picURL(m))) continue;
+        try { const r = await fetch(picURL(m), { signal: limit(15000) }); if (r.ok) await cache.put(picURL(m), r); } catch (e) { /* next time */ }
+      }
+    };
+    await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
     // forget pictures that were retired, and older copies of ones that changed before they opened
     const want = new Set(list.map((m) => new URL(picURL(m), location.href).href));
     for (const req of await cache.keys()) if (!req.url.endsWith('/' + LIST) && !want.has(req.url)) await cache.delete(req);
