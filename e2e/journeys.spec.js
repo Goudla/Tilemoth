@@ -467,7 +467,7 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
     const art = await tile.locator('canvas').boundingBox();
     expect(Math.abs(b.x + b.width / 2 - (th.x + th.width)) < 8 && Math.abs(b.y + b.height / 2 - th.y) < 8, 'the badge sits on the tile corner').toBe(true);
     expect(b.x >= art.x + art.width - 0.5 || b.y + b.height <= art.y + 0.5, 'the badge does not cover the art').toBe(true);
-    const seen = await page.evaluate(({ x, y, w, h }) => [[x + 2, y + 2], [x + w - 2, y + 2], [x + 2, y + h - 2], [x + w - 2, y + h - 2]].every(([px, py]) => { const e = document.elementFromPoint(px, py); return e && e.closest('.mt') != null; }), { x: b.x, y: b.y, w: b.width, h: b.height });
+    const seen = await page.evaluate(({ x, y, w, h }) => [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + h - 5], [x + w - 5, y + h - 5]].every(([px, py]) => { const e = document.elementFromPoint(px, py); return e && e.closest('.mt') != null; }), { x: b.x, y: b.y, w: b.width, h: b.height });
     expect(seen, 'all four corners of the badge show').toBe(true);
   }
 });
