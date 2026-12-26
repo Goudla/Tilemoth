@@ -78,7 +78,7 @@ function kmeans(pts, k, iters = 18) {
 }
 
 async function convert(def) {
-  const img = await loadImage(path.resolve(ROOT, 'images', def.src));
+  const img = await loadImage(def.buffer || path.resolve(ROOT, 'images', def.src));
   const cv = createCanvas(img.width, img.height), x = cv.getContext('2d');
   x.drawImage(img, 0, 0);
   // optional crop [x0, y0, x1, y1] as fractions, to give the subject more tiles in smaller versions
@@ -418,7 +418,7 @@ function sheet(list, file, T = 6) {
   fs.writeFileSync(file, c.toBuffer('image/png'));
 }
 
-module.exports = { convertPixel, lab, d2, hex, sheet };
+module.exports = { convert, convertPixel, lab, d2, hex, sheet };
 if (require.main === module) (async () => {
   const listFile = process.argv.includes('--list') ? process.argv[process.argv.indexOf('--list') + 1] : path.join(__dirname, 'images.json');
   const defs = JSON.parse(fs.readFileSync(listFile, 'utf8'));

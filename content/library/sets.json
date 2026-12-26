@@ -1,0 +1,11 @@
+[
+  { "set": "Birds", "tier": 2, "grid": 64, "candidates": 20, "per": 30, "queries": [ { "museum": "aic", "q": "bird flowers woodblock print" }, { "museum": "cma", "q": "bird japanese print" } ] },
+  { "set": "Flowers", "tier": 2, "grid": 64, "candidates": 20, "per": 30, "queries": [ { "museum": "aic", "q": "flowers woodblock print" }, { "museum": "cma", "q": "flowers vase" } ] },
+  { "set": "Under the sea", "tier": 2, "grid": 64, "candidates": 16, "per": 30, "queries": [ { "museum": "aic", "q": "fish woodblock print" }, { "museum": "cma", "q": "fish print" } ] },
+  { "set": "Butterflies and bugs", "tier": 2, "grid": 64, "candidates": 16, "per": 30, "queries": [ { "museum": "aic", "q": "butterfly insects" }, { "museum": "cma", "q": "insects" } ] },
+  { "set": "Cats", "tier": 2, "grid": 64, "candidates": 12, "per": 30, "queries": [ { "museum": "aic", "q": "cat woodblock print" }, { "museum": "cma", "q": "cat print" } ] },
+  { "set": "Fruit bowl", "tier": 2, "grid": 64, "candidates": 12, "per": 30, "queries": [ { "museum": "met", "q": "fruit still life" }, { "museum": "aic", "q": "fruit still life" } ] },
+  { "set": "Mountains and rivers", "tier": 3, "grid": 96, "candidates": 16, "per": 30, "queries": [ { "museum": "aic", "q": "Hiroshige landscape" }, { "museum": "cma", "q": "Hokusai landscape" } ] },
+  { "set": "Boats and harbours", "tier": 3, "grid": 96, "candidates": 12, "per": 30, "queries": [ { "museum": "aic", "q": "boats harbor" }, { "museum": "cma", "q": "sailboats" } ] },
+  { "set": "Snow days", "tier": 3, "grid": 96, "candidates": 12, "per": 30, "queries": [ { "museum": "aic", "q": "snow woodblock print" }, { "museum": "cma", "q": "snow landscape print" } ] }
+]
