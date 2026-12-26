@@ -426,9 +426,13 @@ function compUI() {
   if (!id) { c.classList.remove('on'); c.style.display = 'none'; return; }
   c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
 }
+// it perches in the middle of the screen if that's clear of the buttons either side, else in the middle of the gap
+// between them, and stays hidden when the gap is too narrow (a long percentage and four-digit Moondust on a small phone)
 function compPerch() {
-  const r = $('back').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  return { x: VW / 2 - 18, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
+  const r = $('back').getBoundingClientRect(), j = $('jar2').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  const left = r.right - sr.left + 6, right = j.left - sr.left - 6, w = 36;
+  const x = right - left < w ? 0 : clamp(VW / 2 - w / 2, left, right - w);
+  return { x, y: r.top - sr.top + (r.height - 30) / 2, ok: right - left >= w };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -514,6 +518,8 @@ function renderPictures(p, prog) {
     cont.querySelector('.daily .th').appendChild(thumb(dp, dg.done || !dg.order.length ? allCells(dp) : dg.order));
   }
   if (p) cont.insertAdjacentHTML('beforeend', eventsHTML(p.id));
+  // once, after Fills changed: say what came back
+  if (p) { const back = eco.takeFillRefund(p.id); if (back) toast(`Fills are now ${ER.fillFree} free a day, then ${ER.fill} Moondust each. ${back} Moondust back for your extra Fills`, 4200); }
   const gal = $('gal'); gal.innerHTML = '';
   SECTIONS.forEach((sec) => {
     const pics = PICS.filter((x) => x.tier === sec.tier);
@@ -607,11 +613,12 @@ function openPicture(id, fresh) {
   G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
   G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.own = 0; G.mothHit = false;
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
+  // a photo picture also keeps a white wash layer: white over each unpainted square, drawn once the numbers show
+  G.wash = null; if (pic.user) { G.wash = document.createElement('canvas'); G.wash.width = pic.w; G.wash.height = pic.h; G.wctx = G.wash.getContext('2d'); }
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
   G.msg = null; $('play').classList.remove('finished'); $('play').setAttribute('aria-label', pic.name);
   buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); fillUI(); closePower();
-  $('saved').style.opacity = 0;
   if (G.done) { showFinish(false); return; }
   show('play');
   resize();
@@ -631,11 +638,17 @@ function rebuildArt() {
     img.data.set([v[0], v[1], v[2], 255], i * 4);
   }
   actx.putImageData(img, 0, 0);
+  if (G.wctx) {
+    const wi = G.wctx.createImageData(pic.w, pic.h);
+    for (let i = 0; i < pic.cells.length; i++) if (pic.cells[i] >= 0 && !G.filled[i]) wi.data.set([255, 255, 255, 219], i * 4);
+    G.wctx.putImageData(wi, 0, 0);
+  }
 }
 function paintArtCell(i, filled) {
   const { pic, actx } = G; if (!actx) return;
   actx.fillStyle = filled ? pic.colors[pic.cells[i]] : G.greys[pic.cells[i]];
   actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
+  if (G.wctx) { const x = i % pic.w, y = (i / pic.w) | 0; if (filled) G.wctx.clearRect(x, y, 1, 1); else { G.wctx.fillStyle = 'rgba(255,255,255,.86)'; G.wctx.fillRect(x, y, 1, 1); } }
 }
 
 // ============================================================ colour bar, label and buttons
@@ -701,41 +714,38 @@ function tipUI(ms) {
 let strokeN = 0;
 // Fill: one tap paints a whole patch. On unless turned off, and remembered.
 const fillOn = () => settings.fill !== false;
-// Fill uses Fills: the badge shows how many are left, or the Moondust price of 25 more once they run out
+// Fill uses free Fills, then 1 Moondust a tap: the badge shows free Fills left, or the price once they run out
 function fillUI() {
   const b = $('bucket'), n = $('filln'), id = pid(), left = id ? eco.fillsLeft(id) : null;
   b.setAttribute('aria-pressed', fillOn());
   if (!n) return;
   if (left == null) { n.textContent = ''; b.setAttribute('aria-label', 'Fill: one tap paints a whole patch'); return; }
   n.className = 'cnt' + (left ? '' : ' cost');
-  n.innerHTML = left ? String(left) : `${ICON('dust')}${ER.fillPackDust}`;
-  b.setAttribute('aria-label', left ? `Fill: one tap paints a whole patch. ${left} Fills left` : `Fill: out of Fills. ${ER.fillPack} more for ${ER.fillPackDust} Moondust`);
+  n.innerHTML = left ? String(left) : `${ICON('dust')}${ER.fill}`;
+  b.setAttribute('aria-label', left ? `Fill: one tap paints a whole patch. ${left} free Fills left` : `Fill: one tap paints a whole patch for ${ER.fill} Moondust`);
 }
 $('bucket').addEventListener('click', () => {
   const id = pid();
-  // turning Fill on with none left opens the power-ups, where 25 more is a priced row: nothing is spent from this button
-  if (!fillOn() && id && eco.fillsLeft(id) <= 0) { openPower(); return; }
-  settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400);
-  if (!fillOn() && !settings.toldHold) { settings.toldHold = true; saveSettings(); toast('Fill off. Tap paints one square, or hold one, then drag', 3200); }
-});
-function buyFills() {
-  const id = pid(); if (!id) return;
-  const r = eco.buyFills(id);
-  if (!r.ok) {
-    toast(`${ER.fillFree} more Fills come tomorrow. Hold a square, then drag to paint for now`, 3200);
-    const b = $('bucket'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+  // with no free Fills and no Moondust, Fill stays off and says how to get more; otherwise turning it on is the
+  // person's agreement to spend 1 Moondust a patch once the free ones are gone
+  if (!fillOn() && id && eco.fillCost(id).short) {
+    toast(`Fill costs ${ER.fill} Moondust now. ${ER.fillFree} free Fills come tomorrow; tap or hold and drag to paint`, 3400);
+    const bb = $('bucket'); bb.classList.remove('wiggle'); void bb.offsetWidth; bb.classList.add('wiggle');
     return;
   }
-  earnFx(-ER.fillPackDust); jarUI(); settings.fill = true; saveSettings(); fillUI(); toast(`${ER.fillPack} more Fills`);
-}
-// a Fill tap paints the whole patch and uses a Fill; a patch of one square needs none.
-// With none left, Fill turns itself off and the tap paints the one square, so the picture never stops.
+  settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400);
+  if (fillOn() && id && eco.fillsLeft(id) <= 0 && !settings.toldFillCost) { settings.toldFillCost = true; saveSettings(); toast(`Each Fill costs ${ER.fill} Moondust until tomorrow's free ones`, 3000); }
+  if (!fillOn() && !settings.toldHold) { settings.toldHold = true; saveSettings(); toast('Fill off. Tap paints one square, or hold one, then drag', 3200); }
+});
+// a Fill tap paints the whole patch and uses a free Fill, or 1 Moondust; a patch of one square needs neither.
+// With neither, Fill turns itself off and the tap paints the one square, so the picture never stops.
 function fillTap(i) {
   const id = pid();
   if (patchOf(i).length < 2 || !id) return floodFrom(i);
-  if (eco.useFill(id)) { const n = floodFrom(i); fillUI(); return n; }
+  const r = eco.useFill(id);
+  if (r.ok) { if (r.via === 'dust') { earnFx(-r.dust); jarUI(); } const n = floodFrom(i); fillUI(); return n; }
   settings.fill = false; saveSettings(); fillUI();
-  toast('Out of Fills. Tap Fill to get more, or hold a square, then drag', 3200);
+  toast('Out of Moondust for Fill. Tap or hold and drag to paint', 3200);
   return fillCell(i) ? 1 : 0;
 }
 fillUI();
@@ -838,9 +848,8 @@ function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!G || !player()) return;
   const ok = saveProgress(G.pic, G.order, G.done, helpedList());
+  // saving is silent; only a failed save says something (a toast, away from the top bar)
   if (!ok) storageFull();
-  const s = $('saved');
-  if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
 }
 
 // ============================================================ view
@@ -959,7 +968,6 @@ function powerUI() {
   const price = (n) => `<em>${ICON('dust')}${n}</em>`;
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
-    ${id ? row('fills', 'bucket', `${ER.fillPack} Fills`, `You have ${eco.fillsLeft(id)}`, price(ER.fillPackDust), w.dust < ER.fillPackDust) : ''}
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
     ${row('brush', 'brush', 'Brush', `Swipe any colours, up to ${ER.brushMax}`, price(ER.brush), w.dust < ER.brush)}
     ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
@@ -978,7 +986,7 @@ $('pveil').addEventListener('pointerdown', (e) => { e.preventDefault(); closePow
 $('power').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pw]'); if (!b) return;
   const what = b.dataset.pw; closePower();
-  if (what === 'fills') buyFills(); else if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
+  if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
 });
 // Find: a tap finds, holding it opens the power-ups. How long the finger was down decides, not which
 // timer ran first, so a busy moment can't turn a quick tap into a hold.
@@ -1145,21 +1153,24 @@ function draw() {
   ctx.fillRect(0, 0, VW, VH);
   const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
   const pw = W * s, ph = H * s;
-  // white mat round the picture
-  const mat = clamp(s * 1.2, 4, 10);
-  ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-  ctx.fillStyle = '#ffffff'; roundRect(ox - mat, oy - mat, pw + mat * 2, ph + mat * 2, 12); ctx.fill(); ctx.restore();
+  // white mat round the picture. Zoomed in, the picture is far bigger than the screen, and a blurred shadow on a
+  // rectangle thousands of pixels across is slow to draw, so the mat is cut to the screen (plus a margin that
+  // hides the cut edges); when the picture covers the whole screen the mat can't be seen and isn't drawn.
+  const mat = clamp(s * 1.2, 4, 10), M = 60;
+  if (ox - mat > 0 || oy - mat > 0 || ox + pw + mat < VW || oy + ph + mat < VH) {
+    const l = Math.max(ox - mat, -M), t0 = Math.max(oy - mat, -M), r = Math.min(ox + pw + mat, VW + M), b = Math.min(oy + ph + mat, VH + M);
+    ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#ffffff'; roundRect(l, t0, r - l, b - t0, 12); ctx.fill(); ctx.restore();
+  }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(G.art, ox, oy, pw, ph);
   // visible range
   const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
   const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
+  // only the squares on screen are drawn from the picture (and its white wash, for a photo picture at the numbers)
+  const art = (src) => { if (x1 > x0 && y1 > y0) ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, ox + x0 * s, oy + y0 * s, (x1 - x0) * s, (y1 - y0) * s); };
+  art(G.art);
   // a photo picture zoomed in to its numbers: unpainted squares wash to white so dark greys don't hide the numbers
-  if (pic.user && G.left > 0 && s >= numScale() && G.gridA > 0) {
-    ctx.globalAlpha = 0.86 * G.gridA; ctx.fillStyle = '#ffffff';
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.fillRect(ox + x * s, oy + y * s, s, s); }
-    ctx.globalAlpha = 1;
-  }
+  if (G.wash && G.left > 0 && s >= numScale() && G.gridA > 0) { ctx.globalAlpha = G.gridA; art(G.wash); ctx.globalAlpha = 1; }
   // pop animation for freshly filled cells
   if (G.anims.length) {
     G.anims = G.anims.filter((a) => t - a.t < 220);
@@ -1643,7 +1654,7 @@ function shopSheet() {
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
       <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${weekGoalText(wk)}</div></div>
-      <div class="dcard"><small>Fills left</small><div class="big">${eco.fillsLeft(id)}<span>Fills</span></div><p>${ER.fillFree} more a day. Extra: ${ER.fillPack} for ${ER.fillPackDust} Moondust</p></div>
+      <div class="dcard"><small>Free Fills</small><div class="big">${eco.fillsLeft(id)}<span>left</span></div><p>${ER.fillFree} more a day. Then ${ER.fill} Moondust a Fill</p></div>
     </div>
     <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>
@@ -1655,7 +1666,7 @@ function shopSheet() {
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week, ${ER.week7Dust} more for all 7</li>
       <li>${ER.huntDust} for finding ${ER.huntGoal} hidden moths yourself in a week</li>
-      <li>${ER.fillFree} free Fills a day (saved up to ${ER.fillCap}), then ${ER.fillPack} for ${ER.fillPackDust}. Tapping single squares is always free</li>
+      <li>${ER.fillFree} free Fills a day (saved up to ${ER.fillCap}), then ${ER.fill} Moondust a Fill. Tapping single squares and hold and drag are always free</li>
       <li>${perDay} free Finds a day, then ${ER.find} each. Brush ${ER.brush}. Bomb ${ER.bomb}. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
     </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
@@ -1999,12 +2010,13 @@ function pwaInit() {
 // ============================================================ storage version and keeping data safe
 // progress lives in localStorage under tm:*; updates never clear it. When the shape of saved data changes,
 // a step is added here and runs once.
-const STORE_VERSION = 4;
+const STORE_VERSION = 5;
 function migrate() {
   const v = +store.get('tm:v') || 1;
   if (v < 2) { /* v2 added wallets (tm:w:*) and known pictures (tm:k:*); both start fresh, nothing to convert */ }
   if (v < 3) { /* v3 wallets gain a days-in-a-row streak, the day 7 reward and the moth hunt; TM_ECO's upgrade() adds them when each wallet is first opened */ }
   if (v < 4) { /* v4 wallets gain Fills (Fill now uses them); TM_ECO's upgrade() gives each wallet a full stack when first opened */ }
+  if (v < 5) { /* v5: 5 free Fills a day kept up to 10, then 1 Moondust a Fill; TM_ECO's upgrade() trims each v4 stack to 10 and gives the rest back as Moondust */ }
   if (v !== STORE_VERSION) store.set('tm:v', String(STORE_VERSION));
 }
 // ask the browser not to clear Tilemoth's data when space runs low (Safari honours this for Home Screen apps)

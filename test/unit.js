@@ -24,24 +24,31 @@ s = e.spendFind('a'); ok(s.ok && s.via === 'dust' && e.wallet('a').dust === d0 -
 // next day refill and carry-over cap
 W.next(); w = e.wallet('a'); ok(w.finds === 3, 'next day: 3 more Finds');
 W.next(); W.next(); W.next(); ok(e.wallet('a').finds === 9, 'unused Finds carry over up to 9');
-// Fills: a new player starts with a full stack of 120; each Fill tap uses one; 40 more a day, saved up to 120
+// Fills: a new player starts with 10; each Fill tap uses a free one, then 1 Moondust; 5 more a day, saved up to 10
 const WF = world(), ef = WF.eco;
-ok(ef.fillsLeft('f') === 120, 'new player: 120 Fills');
-for (let i = 0; i < 120; i++) ef.useFill('f');
-ok(ef.fillsLeft('f') === 0 && ef.useFill('f') === false, 'with no Fills left, a Fill tap is refused (the app paints one square instead)');
-let bf = ef.buyFills('f'); ok(!bf.ok && bf.short === 5, 'with no Moondust, 25 more Fills (5 Moondust) says how much is missing');
-ef.onTiles('f', 'p', 75 * 7);
-bf = ef.buyFills('f'); ok(bf.ok && ef.fillsLeft('f') === 25 && ef.wallet('f').dust === 2, '25 more Fills for 5 Moondust');
-WF.next(); ok(ef.fillsLeft('f') === 65, 'next day: 40 free Fills');
-WF.next(5); ok(ef.fillsLeft('f') === 120, 'days away top up, up to 120');
-for (let i = 0; i < 120; i++) ef.useFill('f');
-ef.onTiles('f', 'p2', 75 * 30); for (let i = 0; i < 6; i++) ef.buyFills('f');
-WF.next(); ok(ef.fillsLeft('f') === 150, 'a new day never takes away Fills you got with Moondust');
-// a v3 wallet (before Fills cost anything) gets a full stack
+ok(ef.fillsLeft('f') === 10, 'new player: 10 free Fills');
+for (let i = 0; i < 10; i++) ok(ef.useFill('f').via === 'free', 'free Fill ' + (i + 1));
+let uf = ef.useFill('f'); ok(!uf.ok && ef.fillCost('f').short, 'with no free Fills and no Moondust, a Fill tap is refused (the app paints one square instead)');
+ef.onTiles('f', 'p', 75 * 3); const fd = ef.wallet('f').dust;
+uf = ef.useFill('f'); ok(uf.ok && uf.via === 'dust' && ef.wallet('f').dust === fd - 1, 'then each Fill tap costs 1 Moondust');
+ok(ef.fillCost('f').via === 'dust' && ef.fillCost('f').dust === 1, 'and the price shows as 1 Moondust');
+WF.next(); ok(ef.fillsLeft('f') === 5, 'next day: 5 free Fills');
+WF.next(5); ok(ef.fillsLeft('f') === 10, 'days away top up, up to 10');
+// a v3 wallet (before Fills cost anything) gets a full stack of the new size
 const db12 = { v3: JSON.stringify({ v: 3, dust: 30, finds: 2, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: 2973, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 0 }, earned: 30, streak: { n: 2, dn: 20807 }, week7Paid: -1, hunt: { n: 2973, found: 1 }, huntPaid: -1 }) };
 const e12 = E.create({ load: (p) => (db12[p] ? JSON.parse(db12[p]) : null), save: (p, w) => (db12[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 const w12 = e12.wallet('v3');
-ok(w12.v === 4 && w12.fills === 120 && w12.dust === 30 && w12.finds === 2 && w12.hunt.found === 1, 'v3 wallet moves to v4 with 120 Fills, keeping Moondust, Finds and the moth hunt');
+ok(w12.v === 5 && w12.fills === 10 && w12.dust === 30 && w12.finds === 2 && w12.hunt.found === 1, 'v3 wallet moves to v5 with 10 Fills, keeping Moondust, Finds and the moth hunt');
+// a v4 wallet (40 free a day, up to 120, packs of 25 for 5) is trimmed to 10; the rest comes back as Moondust at the pack price
+const v4w = { v: 4, dust: 7, fills: 145, finds: 2, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: 2973, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 0 }, earned: 40, streak: { n: 2, dn: 20807 }, week7Paid: -1, hunt: { n: 2973, found: 0 }, huntPaid: -1 };
+const db13 = { v4: JSON.stringify(v4w) };
+const e13 = E.create({ load: (p) => (db13[p] ? JSON.parse(db13[p]) : null), save: (p, w) => (db13[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
+const w13 = e13.wallet('v4');
+ok(w13.v === 5 && w13.fills === 10 && w13.dust === 7 + 27, 'v4 wallet with 145 Fills keeps 10 and gets 27 Moondust back (135 Fills at 25 for 5, rounded up): ' + w13.dust);
+ok(e13.takeFillRefund('v4') === 27 && e13.takeFillRefund('v4') === 0, 'the refund is told once');
+const db14 = { v4: JSON.stringify({ ...v4w, fills: 6 }) };
+const e14 = E.create({ load: (p) => (db14[p] ? JSON.parse(db14[p]) : null), save: (p, w) => (db14[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
+ok(e14.wallet('v4').fills === 6 && e14.wallet('v4').dust === 7, 'a v4 wallet under the cap keeps its Fills and Moondust');
 // Wand price: 5 plus 1 per patch, 10 to 60
 ok(E.wandCost(1) === 10 && E.wandCost(12) === 17 && E.wandCost(300) === 60, 'Wand costs 5 + 1 per patch, between 10 and 60');
 // colours and finishing, paid only for the share painted without help
@@ -97,17 +104,17 @@ ok(e6.wallet('z').dust < start, `power-ups only: Moondust only goes down (${star
 const db7 = {}, eco7 = E.create({ load: (p) => (db7[p] ? JSON.parse(db7[p]) : null), save: (p, w) => (db7[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 db7.old = JSON.stringify({ v: 1, dust: 137, finds: 14, day: '2026-12-21', dn: 20808, charge: 12, charged: 1, pics: { x: { t: 500, c: [1], f: 1, m: 0 } }, moths: ['classic', 'rosy'], comp: 'rosy', cards: ['x'], tiles: {}, week: { n: 2972, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 0 }, earned: 300 });
 const w7 = eco7.wallet('old');
-ok(w7.v === 4 && w7.dust === 137 && w7.finds === 9 && !('charged' in w7) && w7.moths.length === 2 && w7.comp === 'rosy' && w7.cards.length === 1, 'old wallet: Moondust, moths and Mothbook kept; Finds trimmed to the new cap');
+ok(w7.v === 5 && w7.dust === 137 && w7.finds === 9 && !('charged' in w7) && w7.moths.length === 2 && w7.comp === 'rosy' && w7.cards.length === 1, 'old wallet: Moondust, moths and Mothbook kept; Finds trimmed to the new cap');
 const db8 = { old: JSON.stringify({ dust: 9, finds: 4, charge: 3, charged: 1, moths: ['classic'] }) };
 const e8 = E.create({ load: (pid) => (db8[pid] ? JSON.parse(db8[pid]) : null), save: (pid, w) => (db8[pid] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 const w8 = e8.wallet('old');
-ok(w8.v === 4 && !('charge' in w8) && w8.dust === 9, 'a saved wallet with no version is treated as v1 and moved to the new rules');
+ok(w8.v === 5 && !('charge' in w8) && w8.dust === 9, 'a saved wallet with no version is treated as v1 and moved to the new rules');
 ok(eco7.onPictureDone('old', 'x', 3, false).finish === 0, 'old wallet: a picture already paid stays paid');
 // v2 wallets (before streaks and the moth hunt) keep this week's days and reward, and start the new ones fresh
 const db11 = { v2: JSON.stringify({ v: 2, dust: 55, finds: 4, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: ['a', 'b'], tiles: {}, week: { n: 2973, days: ['2026-12-21'] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '2026-12-21', n: 1 }, earned: 90 }) };
 const e11 = E.create({ load: (p) => (db11[p] ? JSON.parse(db11[p]) : null), save: (p, w) => (db11[p] = JSON.stringify(w)), today: () => '2026-12-21', dayNum: () => 20808, plus: () => false, gentle: () => false });
 const w11 = e11.wallet('v2'), k11 = e11.week('v2');
-ok(w11.v === 4 && w11.dust === 55 && w11.finds === 4 && w11.cards.length === 2 && JSON.parse(db11.v2).v === 4, 'v2 wallet moves to v4 with its Moondust, Finds and Mothbook kept');
+ok(w11.v === 5 && w11.dust === 55 && w11.finds === 4 && w11.cards.length === 2 && JSON.parse(db11.v2).v === 5, 'v2 wallet moves to v5 with its Moondust, Finds and Mothbook kept');
 ok(k11.days.length === 1 && k11.streak === 0 && k11.moths === 0 && !k11.allPaid && !k11.huntPaid, 'v2 wallet keeps this week’s day; streak and moth hunt start fresh');
 // gentle hints and Plus
 const W4 = world({ gentle: true }); ok(W4.eco.wallet('g').finds === 15, 'gentle hints: 15 a day');

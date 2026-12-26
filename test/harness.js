@@ -24,6 +24,10 @@ function make(storage, W = 390, H = 844, page = html, setup = null) {
     win.HTMLCanvasElement.prototype.toDataURL = () => 'data:image/png;base64,AA==';
     win.Element.prototype.getBoundingClientRect = function () {
       if (this.id === 'stage' || this.id === 'cv') return { left: 0, top: 60, width: W, height: H - 60 - 170, right: W, bottom: H - 170 };
+      // the colouring top bar, laid out as on a phone: Back on the left, Moondust and Settings on the right
+      if (this.id === 'back') return { left: 12, top: 20, width: 100, height: 44, right: 112, bottom: 64 };
+      if (this.id === 'jar2') return { left: W - 64 - 90, top: 20, width: 90, height: 44, right: W - 64, bottom: 64 };
+      if (this.id === 'gear2') return { left: W - 56, top: 20, width: 44, height: 44, right: W - 12, bottom: 64 };
       return { left: 0, top: 0, width: 100, height: 40 };
     };
     win.Element.prototype.scrollIntoView = function () {};

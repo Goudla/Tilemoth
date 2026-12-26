@@ -160,6 +160,40 @@ test('a photo picture shows a clear greyscale zoomed out, and white squares with
   expect(Math.min(px[0], px[1], px[2])).toBeGreaterThan(200);
 });
 
+test('a 128 x 128 photo picture pans, paints and finds quickly', async ({ page }) => {
+  await fresh(page);
+  const id = await page.evaluate(() => {
+    const T = window.__tm, w = 128, h = 128, d = new Uint8ClampedArray(w * h * 4); let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < w * h; i++) { const n = (r() - 0.5) * 60; d.set([90 + n + (i % w), 120 + n, 60 + ((i / w) | 0), 255], i * 4); }
+    const p = T.makeFromPixels(d, w, h, 30, 'Big'); T.saveUserPic(p); return p.id;
+  });
+  await page.evaluate((x) => window.__tm.go(x), id); await expect(page.locator('#play')).toHaveClass(/on/);
+  // frame times while panning, measured as the gap between animation frames that each redraw the picture
+  const frames = (scale) => page.evaluate(async (sc) => {
+    const T = window.__tm, v = T.view;
+    if (sc) T.centreOn(64, 64, sc, false); else T.fitView();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const times = []; let last = performance.now();
+    for (let k = 0; k < 30; k++) { v.ox += k % 2 ? 3 : -3; T.clampView(); T.requestDraw(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); const t = performance.now(); times.push(t - last); last = t; }
+    times.sort((a, b) => a - b); return { median: Math.round(times[15]), worst: Math.round(times[29]) };
+  }, scale);
+  const whole = await frames(0), zoomed = await frames(30);
+  console.log('128 x 128 frame gaps in ms (CI software WebKit): whole', JSON.stringify(whole), 'zoomed', JSON.stringify(zoomed));
+  // the same measure on a built-in picture (the lighthouse, 60 x 76), for comparison
+  await page.evaluate(() => window.__tm.go('lighthouse-bay')); await page.waitForTimeout(600);
+  const lw = await frames(0), lz = await frames(30);
+  console.log('lighthouse frame gaps in ms: whole', JSON.stringify(lw), 'zoomed', JSON.stringify(lz));
+  await page.evaluate((x) => window.__tm.go(x), id); await page.waitForTimeout(600);
+  // Frame times on CI's shared, software-drawn runners swing from 25 to 200 ms between runs for the same picture,
+  // so they can't be compared closely without failing at random. The numbers go to the log for a person to read;
+  // the test fails only on a breakdown (a median frame over a second), which no runner noise reaches.
+  expect(whole.median).toBeLessThan(1000); expect(zoomed.median).toBeLessThan(1000);
+  expect(lw.median).toBeLessThan(1000); expect(lz.median).toBeLessThan(1000);
+  const t = await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel), t0 = performance.now(); T.fillCell(i); T.afterFill(); T.findNext(); return performance.now() - t0; });
+  console.log('paint a square and Find on 128 x 128, ms:', t.toFixed(1));
+  expect(t).toBeLessThan(500);
+});
+
 test('a photo becomes a picture, with one slider from Easy to Hard', async ({ page }) => {
   await fresh(page);
   await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
@@ -270,28 +304,43 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   expect(a.s).toBeCloseTo(b.s, 3);
 });
 
-test('Fill uses Fills: the badge counts down, and with none left a tap paints one square', async ({ page }) => {
+test('the colouring top bar never overlaps: no Saved label, and the moth keeps clear of the buttons', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
-  await expect(page.locator('#filln')).toHaveText('120');
+  expect(await page.locator('#saved').count()).toBe(0);
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 664 }); await page.waitForTimeout(300);
+    for (const [pct, dust] of [['0%', '0'], ['100%', '9,999']]) {
+      await page.evaluate(({ pct, dust }) => { document.getElementById('ppct').textContent = pct; document.querySelector('#jar2 span').textContent = dust; window.__tm.requestDraw(); }, { pct, dust });
+      await page.waitForTimeout(150);
+      const boxes = await page.evaluate(() => ['back', 'comp', 'jar2', 'gear2'].map((id) => { const e = document.getElementById(id), r = e.getBoundingClientRect(), on = id !== 'comp' || (e.classList.contains('on') && getComputedStyle(e).display !== 'none'); return { id, on, l: r.left, r: r.right, t: r.top, b: r.bottom }; }).filter((x) => x.on));
+      for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
+        const A = boxes[a], B = boxes[b], hit = A.l < B.r - 0.5 && B.l < A.r - 0.5 && A.t < B.b - 0.5 && B.t < A.b - 0.5;
+        expect(hit, `${A.id} and ${B.id} overlap at ${width}px with ${pct} and ${dust} Moondust`).toBe(false);
+      }
+    }
+  }
+});
+
+test('Fill: 10 free to start, then 1 Moondust a patch, and with no Moondust a tap paints one square', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await expect(page.locator('#filln')).toHaveText('10');
   await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 24, false); });
   let p = await cellXY(page, await target(page)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
-  await expect(page.locator('#filln')).toHaveText('119');
-  // none left: the next Fill tap paints one square, Fill turns off, and the badge shows the price of 25 more
-  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).fills = 0; });
-  const two = await page.evaluate(() => { const T = window.__tm, G = T.G, W = G.pic.w; const i = [...G.pic.cells].findIndex((k, j) => k >= 0 && !G.filled[j] && (j % W) + 1 < W && G.pic.cells[j + 1] === k && !G.filled[j + 1]); G.sel = G.pic.cells[i]; T.updateSwatches(false); T.centreOn(i % W, (i / W) | 0, 24, false); return i; });
-  const b = await state(page); p = await cellXY(page, two); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  await expect(page.locator('#filln')).toHaveText('9');
+  const pair = () => page.evaluate(() => { const T = window.__tm, G = T.G, W = G.pic.w; const i = [...G.pic.cells].findIndex((k, j) => k >= 0 && !G.filled[j] && (j % W) + 1 < W && G.pic.cells[j + 1] === k && !G.filled[j + 1]); G.sel = G.pic.cells[i]; T.updateSwatches(false); T.centreOn(i % W, (i / W) | 0, 24, false); return i; });
+  // no free Fills, 3 Moondust: a Fill tap paints the patch for 1
+  await page.evaluate(() => { const w = window.__tm.eco.wallet(localStorage.getItem('tm:cur')); w.fills = 0; w.dust = 3; });
+  let i = await pair(), b = await state(page); p = await cellXY(page, i); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled - b.filled).toBeGreaterThan(1);
+  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(2);
+  await expect(page.locator('#filln')).toHaveClass(/cost/);
+  // no Moondust either: the tap paints one square and Fill turns off; tapping Fill keeps it off
+  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust = 0; });
+  i = await pair(); b = await state(page); p = await cellXY(page, i); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
   expect((await state(page)).filled - b.filled).toBe(1);
   await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#filln')).toHaveClass(/cost/);
-  // tapping Fill now spends nothing: it opens the power-ups, and 25 more Fills is a priced row you choose
-  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust = 12; });
   await page.locator('#bucket').click();
-  await expect(page.locator('#power')).toHaveClass(/on/);
-  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(12);
-  await page.locator('[data-pw="fills"]').click();
-  await expect(page.locator('#filln')).toHaveText('25');
-  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(7);
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the press and hold ring is centred on the finger and bigger than a thumb, even at the screen edges', async ({ page }) => {
@@ -309,14 +358,20 @@ test('the press and hold ring is centred on the finger and bigger than a thumb, 
     expect(Math.abs(cue.x - (fx - cv.x))).toBeLessThan(1); expect(Math.abs(cue.y - (fy - cv.y))).toBeLessThan(1);
     expect(cue.r).toBeGreaterThanOrEqual(48);
   }
-  // how it looks under a thumb: the full ring with a thumb-sized blob (66px) over the touch point
+});
+
+test('how the hold ring looks under a thumb', async ({ page }) => {
+  // its own test, with nothing painted first, so no sparkle or fading ring from an earlier stroke can show
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const cv = await page.locator('#cv').boundingBox();
   await page.evaluate(({ x, y }) => {
     const T = window.__tm; T.G.hold = { x, y, t: performance.now() - 10000, show: true }; T.requestDraw();
-    const b = document.createElement('div'); b.id = 'thumb'; b.style.cssText = `position:fixed;left:${x + document.getElementById('cv').getBoundingClientRect().left - 33}px;top:${y + document.getElementById('cv').getBoundingClientRect().top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
+    const r = document.getElementById('cv').getBoundingClientRect(), b = document.createElement('div');
+    b.style.cssText = `position:fixed;left:${x + r.left - 33}px;top:${y + r.top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
     document.body.appendChild(b);
   }, { x: cv.width / 2, y: cv.height * 0.45 });
-  await page.waitForTimeout(300);
-  // only the ring and the thumb: the toast and the Saved label come and go with timing
+  await page.waitForTimeout(400);
   await expect(page).toHaveScreenshot('hold-ring.png', { clip: { x: cv.x + cv.width / 2 - 75, y: cv.y + cv.height * 0.45 - 75, width: 150, height: 150 } });
 });
 
@@ -441,6 +496,18 @@ test('progress is still there after a reload', async ({ page }) => {
   expect((await state(page)).filled).toBe(done);
 });
 
+test('a save from the 40-free-Fills days keeps 10 Fills and gets the rest back as Moondust, said once', async ({ page }) => {
+  const pid = 'oldp4';
+  await open(page, {
+    ...calm, 'tm:v': '4', 'tm:players': JSON.stringify([{ id: pid, name: 'Four', av: 'fox' }]), 'tm:cur': pid,
+    ['tm:w:' + pid]: JSON.stringify({ v: 4, dust: 7, fills: 120, finds: 3, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 50 }),
+  });
+  await expect(page.locator('#home')).toHaveClass(/on/);
+  const w = await wallet(page);
+  expect(w.v).toBe(5); expect(w.fills).toBe(10); expect(w.dust).toBe(7 + 22);
+  await expect(page.locator('#toast')).toContainText('22 Moondust back');
+});
+
 test('an old save opens with its Moondust and moths kept, Finds trimmed and a full stack of Fills', async ({ page }) => {
   const pid = 'oldp1';
   await open(page, {
@@ -449,7 +516,7 @@ test('an old save opens with its Moondust and moths kept, Finds trimmed and a fu
   });
   await expect(page.locator('#home')).toHaveClass(/on/);
   const w = await wallet(page);
-  expect(w.v).toBe(4); expect(w.fills).toBe(120); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
+  expect(w.v).toBe(5); expect(w.fills).toBe(10); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
   expect(w.finds).toBeLessThanOrEqual(9);
   expect(w.charge).toBeUndefined();
 });
