@@ -19,9 +19,9 @@ const TM_ECO = (() => {
     plusFinds: 10,
     find: 5, lantern: 10,
     // Fill, like the paint buckets in the app Doug pointed to: a tap that paints a whole patch uses one Fill.
-    // 40 free a day, saved up to 120; then 25 more for 5 Moondust. Tapping single squares is always free,
-    // and a Fill tap still counts as your own painting (you aim at every patch), so it earns as before.
-    fillFree: 40, fillCap: 120, fillPack: 25, fillPackDust: 5, plusFills: 40,
+    // 5 free a day, saved up to 10; then each Fill tap costs 1 Moondust. Tapping single squares and hold-and-drag
+    // painting are always free, and a Fill tap still counts as your own painting (you aim at every patch).
+    fillFree: 5, fillCap: 10, fill: 1, plusFills: 5,
     brush: 6, brushMax: 40,   // one swipe paints every colour under it, up to 40 squares
     bomb: 8, bombR: 4,        // paints every colour within 4 squares of where it lands
     wandBase: 5, wandMin: 10, wandMax: 60, // the Wand costs 5 plus 1 per separate patch it paints
@@ -39,7 +39,7 @@ const TM_ECO = (() => {
   const weekOf = (dayNum) => Math.floor((dayNum + 3) / 7); // weeks start on Monday
 
   function fresh() {
-    return { v: 4, dust: 0, fills: R.fillCap, finds: R.freeFinds, day: '', pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 0, streak: { n: 0, dn: -9 }, week7Paid: -1, hunt: { n: -1, found: 0 }, huntPaid: -1 };
+    return { v: 5, dust: 0, fills: R.fillCap, finds: R.freeFinds, day: '', pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 0, streak: { n: 0, dn: -9 }, week7Paid: -1, hunt: { n: -1, found: 0 }, huntPaid: -1 };
   }
 
   function create(io) {
@@ -57,11 +57,11 @@ const TM_ECO = (() => {
       return w;
     }
     function save(pid, w) { io.save(pid, w); }
-    const fillCapFor = () => R.fillCap + (io.plus() ? R.plusFills * 3 : 0);
+    const fillCapFor = () => R.fillCap + (io.plus() ? R.plusFills * 2 : 0);
     const capFor = (pid) => (io.gentle(pid) ? R.gentleCap : R.freeCap) + (io.plus() ? R.plusFinds : 0);
     // v1 wallets charged a Find every 25 squares; the charged one becomes a normal Find, and the stack fits the new cap
     function upgrade(pid, w) {
-      if ((w.v || 1) >= 4) return;
+      if ((w.v || 1) >= 5) return;
       if ((w.v || 1) < 2) {
         w.finds = Math.min(capFor(pid), Math.max(0, (w.finds || 0) + (w.charged ? 1 : 0)));
         delete w.charge; delete w.charged;
@@ -69,7 +69,11 @@ const TM_ECO = (() => {
       // v3 added the days-in-a-row streak, the day 7 reward and the moth hunt; fresh() gave their starting values
       // v4 made Fill use Fills: everyone already playing starts with a full stack
       if ((w.v || 1) < 4) w.fills = fillCapFor();
-      w.v = 4; save(pid, w);
+      // v5 made free Fills 5 a day, kept up to 10, then 1 Moondust a Fill. A v4 stack can't tell free Fills from
+      // ones bought at 25 for 5 Moondust, so everything above the new cap comes back as Moondust at that price
+      // (rounded up): nobody loses what they paid for.
+      if ((w.v || 1) === 4 && w.fills > fillCapFor()) { const back = Math.ceil(((w.fills - fillCapFor()) * 5) / 25); w.dust += back; w.fillRefund = back; w.fills = fillCapFor(); }
+      w.v = 5; save(pid, w);
     }
     // a new day tops up the free Finds; what's left over carries, up to a cap
     function refill(pid, w) {
@@ -81,7 +85,7 @@ const TM_ECO = (() => {
       const dn = io.dayNum(), gap = w.day ? Math.max(1, dn - (w.dn || dn - 1)) : 0;
       w.finds = w.day ? Math.min(cap, Math.max(w.finds, w.finds + add * gap)) : Math.max(w.finds, add);
       const fadd = R.fillFree + (plus ? R.plusFills : 0);
-      // the daily top-up stops at the cap, and never takes away Fills you bought
+      // the daily top-up stops at the cap
       w.fills = w.day ? Math.max(w.fills, Math.min(fillCapFor(), w.fills + fadd * gap)) : Math.max(w.fills, fadd);
       w.day = d; w.dn = dn;
       w.mothDay = { d, n: 0 };
@@ -160,15 +164,17 @@ const TM_ECO = (() => {
       save(pid, w);
       return { ok: true, ...c };
     }
-    // a Fill tap: uses a Fill if there is one; with none it says so, and the tap paints one square instead
-    function useFill(pid) { const w = wallet(pid); if (w.fills <= 0) return false; w.fills--; save(pid, w); return true; }
-    // 25 more Fills for 5 Moondust, only when you ask for them by tapping Fill
-    function buyFills(pid) {
+    // what the next Fill tap costs: a free Fill while there are some, then 1 Moondust
+    function fillCost(pid) { const w = wallet(pid); return w.fills > 0 ? { via: 'free', dust: 0 } : { via: 'dust', dust: R.fill, short: w.dust < R.fill }; }
+    // a Fill tap: a free Fill, else 1 Moondust (Fill being on is the agreement to spend); with neither it says so
+    function useFill(pid) {
       const w = wallet(pid);
-      if (w.dust < R.fillPackDust) return { ok: false, short: R.fillPackDust - w.dust };
-      w.dust -= R.fillPackDust; w.fills += R.fillPack; save(pid, w);
-      return { ok: true, fills: w.fills };
+      if (w.fills > 0) { w.fills--; save(pid, w); return { ok: true, via: 'free' }; }
+      if (w.dust < R.fill) return { ok: false };
+      w.dust -= R.fill; save(pid, w); return { ok: true, via: 'dust', dust: R.fill };
     }
+    // the Moondust v5 gave back for Fills above the new cap, said once
+    function takeFillRefund(pid) { const w = wallet(pid), n = w.fillRefund || 0; if (n) { delete w.fillRefund; save(pid, w); } return n; }
     function spend(pid, n) { const w = wallet(pid); if (w.dust < n) return false; w.dust -= n; save(pid, w); return true; }
     function buyMoth(pid, id) {
       const w = wallet(pid), m = MOTHS.find((x) => x.id === id);
@@ -190,7 +196,7 @@ const TM_ECO = (() => {
         moths: w.hunt.n === wk ? w.hunt.found : 0, huntPaid: w.huntPaid === wk,
       };
     }
-    return { wallet, boost, week, onTiles, onColourDone, onPictureDone, onMoth, findCost, spendFind, useFill, buyFills, spend, buyMoth, forget, availableFinds: (pid) => wallet(pid).finds, fillsLeft: (pid) => wallet(pid).fills };
+    return { wallet, boost, week, onTiles, onColourDone, onPictureDone, onMoth, findCost, spendFind, fillCost, useFill, takeFillRefund, spend, buyMoth, forget, availableFinds: (pid) => wallet(pid).finds, fillsLeft: (pid) => wallet(pid).fills };
   }
 
   // the hidden moth sits on one square of a mid-sized colour, the same square for everyone

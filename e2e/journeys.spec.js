@@ -270,28 +270,26 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   expect(a.s).toBeCloseTo(b.s, 3);
 });
 
-test('Fill uses Fills: the badge counts down, and with none left a tap paints one square', async ({ page }) => {
+test('Fill: 10 free to start, then 1 Moondust a patch, and with no Moondust a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
-  await expect(page.locator('#filln')).toHaveText('120');
+  await expect(page.locator('#filln')).toHaveText('10');
   await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 24, false); });
   let p = await cellXY(page, await target(page)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
-  await expect(page.locator('#filln')).toHaveText('119');
-  // none left: the next Fill tap paints one square, Fill turns off, and the badge shows the price of 25 more
-  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).fills = 0; });
-  const two = await page.evaluate(() => { const T = window.__tm, G = T.G, W = G.pic.w; const i = [...G.pic.cells].findIndex((k, j) => k >= 0 && !G.filled[j] && (j % W) + 1 < W && G.pic.cells[j + 1] === k && !G.filled[j + 1]); G.sel = G.pic.cells[i]; T.updateSwatches(false); T.centreOn(i % W, (i / W) | 0, 24, false); return i; });
-  const b = await state(page); p = await cellXY(page, two); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  await expect(page.locator('#filln')).toHaveText('9');
+  const pair = () => page.evaluate(() => { const T = window.__tm, G = T.G, W = G.pic.w; const i = [...G.pic.cells].findIndex((k, j) => k >= 0 && !G.filled[j] && (j % W) + 1 < W && G.pic.cells[j + 1] === k && !G.filled[j + 1]); G.sel = G.pic.cells[i]; T.updateSwatches(false); T.centreOn(i % W, (i / W) | 0, 24, false); return i; });
+  // no free Fills, 3 Moondust: a Fill tap paints the patch for 1
+  await page.evaluate(() => { const w = window.__tm.eco.wallet(localStorage.getItem('tm:cur')); w.fills = 0; w.dust = 3; });
+  let i = await pair(), b = await state(page); p = await cellXY(page, i); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled - b.filled).toBeGreaterThan(1);
+  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(2);
+  await expect(page.locator('#filln')).toHaveClass(/cost/);
+  // no Moondust either: the tap paints one square and Fill turns off; tapping Fill keeps it off
+  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust = 0; });
+  i = await pair(); b = await state(page); p = await cellXY(page, i); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
   expect((await state(page)).filled - b.filled).toBe(1);
   await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('#filln')).toHaveClass(/cost/);
-  // tapping Fill now spends nothing: it opens the power-ups, and 25 more Fills is a priced row you choose
-  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust = 12; });
   await page.locator('#bucket').click();
-  await expect(page.locator('#power')).toHaveClass(/on/);
-  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(12);
-  await page.locator('[data-pw="fills"]').click();
-  await expect(page.locator('#filln')).toHaveText('25');
-  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'true');
-  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(7);
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
 });
 
 test('the press and hold ring is centred on the finger and bigger than a thumb, even at the screen edges', async ({ page }) => {
@@ -309,14 +307,20 @@ test('the press and hold ring is centred on the finger and bigger than a thumb, 
     expect(Math.abs(cue.x - (fx - cv.x))).toBeLessThan(1); expect(Math.abs(cue.y - (fy - cv.y))).toBeLessThan(1);
     expect(cue.r).toBeGreaterThanOrEqual(48);
   }
-  // how it looks under a thumb: the full ring with a thumb-sized blob (66px) over the touch point
+});
+
+test('how the hold ring looks under a thumb', async ({ page }) => {
+  // its own test, with nothing painted first, so no sparkle or fading ring from an earlier stroke can show
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const cv = await page.locator('#cv').boundingBox();
   await page.evaluate(({ x, y }) => {
     const T = window.__tm; T.G.hold = { x, y, t: performance.now() - 10000, show: true }; T.requestDraw();
-    const b = document.createElement('div'); b.id = 'thumb'; b.style.cssText = `position:fixed;left:${x + document.getElementById('cv').getBoundingClientRect().left - 33}px;top:${y + document.getElementById('cv').getBoundingClientRect().top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
+    const r = document.getElementById('cv').getBoundingClientRect(), b = document.createElement('div');
+    b.style.cssText = `position:fixed;left:${x + r.left - 33}px;top:${y + r.top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
     document.body.appendChild(b);
   }, { x: cv.width / 2, y: cv.height * 0.45 });
-  await page.waitForTimeout(300);
-  // only the ring and the thumb: the toast and the Saved label come and go with timing
+  await page.waitForTimeout(400);
   await expect(page).toHaveScreenshot('hold-ring.png', { clip: { x: cv.x + cv.width / 2 - 75, y: cv.y + cv.height * 0.45 - 75, width: 150, height: 150 } });
 });
 
@@ -441,6 +445,18 @@ test('progress is still there after a reload', async ({ page }) => {
   expect((await state(page)).filled).toBe(done);
 });
 
+test('a save from the 40-free-Fills days keeps 10 Fills and gets the rest back as Moondust, said once', async ({ page }) => {
+  const pid = 'oldp4';
+  await open(page, {
+    ...calm, 'tm:v': '4', 'tm:players': JSON.stringify([{ id: pid, name: 'Four', av: 'fox' }]), 'tm:cur': pid,
+    ['tm:w:' + pid]: JSON.stringify({ v: 4, dust: 7, fills: 120, finds: 3, day: '2026-12-21', dn: 20808, pics: {}, moths: ['classic'], comp: 'classic', cards: [], tiles: {}, week: { n: -1, days: [] }, weekPaid: -1, dailyPaid: '', mothDay: { d: '', n: 0 }, earned: 50 }),
+  });
+  await expect(page.locator('#home')).toHaveClass(/on/);
+  const w = await wallet(page);
+  expect(w.v).toBe(5); expect(w.fills).toBe(10); expect(w.dust).toBe(7 + 22);
+  await expect(page.locator('#toast')).toContainText('22 Moondust back');
+});
+
 test('an old save opens with its Moondust and moths kept, Finds trimmed and a full stack of Fills', async ({ page }) => {
   const pid = 'oldp1';
   await open(page, {
@@ -449,7 +465,7 @@ test('an old save opens with its Moondust and moths kept, Finds trimmed and a fu
   });
   await expect(page.locator('#home')).toHaveClass(/on/);
   const w = await wallet(page);
-  expect(w.v).toBe(4); expect(w.fills).toBe(120); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
+  expect(w.v).toBe(5); expect(w.fills).toBe(10); expect(w.dust).toBe(40); expect(w.moths).toEqual(['classic', 'atlas']); expect(w.cards).toEqual(['lift-off']);
   expect(w.finds).toBeLessThanOrEqual(9);
   expect(w.charge).toBeUndefined();
 });
