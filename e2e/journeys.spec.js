@@ -121,7 +121,7 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
   });
 }
 
-test('a wide (16:9) photo picture moves down towards the middle, clear of the tools', async ({ page }) => {
+test('@ipad a wide (16:9) photo picture moves down towards the middle, clear of the tools', async ({ page }) => {
   await fresh(page);
   await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(128 * 72 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); const p = T.makeFromPixels(d, 128, 72, 12, 'Photo 1'); T.saveUserPic(p); T.go(p.id); });
   await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(300);
