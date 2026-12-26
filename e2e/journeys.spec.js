@@ -179,6 +179,10 @@ test('a 128 x 128 photo picture pans, paints and finds quickly', async ({ page }
   }, scale);
   const whole = await frames(0), zoomed = await frames(30);
   console.log('128 x 128 frame gaps in ms (CI software WebKit): whole', JSON.stringify(whole), 'zoomed', JSON.stringify(zoomed));
+  // the same measure on a built-in picture (the lighthouse, 60 x 76), for comparison
+  await page.evaluate(() => window.__tm.go('lighthouse-bay')); await page.waitForTimeout(600);
+  console.log('lighthouse frame gaps in ms: whole', JSON.stringify(await frames(0)), 'zoomed', JSON.stringify(await frames(30)));
+  await page.evaluate((x) => window.__tm.go(x), id); await page.waitForTimeout(600);
   // a sanity bar for CI's software WebKit; phones draw on the GPU
   expect(whole.median).toBeLessThan(100); expect(zoomed.median).toBeLessThan(100);
   const t = await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel), t0 = performance.now(); T.fillCell(i); T.afterFill(); T.findNext(); return performance.now() - t0; });
