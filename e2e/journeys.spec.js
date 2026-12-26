@@ -307,14 +307,20 @@ test('the press and hold ring is centred on the finger and bigger than a thumb, 
     expect(Math.abs(cue.x - (fx - cv.x))).toBeLessThan(1); expect(Math.abs(cue.y - (fy - cv.y))).toBeLessThan(1);
     expect(cue.r).toBeGreaterThanOrEqual(48);
   }
-  // how it looks under a thumb: the full ring with a thumb-sized blob (66px) over the touch point
+});
+
+test('how the hold ring looks under a thumb', async ({ page }) => {
+  // its own test, with nothing painted first, so no sparkle or fading ring from an earlier stroke can show
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const cv = await page.locator('#cv').boundingBox();
   await page.evaluate(({ x, y }) => {
     const T = window.__tm; T.G.hold = { x, y, t: performance.now() - 10000, show: true }; T.requestDraw();
-    const b = document.createElement('div'); b.id = 'thumb'; b.style.cssText = `position:fixed;left:${x + document.getElementById('cv').getBoundingClientRect().left - 33}px;top:${y + document.getElementById('cv').getBoundingClientRect().top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
+    const r = document.getElementById('cv').getBoundingClientRect(), b = document.createElement('div');
+    b.style.cssText = `position:fixed;left:${x + r.left - 33}px;top:${y + r.top - 33}px;width:66px;height:66px;border-radius:50%;background:rgba(214,170,140,.92);pointer-events:none;z-index:99`;
     document.body.appendChild(b);
   }, { x: cv.width / 2, y: cv.height * 0.45 });
-  await page.waitForTimeout(300);
-  // only the ring and the thumb: the toast and the Saved label come and go with timing
+  await page.waitForTimeout(400);
   await expect(page).toHaveScreenshot('hold-ring.png', { clip: { x: cv.x + cv.width / 2 - 75, y: cv.y + cv.height * 0.45 - 75, width: 150, height: 150 } });
 });
 
