@@ -218,6 +218,11 @@ async function start(storage, W, H) {
   ok(!doc.getElementById('power').classList.contains('on'), 'tapping outside closes Power-ups');
   ok(!errors.length, 'no errors (colouring screen): ' + errors.join(' | '));
 
+  // ---- the Fill on tip shows for the first three pictures opened, then no more
+  ({ win, doc, errors } = await start());
+  { const shown = [];
+    for (const id of ['lift-off', 'puff', 'snow-day', 'cool-cactus']) { win.__tm.go(id); await wait(40); shown.push(doc.getElementById('tip').classList.contains('on')); win.__tm.go(''); await wait(20); }
+    ok(shown.join() === 'true,true,true,false', 'the Fill on tip shows on the first three pictures only: ' + shown.join()); }
   // ---- storage version and errors
   ({ win, doc, errors } = await start());
   ok(win.localStorage.getItem('tm:v') === '4', 'storage version recorded');

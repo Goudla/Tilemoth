@@ -611,9 +611,10 @@ function openPicture(id, fresh) {
   show('play');
   resize();
   openView();
-  // first time: say how colouring works; every time: show what the two buttons are
+  // first time: say how colouring works; the first three pictures: say whether Fill is on (it sits beside the picture, so not every time)
   if (!settings.seenColour) { settings.seenColour = true; saveSettings(); toast(`Tap every ${G.sel + 1} to paint it`, 3200); }
-  if (!G.coached) { G.coached = true; tipUI(2600); }
+  $('tip').classList.remove('on');
+  if (!G.coached && (settings.fillTips || 0) < 3) { G.coached = true; settings.fillTips = (settings.fillTips || 0) + 1; saveSettings(); tipUI(2600); }
 }
 function rebuildArt() {
   const { pic, actx } = G; if (!actx) return;
