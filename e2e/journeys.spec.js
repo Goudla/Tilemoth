@@ -703,6 +703,27 @@ test.describe('screens look as expected', () => {
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('colouring-zoomed.png');
   });
+  test('a photo picture of a dark dog on grass, whole and zoomed into its fur', async ({ page }) => {
+    await fresh(page);
+    // made-up dark fur with fine noise on noisy grass: the fur is one number, not a speckle of blacks
+    const fur = await page.evaluate(() => {
+      const T = window.__tm, W = 128, d = new Uint8ClampedArray(W * W * 4); let s = 11; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+      const inFur = (x, y) => ((x - W * 0.5) / (W * 0.3)) ** 2 + ((y - W * 0.6) / (W * 0.25)) ** 2 < 1;
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const n = (r() - 0.5) * 60, f = (r() - 0.5) * 10;
+        const c = inFur(x, y) ? [34 + f, 30 + f, 28 + f] : [80 + n * 0.8, 130 + n, 55 + n * 0.5];
+        d.set([...c.map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * W + x) * 4); }
+      const p = T.makeFromPixels(d, W, W, 30, 'Photo 1'); T.saveUserPic(p); T.go(p.id);
+      const k = new Set(); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (inFur(x, y)) k.add(p.cells[y * W + x]);
+      return k.size;
+    });
+    expect(fur).toBe(1);
+    await expect(page.locator('#play')).toHaveClass(/on/);
+    await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-dog-whole.png');
+    await page.evaluate(() => { const T = window.__tm; T.G.sel = T.G.pic.cells[77 * 128 + 64]; T.updateSwatches(true); T.centreOn(64, 77, 30, false); });
+    await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-dog-zoomed.png');
+  });
   test('finished screen and gallery', async ({ page }) => {
     await fresh(page); await openPic(page, 'lift-off');
     await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });

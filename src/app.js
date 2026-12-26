@@ -568,6 +568,12 @@ function renderGallery(p, prog, finished) {
 }
 // photo pictures this device keeps for each player; at the limit we say so, and never drop one quietly
 const MAX_PHOTOS = 24;
+// two colours closer than this (in OKLab, where about 0.02 is the smallest step most eyes can see) become one
+const SAME_COLOUR = 0.02;
+// near black, on a phone screen, colours that far apart still look the same
+const DARK = 0.35, SAME_DARK = 0.03;
+// a lone square in a detailed photo picture this close to the squares around it takes their colour
+const NEAR_COLOUR = 0.05;
 const userList = () => { try { return JSON.parse(store.get(ukey()) || '[]') || []; } catch (err) { return []; } };
 function photosFullSheet() {
   openSheet(`<p class="mk-sub">You’ve kept ${MAX_PHOTOS} photo pictures, which is as many as this device holds for each player.</p>
@@ -1834,15 +1840,36 @@ function makeFromPixels(data, w, h, k, name, id) {
     for (let j = 0; j < C.length; j++) if (sum[j][3]) C[j] = [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]];
     if (moved < live.length * 0.002) break;
   }
-  // a small picture tidies lone squares; a detailed one keeps them, because that's the fur and the grass
-  if (Math.max(w, h) <= 48) for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  // colours that look the same get one number: noisy fur or grass otherwise splits into many near-identical
+  // blacks or greens, and the picture turns into a speckle of numbers that all paint the same colour
+  {
+    const cnt = C.map(() => 0); for (const i of live) cnt[asg[i]]++;
+    const into = C.map((_, j) => j), top = (j) => { while (into[j] !== j) j = into[j]; return j; };
+    for (;;) {
+      let bi = -1, bj = -1, bd = 1;
+      for (let a = 0; a < C.length; a++) if (cnt[a]) for (let b = a + 1; b < C.length; b++) if (cnt[b]) {
+        const x = C[a][0] - C[b][0], y = C[a][1] - C[b][1], z = C[a][2] - C[b][2], lim = (C[a][0] + C[b][0]) / 2 < DARK ? SAME_DARK : SAME_COLOUR;
+        const d = (x * x + y * y + z * z) / (lim * lim); // below 1: they look the same
+        if (d < bd) { bd = d; bi = a; bj = b; }
+      }
+      if (bi < 0) break;
+      const t = cnt[bi] + cnt[bj];
+      C[bi] = C[bi].map((v, q) => (v * cnt[bi] + C[bj][q] * cnt[bj]) / t);
+      cnt[bi] = t; cnt[bj] = 0; into[bj] = bi;
+    }
+    for (const i of live) asg[i] = top(asg[i]);
+  }
+  // a small picture tidies every lone square; a detailed one keeps those that stand out, because that's the
+  // fur and the grass, and tidies those that are nearly their neighbours' colour, which only look like speckle
+  const small = Math.max(w, h) <= 48, near = (a, b) => { const x = C[a][0] - C[b][0], y = C[a][1] - C[b][1], z = C[a][2] - C[b][2]; return x * x + y * y + z * z < NEAR_COLOUR * NEAR_COLOUR; };
+  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (asg[i] < 0) continue;
     const cnt = {}; let same = false;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x + dx, ny = y + dy; if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
       const v = asg[ny * w + nx]; if (v === asg[i]) same = true; else if (v >= 0) cnt[v] = (cnt[v] || 0) + 1;
     }
-    if (!same) { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (top !== undefined) asg[i] = +top; }
+    if (!same) { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (top !== undefined && (small || near(asg[i], +top))) asg[i] = +top; }
   }
   const used = C.map(() => 0); for (let i = 0; i < n; i++) if (asg[i] >= 0) used[asg[i]]++;
   const order = C.map((_, j) => j).filter((j) => used[j] > 0).sort((a, b) => used[b] - used[a]);
