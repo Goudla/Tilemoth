@@ -121,6 +121,17 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
   });
 }
 
+test('a wide (16:9) photo picture moves down towards the middle, clear of the tools', async ({ page }) => {
+  await fresh(page);
+  await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(128 * 72 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); const p = T.makeFromPixels(d, 128, 72, 12, 'Photo 1'); T.saveUserPic(p); T.go(p.id); });
+  await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const T = window.__tm, A = T.AREA(), v = T.view, P = T.G.pic, cv = document.getElementById('cv').getBoundingClientRect(); return { top: v.oy - A.y, bottom: A.y + A.h - (v.oy + P.h * v.s), picBottom: cv.top + v.oy + P.h * v.s }; });
+  // it used to sit at the top with the gap all underneath; now it sits in the middle, or as low as the tools allow
+  const toolTop = Math.min((await page.locator('#bucket').boundingBox()).y, (await page.locator('#find').boundingBox()).y);
+  expect(r.picBottom).toBeLessThanOrEqual(toolTop);
+  expect(Math.abs(r.top - r.bottom) < 4 || r.picBottom >= toolTop - 30).toBe(true);
+  expect(r.top).toBeGreaterThan(r.bottom - 60);
+});
 test('a new photo starts square at full detail, and gets a name no other photo picture has', async ({ page }) => {
   await fresh(page);
   // two photo pictures already kept, after one was deleted: Photo 1 and Photo 3
@@ -723,6 +734,12 @@ test.describe('screens look as expected', () => {
     await page.evaluate(() => { const T = window.__tm; T.G.sel = T.G.pic.cells[77 * 128 + 64]; T.updateSwatches(true); T.centreOn(64, 77, 30, false); });
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('photo-dog-zoomed.png');
+  });
+  test('a wide photo picture, whole', async ({ page }) => {
+    await fresh(page);
+    await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(128 * 72 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); const p = T.makeFromPixels(d, 128, 72, 12, 'Photo 1'); T.saveUserPic(p); T.go(p.id); });
+    await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-wide.png');
   });
   test('finished screen and gallery', async ({ page }) => {
     await fresh(page); await openPic(page, 'lift-off');
