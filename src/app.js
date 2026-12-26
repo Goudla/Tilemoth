@@ -124,6 +124,7 @@ const sound = (() => {
     chord() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99].forEach((f, i) => tone(f, t + i * 0.06, 0.35, 0.06)); },
     fanfare() { if (!ready()) return; const t = ctx.currentTime; [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => tone(f, t + i * 0.09, 0.5, 0.06, 'sine')); },
     nope() { if (!ready()) return; tone(196, ctx.currentTime, 0.12, 0.04, 'sine'); },
+    hold() { if (!ready()) return; const t = ctx.currentTime; tone(740, t, 0.06, 0.05, 'sine'); tone(988, t + 0.05, 0.09, 0.05, 'sine'); },
   };
 })();
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sound.unlock(); else G && flushSave(); });
@@ -1107,6 +1108,23 @@ function glyph(num, px, style) {
   x.fillText(String(num), size / 2, size / 2 + px * 0.04);
   glyphCache.set(key, g); return g;
 }
+// the hold cue: k is how far the hold has filled (0 to 1), pop is how far the start-of-painting pop has gone
+function holdCue(fx, fy, k, pop) {
+  const lift = 76, r = 22, up = fy - lift - r > 8, x = clamp(fx, r + 8, VW - r - 8), y = up ? fy - lift : fy + lift;
+  const sc = pop > 0 && pop < 1 ? 1 + 0.28 * Math.sin(pop * Math.PI) : 1, col = G.pic.colors[G.sel];
+  G.cueAt = { x, y, k, t: now() };
+  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
+  ctx.shadowColor = 'rgba(42,36,51,.28)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
+  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, 7); ctx.fill();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(42,36,51,.12)'; ctx.lineWidth = 1; ctx.stroke();
+  const n = String(G.sel + 1); ctx.font = `900 ${n.length > 1 ? 16 : 18}px ${glyphFont || 'system-ui'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = contrast(col, '#ffffff') >= contrast(col, '#2a2433') ? '#ffffff' : '#2a2433'; ctx.fillText(n, 0, 1);
+  ctx.strokeStyle = '#5b3df0'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, 0, r + 6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+  ctx.restore();
+}
 function draw() {
   rafId = 0;
   if (!G || !ctx) return;
@@ -1206,13 +1224,10 @@ function draw() {
       ctx.globalAlpha = 1; if (b.up) more = true;
     } else G.brush = null;
   }
-  // hold-to-fill ring
-  if (G.hold && G.hold.show) {
-    const k = clamp((t - G.hold.t - 150) / 300, 0, 1);
-    ctx.strokeStyle = '#5b3df0'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(G.hold.x, G.hold.y, 34, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
-    if (k < 1) more = true;
-  }
+  // press and hold: a bubble in the chosen colour sits above the finger, where a thumb can't hide it.
+  // A ring round it fills during the hold; when painting starts it pops and then follows the finger.
+  if (G.hold && G.hold.show) { holdCue(G.hold.x, G.hold.y, clamp((t - G.hold.t - 150) / 300, 0, 1), 0); more = true; }
+  else if (G.brush && !G.brush.up && G.brush.hold) { const k = (t - G.brush.hold) / 220; holdCue(G.brush.x, G.brush.y, 1, k); if (k < 1) more = true; }
   // find ring
   if (G.ring) {
     // a violet frame pulses round the square Find chose
@@ -1297,8 +1312,10 @@ const HOLD_PAINT = 400; // the ring under the finger fills in the same time
 function startHoldPaint() {
   if (mode !== 'pending' || !G || !gest) { if (G) G.hold = null; return; }
   if (gest.holdT) clearTimeout(gest.holdT);
-  gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
-  if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
+  gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0, hold: now() };
+  // a buzz where the phone allows it (Android); iPhone browsers can't vibrate from a web page, so a soft sound and the pop show it
+  if (navigator.vibrate) try { navigator.vibrate(20); } catch (err) {}
+  sound.hold();
   if (!G.toldDrag) { G.toldDrag = true; toast(`Painting ${G.sel + 1}s: drag over them`, 1800); }
   if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
   requestDraw();
@@ -1315,7 +1332,7 @@ cv.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   try { cv.setPointerCapture(e.pointerId); } catch (err) {}
   const p = local(e); ptrs.set(e.pointerId, p);
-  G.cam = null;
+  G.cam = null; sound.unlock();
   if (ptrs.size === 2) { G.brush = null; if (mode === 'paint' && gest.n) afterFill(); if (mode === 'brush' && gest.brush.n) { disarm(); afterFill(); } startPinch(); return; }
   if (ptrs.size > 2) return;
   strokeN = 0;
