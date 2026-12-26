@@ -220,7 +220,7 @@ async function start(storage, W, H) {
 
   // ---- storage version and errors
   ({ win, doc, errors } = await start());
-  ok(win.localStorage.getItem('tm:v') === '3', 'storage version recorded');
+  ok(win.localStorage.getItem('tm:v') === '4', 'storage version recorded');
   win.__tm.go('lift-off'); await wait(40);
   const T3 = win.__tm; const c = [...T3.G.pic.cells].findIndex((k) => k === T3.G.sel); T3.fillCell(c); T3.afterFill();
   win.dispatchEvent(new win.ErrorEvent('error', { message: 'boom' }));

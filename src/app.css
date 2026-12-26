@@ -196,7 +196,7 @@ svg.i .f{fill:currentColor;stroke:none}
 #bucket[aria-pressed=true]{--sqb:var(--accent-soft);--sqline:var(--accent);--sqw:2.5px;color:var(--accent)}
 #find{bottom:88px;--sqb:var(--accent);--sqline:var(--accent);--sqw:0px;color:#fff;filter:drop-shadow(0 6px 8px rgba(91,61,240,.35))}
 #find>svg{width:26px;height:26px}
-#find.wiggle{animation:wig .6s}
+#find.wiggle,#bucket.wiggle{animation:wig .6s}
 .cnt{position:absolute;top:-6px;right:-6px;height:24px;min-width:24px;padding:0 6px;border-radius:12px;border:2px solid #fff;background:var(--sun);color:#2a2433;font-size:12px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:1px}
 .cnt.cost{background:var(--sun-soft);right:-10px;padding:0 6px 0 3px}
 .cnt svg{width:16px;height:16px}

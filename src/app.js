@@ -605,7 +605,7 @@ function openPicture(id, fresh) {
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
   G.msg = null; $('play').classList.remove('finished'); $('play').setAttribute('aria-label', pic.name);
-  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); closePower();
+  buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); fillUI(); closePower();
   $('saved').style.opacity = 0;
   if (G.done) { showFinish(false); return; }
   show('play');
@@ -695,8 +695,40 @@ function tipUI(ms) {
 let strokeN = 0;
 // Fill: one tap paints a whole patch. On unless turned off, and remembered.
 const fillOn = () => settings.fill !== false;
-const fillUI = () => $('bucket').setAttribute('aria-pressed', fillOn());
-$('bucket').addEventListener('click', () => { settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400); });
+// Fill uses Fills: the badge shows how many are left, or the Moondust price of 25 more once they run out
+function fillUI() {
+  const b = $('bucket'), n = $('filln'), id = pid(), left = id ? eco.fillsLeft(id) : null;
+  b.setAttribute('aria-pressed', fillOn());
+  if (!n) return;
+  if (left == null) { n.textContent = ''; b.setAttribute('aria-label', 'Fill: one tap paints a whole patch'); return; }
+  n.className = 'cnt' + (left ? '' : ' cost');
+  n.innerHTML = left ? String(left) : `${ICON('dust')}${ER.fillPackDust}`;
+  b.setAttribute('aria-label', left ? `Fill: one tap paints a whole patch. ${left} Fills left` : `Fill: out of Fills. ${ER.fillPack} more for ${ER.fillPackDust} Moondust`);
+}
+$('bucket').addEventListener('click', () => {
+  const id = pid();
+  // turning Fill on with none left asks for 25 more, for 5 Moondust; nothing is ever spent without this tap
+  if (!fillOn() && id && eco.fillsLeft(id) <= 0) {
+    const r = eco.buyFills(id);
+    if (!r.ok) {
+      toast(`${ER.fillFree} more Fills come back tomorrow. Hold and drag to paint for now`, 3200);
+      const b = $('bucket'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+      return;
+    }
+    jarUI(); toast(`${ER.fillPack} more Fills for ${ER.fillPackDust} Moondust`);
+  }
+  settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400);
+});
+// a Fill tap paints the whole patch and uses a Fill; a patch of one square needs none.
+// With none left, Fill turns itself off and the tap paints the one square, so the picture never stops.
+function fillTap(i) {
+  const id = pid();
+  if (patchOf(i).length < 2 || !id) return floodFrom(i);
+  if (eco.useFill(id)) { const n = floodFrom(i); fillUI(); return n; }
+  settings.fill = false; saveSettings(); fillUI();
+  toast(`Out of Fills. Tap Fill for ${ER.fillPack} more (${ER.fillPackDust} Moondust)`, 3200);
+  return fillCell(i) ? 1 : 0;
+}
 fillUI();
 function fillCell(i, animate = true) {
   if (G.filled[i] || G.pic.cells[i] !== G.sel) return false;
@@ -916,7 +948,7 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', `Swipe to paint up to ${ER.brushMax} squares`, price(ER.brush), w.dust < ER.brush)}
+    ${row('brush', 'brush', 'Brush', `Swipe to paint ${ER.brushMax} squares`, price(ER.brush), w.dust < ER.brush)}
     ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
@@ -1346,7 +1378,7 @@ function endPointer(e, cancelled) {
   else if (mode === 'pending' && !cancelled && G.left > 0) {
     // a tap paints at any zoom; zoomed out it only snaps to a square right under the finger
     const p = gest.start, i = snapCell(p.x, p.y, clamp(view.s, 6, 22));
-    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) floodFrom(i); else fillCell(i); afterFill(); }
+    if (i >= 0) { strokeN = 0; G.brush = { x: p.x, y: p.y, k: G.sel, up: now() }; if (fillOn()) fillTap(i); else fillCell(i); afterFill(); }
     else {
       const c = gest.i;
       if (c >= 0 && !G.filled[c] && G.pic.cells[c] >= 0) { G.nope = { i: c, t: now() }; wiggle(G.pic.cells[c]); sound.nope(); requestDraw(); }
@@ -1577,7 +1609,7 @@ function shopSheet() {
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
       <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${weekGoalText(wk)}</div></div>
-      <div class="dcard"><small>Finds today</small><div class="big">${eco.availableFinds(id)}<span>free left</span></div><p>Then ${ER.find} Moondust each</p></div>
+      <div class="dcard"><small>Free today</small><div class="big">${eco.fillsLeft(id)}<span>Fills</span></div><p>${eco.availableFinds(id)} Finds. Then ${ER.fillPack} Fills for ${ER.fillPackDust}, a Find for ${ER.find}</p></div>
     </div>
     <div class="dsec">Moths</div>
     <div class="moths">${moths}</div>
@@ -1589,6 +1621,7 @@ function shopSheet() {
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week, ${ER.week7Dust} more for all 7</li>
       <li>${ER.huntDust} for finding ${ER.huntGoal} hidden moths yourself in a week</li>
+      <li>${ER.fillFree} free Fills a day (saved up to ${ER.fillCap}), then ${ER.fillPack} for ${ER.fillPackDust}. Tapping single squares is always free</li>
       <li>${perDay} free Finds a day, then ${ER.find} each. Brush ${ER.brush}. Bomb ${ER.bomb}. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
     </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
@@ -1613,7 +1646,7 @@ function plusSheet(reason) {
       <li>Every picture, with new packs every two weeks</li>
       <li>Unlimited photo pictures with the detail slider</li>
       <li>Up to 8 players on this device</li>
-      <li>10 extra Finds a day</li>
+      <li>10 extra Finds and ${ER.plusFills} extra Fills a day</li>
     </ul>
     ${TM_PAY.PLANS.map((p) => `<button class="btn ${p.trialDays ? 'pri' : ''}" data-plan="${p.id}" ${can ? '' : 'disabled'}>${p.label}: ${p.price.AUD}/${p.per}${p.trialDays ? ` · ${p.trialDays} days free` : ''}</button>`).join('')}
     <p class="hint">${can ? 'Renews automatically until you cancel. You can cancel any time, and you’ll be told the price before you pay.' : 'Plus isn’t on sale yet.'} No ads, ever. Moondust and Finds are never sold.</p>
@@ -1888,11 +1921,12 @@ function pwaInit() {
 // ============================================================ storage version and keeping data safe
 // progress lives in localStorage under tm:*; updates never clear it. When the shape of saved data changes,
 // a step is added here and runs once.
-const STORE_VERSION = 3;
+const STORE_VERSION = 4;
 function migrate() {
   const v = +store.get('tm:v') || 1;
   if (v < 2) { /* v2 added wallets (tm:w:*) and known pictures (tm:k:*); both start fresh, nothing to convert */ }
   if (v < 3) { /* v3 wallets gain a days-in-a-row streak, the day 7 reward and the moth hunt; TM_ECO's upgrade() adds them when each wallet is first opened */ }
+  if (v < 4) { /* v4 wallets gain Fills (Fill now uses them); TM_ECO's upgrade() gives each wallet a full stack when first opened */ }
   if (v !== STORE_VERSION) store.set('tm:v', String(STORE_VERSION));
 }
 // ask the browser not to clear Tilemoth's data when space runs low (Safari honours this for Home Screen apps)
