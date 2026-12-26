@@ -30,16 +30,18 @@ const KIND_NO = /(textile|fabric|furnish|furniture|sideboard|chair|ceramic|porce
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function getJSON(url) {
-  for (let t = 0; t < 3; t++) {
+  for (let t = 0; t < 5; t++) {
     const res = await fetch(url, { headers: UA });
     if (res.ok) return res.json();
-    if (res.status === 429 || res.status >= 500) { await wait(2000 * (t + 1)); continue; }
+    // busy or rate-limited: wait as long as the server asks, else longer each time
+    if (res.status === 429 || res.status >= 500) { await wait(Math.max(+res.headers.get('retry-after') || 0, 5 * 2 ** t) * 1000); continue; }
     throw new Error(`${res.status} ${url}`);
   }
   throw new Error('gave up on ' + url);
 }
 async function getBytes(url) {
-  const res = await fetch(url, { headers: UA });
+  let res = await fetch(url, { headers: UA });
+  for (let t = 0; t < 3 && (res.status === 429 || res.status >= 500); t++) { await wait(Math.max(+res.headers.get('retry-after') || 0, 5 * 2 ** t) * 1000); res = await fetch(url, { headers: UA }); }
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   return Buffer.from(await res.arrayBuffer());
 }
@@ -142,6 +144,7 @@ function cropFor(w, h, inset = 0) {
     const seen = new Set();
     for (const { museum, q } of set.queries) {
       let works = [];
+      await wait(2000); // searches spaced out too, so no service sees a burst
       try { works = await finders[museum](q, set.per || 24); } catch (e) { skipped.push(`${museum} "${q}": ${e.message}`); continue; }
       let fromThis = 0; // a few per search, so a set isn't eight photos of the same animal
       for (const w of works) {
