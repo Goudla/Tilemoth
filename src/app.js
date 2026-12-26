@@ -1556,7 +1556,7 @@ function showFinish(fresh) {
   const pic = G.pic, nx = nextPicture(), pay0 = fresh && G.payout, earned = pay0 ? pay0.finish + pay0.daily : 0;
   const el = $('done');
   el.innerHTML = `<button class="x" id="d-x" aria-label="Back to pictures">${ICON('close')}</button>
-    <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1><p class="dfacts">${paintable(pic).toLocaleString()} squares · ${pic.colors.length} colours</p>
+    <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1><p class="dfacts">${pic.colors.length} colours · ${paintable(pic).toLocaleString()} squares</p>
     <div class="mat"><img class="mo-on" src="${pid() ? mothURL(eco.wallet(pid()).comp, 6) : spriteURL('moth', 6)}" alt=""></div>
     ${earned ? `<div class="pills"><span class="dpill">${ICON('dust')}+${earned} Moondust</span></div>` : ''}
     ${pay0 && pay0.helped ? `<p class="helped">${pay0.helped >= 100 ? 'Painted with power-ups, so no Moondust this time' : `${pay0.helped}% painted with power-ups, so it earned a bit less`}</p>` : ''}

@@ -745,7 +745,8 @@ test.describe('screens look as expected', () => {
     await fresh(page); await openPic(page, 'lift-off');
     await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });
     await expect(page.locator('#done')).toHaveClass(/on/, { timeout: 3000 });
-    await expect(page.locator('#done .dfacts')).toHaveText('480 squares · 6 colours');
+    // the same facts, in the same order, as the viewer: colours, then squares
+    await expect(page.locator('#done .dfacts')).toHaveText('6 colours · 480 squares');
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('finished.png');
     await page.locator('#d-x').click();
@@ -767,6 +768,7 @@ test.describe('screens look as expected', () => {
     // every button fits on screen at iPhone height, with Colour it again last
     const vh = page.viewportSize().height;
     for (const sel of ['#v-share', '#v-replay', '#v-again']) { const b = await page.locator(sel).boundingBox(); expect(b.y + b.height).toBeLessThanOrEqual(vh); }
+    await expect(page.locator('#view .vinfo p')).toContainText('6 colours · 480 squares');
     await expect(page).toHaveScreenshot('viewer.png');
   });
   test('sheets and the power-ups card', async ({ page }) => {
