@@ -16,8 +16,9 @@ module.exports = defineConfig({
   projects: live
     ? [{ name: 'live-iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grep: /@smoke/ }]
     : [
-        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grepInvert: /@sw|@ipad-only/ },
+        { name: 'iphone', use: { ...devices['iPhone 13'], browserName: 'webkit' }, grepInvert: /@sw|@ipad-only|@cam/ },
         { name: 'ipad', use: { ...devices['iPad (gen 7)'], browserName: 'webkit' }, grep: /@ipad/ },
-        { name: 'chromium', use: { ...devices['Pixel 7'], browserName: 'chromium' }, grep: /@sw/ },
+        // Chromium also runs the camera with a fake camera (only a real phone proves the real one)
+        { name: 'chromium', use: { ...devices['Pixel 7'], browserName: 'chromium', permissions: ['camera'], launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] } }, grep: /@sw|@cam/ },
       ],
 });

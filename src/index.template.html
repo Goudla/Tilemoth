@@ -64,6 +64,19 @@
 <div id="done" class="screen" aria-label="Finished picture"></div>
 <div id="view" class="screen dark" aria-label="Gallery picture"></div>
 
+<div id="cam" class="screen" role="dialog" aria-modal="true" aria-label="Make a picture from a photo" aria-hidden="true" data-state="live">
+  <div class="cam-top"><button class="hbtn" id="cam-x" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button><b>Make a picture</b><span class="cam-gap"></span></div>
+  <div class="cam-stage"><canvas id="cam-cv" width="128" height="128" aria-label="Preview of your picture"></canvas><div class="cam-msg" id="cam-msg" role="status"></div></div>
+  <p class="hint" id="cam-note"></p>
+  <label class="rng cam-rng"><span>How hard</span><input type="range" id="cam-lvl" min="0" max="100" step="5" value="100" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
+  <p class="cam-safe">Your photo stays on this device.</p>
+  <div class="cam-bar">
+    <button class="cam-side" id="cam-lib" aria-label="Choose a photo"><svg class="i"><use href="#i-photo"/></svg></button>
+    <button class="shut" id="cam-shot" aria-label="Take the photo"><i></i></button>
+    <span class="cam-right"><button class="cam-side" id="cam-flip" aria-label="Switch camera"><svg class="i"><use href="#i-flip"/></svg></button><button class="cam-side" id="cam-again" aria-label="Back to the camera" hidden><svg class="i"><use href="#i-replay"/></svg></button></span>
+  </div>
+  <video id="cam-v" playsinline muted autoplay aria-hidden="true"></video>
+</div>
 <input type="file" id="photo" accept="image/*" style="position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;pointer-events:none" tabindex="-1" aria-hidden="true">
 <div class="veil" id="veil"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
 <div class="toast" id="toast" role="status"></div>
@@ -85,6 +98,7 @@
   <symbol id="i-find" viewBox="0 0 24 24"><path d="M18.5 12 A6.5 6.5 0 1 1 5.5 12 A6.5 6.5 0 1 1 18.5 12"/><path d="M12 2.5 V5.5"/><path d="M12 18.5 V21.5"/><path d="M2.5 12 H5.5"/><path d="M18.5 12 H21.5"/><path class="f" d="M14.2 12 A2.2 2.2 0 1 1 9.8 12 A2.2 2.2 0 1 1 14.2 12"/></symbol>
   <symbol id="i-fit" viewBox="0 0 24 24"><path d="M4 9 V5.5 Q4 4 5.5 4 H9"/><path d="M15 4 H18.5 Q20 4 20 5.5 V9"/><path d="M20 15 V18.5 Q20 20 18.5 20 H15"/><path d="M9 20 H5.5 Q4 20 4 18.5 V15"/></symbol>
   <symbol id="i-photo" viewBox="0 0 24 24"><path d="M6 4.5 H18 Q20.5 4.5 20.5 7 V17 Q20.5 19.5 18 19.5 H6 Q3.5 19.5 3.5 17 V7 Q3.5 4.5 6 4.5 Z"/><path d="M3.8 16 L9 11 L13.5 15.5 L16 13 L20.2 17"/><path class="f" d="M17.6 8.6 A1.6 1.6 0 1 1 14.4 8.6 A1.6 1.6 0 1 1 17.6 8.6"/></symbol>
+  <symbol id="i-flip" viewBox="0 0 24 24"><path d="M5.5 7.5 H8 L9.6 5 H14.4 L16 7.5 H18.5 Q20.5 7.5 20.5 9.5 V17.5 Q20.5 19.5 18.5 19.5 H5.5 Q3.5 19.5 3.5 17.5 V9.5 Q3.5 7.5 5.5 7.5 Z"/><path d="M8.6 12.6 A3.5 3.5 0 0 1 15 11.4"/><path d="M15.4 9.4 V11.6 H13.2"/><path d="M15.4 14.4 A3.5 3.5 0 0 1 9 15.6"/><path d="M8.6 17.6 V15.4 H10.8"/></symbol>
   <symbol id="i-share" viewBox="0 0 24 24"><path d="M8.5 9.5 H7 Q5 9.5 5 11.5 V19 Q5 21 7 21 H17 Q19 21 19 19 V11.5 Q19 9.5 17 9.5 H15.5"/><path d="M12 3 V14.5"/><path d="M8 7 L12 3 L16 7"/></symbol>
   <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 3 V14.5"/><path d="M7.5 10 L12 14.5 L16.5 10"/><path d="M4.5 15 V18.5 Q4.5 20.5 6.5 20.5 H17.5 Q19.5 20.5 19.5 18.5 V15"/></symbol>
   <symbol id="i-replay" viewBox="0 0 24 24"><path d="M5.2 9 A7.5 7.5 0 1 1 4.5 12.5"/><path d="M4.6 4.2 V9.2 H9.6"/></symbol>

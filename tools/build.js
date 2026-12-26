@@ -73,7 +73,7 @@ fs.writeFileSync(path.join(site, '_headers'), [
   '  Referrer-Policy: no-referrer',
   '  X-Frame-Options: DENY',
   "  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'none'",
-  '  Permissions-Policy: camera=(), microphone=(), geolocation=(), usb=(), bluetooth=(), serial=(), hid=()',
+  '  Permissions-Policy: camera=(self), microphone=(), geolocation=(), usb=(), bluetooth=(), serial=(), hid=()',
   '  Cross-Origin-Opener-Policy: same-origin',
   '/',
   '  Cache-Control: no-cache',
