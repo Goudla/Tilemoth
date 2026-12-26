@@ -9,6 +9,7 @@
 //   aic  Art Institute of Chicago: is_public_domain true (its public-domain images are CC0)
 //   cma  Cleveland Museum of Art: share_license_status "CC0"
 //   met  The Met: isPublicDomain true (Open Access images are CC0)
+//   commons  Wikimedia Commons photos: the file's own licence metadata is CC0 or public domain
 // Titles and object types that don't suit a family app are skipped before download, and every
 // picture still gets looked at by eye.
 const fs = require('fs'), path = require('path');
@@ -22,7 +23,10 @@ const ONLY = arg('only', null);
 const UA = { 'user-agent': 'Tilemoth picture library (open source colouring app)', 'AIC-User-Agent': 'Tilemoth picture library (open source colouring app)' };
 
 // words in a title, object type or medium that rule a work out for a family colouring app
-const AVOID = /\b(nude|naked|bath(ing|ers)?|bather|venus|leda|battle|war|soldier|army|weapon|sword|gun|rifle|cannon|death|dead|dying|skull|skeleton|corpse|blood|murder|kill|execution|martyr|crucifixion|crucified|hell|demon|devil|ghost|massacre|torture|wound|hunt(ing|er|ers)?|slaughter|butcher|game piece|erotic|courtesan|lovers?|kiss|portrait|self-portrait|photograph|actor|actress|kabuki|beauty|beauties|geisha|wrestler|smok(ing|er)|tobacco|wine|beer|drunk)\b/i;
+const AVOID = /\b(nude|naked|bath(ing|ers)?|bather|venus|leda|battle|war|soldier|army|weapon|sword|gun|rifle|cannon|death|dead|dying|skull|skeleton|corpse|blood|murder|kill|execution|martyr|crucifixion|crucified|hell|demon|devil|ghost|massacre|torture|wound|hunt(ing|er|ers)?|slaughter|butcher|game piece|erotic|courtesan|lovers?|kiss|portrait|self-portrait|photograph|actor|actress|kabuki|beauty|beauties|geisha|wrestler|smok(ing|er)|tobacco|wine|beer|drunk|judith|holofernes|head of|saint|madonna|crucifix|people|person|man|woman|men|women|boy|girl|child|children|family|selfie)\b/i;
+// object types that make a picture: prints, paintings, drawings, photos. Not fabrics, furniture or pots.
+const KIND_OK = /(print|painting|drawing|watercolou?r|woodblock|woodcut|lithograph|etching|engraving|photograph|bitmap|jpeg|png)/i;
+const KIND_NO = /(textile|fabric|furnish|furniture|sideboard|chair|ceramic|porcelain|vessel|vase|coin|medal|tile|panel|fragment|embroider|lace|quilt|sampler|jewel)/i;
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 async function getJSON(url) {
@@ -84,6 +88,30 @@ const finders = {
   },
 };
 
+finders.commons = async function commons(q, n) {
+  const u = new URL('https://commons.wikimedia.org/w/api.php');
+  const p = { action: 'query', format: 'json', generator: 'search', gsrnamespace: '6', gsrsearch: `${q} filetype:bitmap`, gsrlimit: String(Math.min(50, n * 2)), prop: 'imageinfo', iiprop: 'url|size|extmetadata|mime', iiurlwidth: '900' };
+  for (const [k, v] of Object.entries(p)) u.searchParams.set(k, v);
+  const j = await getJSON(u.href);
+  const out = [];
+  for (const pg of Object.values((j.query && j.query.pages) || {})) {
+    const ii = pg.imageinfo && pg.imageinfo[0]; if (!ii || !ii.thumburl) continue;
+    const md = ii.extmetadata || {}, lic = ((md.License && md.License.value) || '').toLowerCase();
+    // only files whose own licence field says CC0 or public domain
+    if (!/^(cc0|pd|public domain|pd-[a-z0-9-]+)$/.test(lic) && !/^cc0/.test(lic)) continue;
+    if (ii.width < 600 || ii.height < 600) continue;
+    const strip = (h) => String(h || '').replace(/<[^>]*>/g, '').trim();
+    const title = strip(md.ObjectName && md.ObjectName.value) || pg.title.replace(/^File:/, '').replace(/\.[a-z]+$/i, '');
+    out.push({
+      museum: 'Wikimedia Commons', objectId: String(pg.pageid), title, artist: strip(md.Artist && md.Artist.value).slice(0, 120), date: strip(md.DateTimeOriginal && md.DateTimeOriginal.value).slice(0, 40),
+      kind: 'photograph ' + (ii.mime || ''), desc: strip(md.ImageDescription && md.ImageDescription.value).slice(0, 300),
+      objectUrl: ii.descriptionurl, imageUrl: ii.thumburl, licence: lic.startsWith('cc0') ? 'CC0' : 'Public domain', evidence: 'License: ' + lic,
+    });
+    if (out.length >= n) break;
+  }
+  return out;
+};
+
 const slug = (s) => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 // short names for the app: the title without dates, series numbers or brackets, at most 40 characters
 function niceName(title) {
@@ -93,11 +121,13 @@ function niceName(title) {
 }
 
 // central crop to at most 5:4 either way, so a tall scroll or a long panorama fits a phone
-function cropFor(w, h) {
-  const r = w / h;
-  if (r > 1.25) { const f = 1.25 / r; return [(1 - f) / 2, 0, (1 + f) / 2, 1]; }
-  if (r < 0.8) { const f = r / 0.8; return [0, (1 - f) / 2, 1, (1 + f) / 2]; }
-  return [0, 0, 1, 1];
+// also trims an inset all round, which takes off a print's paper margin and the museum's border
+function cropFor(w, h, inset = 0) {
+  let [x0, y0, x1, y1] = [inset, inset, 1 - inset, 1 - inset];
+  const r = (w * (x1 - x0)) / (h * (y1 - y0));
+  if (r > 1.25) { const f = 1.25 / r, cx = (x0 + x1) / 2, hw = ((x1 - x0) * f) / 2; x0 = cx - hw; x1 = cx + hw; }
+  if (r < 0.8) { const f = r / 0.8, cy = (y0 + y1) / 2, hh = ((y1 - y0) * f) / 2; y0 = cy - hh; y1 = cy + hh; }
+  return [x0, y0, x1, y1];
 }
 
 (async () => {
@@ -116,12 +146,13 @@ function cropFor(w, h) {
       for (const w of works) {
         if (made.length >= (set.candidates || 24)) break;
         if (seen.has(w.objectUrl) || taken.has(w.objectUrl)) continue; seen.add(w.objectUrl);
-        if (AVOID.test(`${w.title} ${w.kind}`)) { skipped.push(`${w.title}: skipped by its title or type`); continue; }
+        if (AVOID.test(`${w.title} ${w.kind} ${w.desc || ''}`) || !KIND_OK.test(w.kind) || KIND_NO.test(`${w.title} ${w.kind}`)) { skipped.push(`${w.title}: skipped by its title or type`); continue; }
         try {
           const bytes = await getBytes(w.imageUrl);
           const img = await loadImage(bytes);
           const id = slug(niceName(w.title)) + '-' + slug(w.museum.split(' ').map((x) => x[0]).join('')) + w.objectId;
-          const def = { id, name: niceName(w.title), tier: set.tier, buffer: bytes, w: set.grid, k: t.colours[1], crop: cropFor(img.width, img.height), outlineL: set.outlineL ?? 14, minPatch: set.minPatch ?? 3, mergeDE: 9, minDE: 10 };
+          const def = { id, name: niceName(w.title), tier: set.tier, buffer: bytes, side: set.grid, k: t.colours[1], crop: cropFor(img.width, img.height, set.inset ?? (w.museum === 'Wikimedia Commons' ? 0 : 0.05)),
+            outlineL: set.outlineL ?? 10, minPatch: set.minPatch ?? 2, mergeDE: set.mergeDE ?? 6, minDE: set.minDE ?? 8, minColour: set.minColour ?? 6, chroma: set.chroma ?? 1.25 };
           let p = await convert(def); delete p.counts;
           p = L.clean(p, { maxColours: t.colours[1] });
           const g = L.gate(p);
