@@ -254,6 +254,25 @@ test('Fill uses Fills: the badge counts down, and with none left a tap paints on
   expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(7);
 });
 
+test('the press and hold cue shows clear of the thumb, and below the finger near the top', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
+  const cv = await page.locator('#cv').boundingBox();
+  for (const [fy, above] of [[cv.y + cv.height * 0.6, true], [cv.y + 40, false]]) {
+    const fx = cv.x + cv.width / 2;
+    await page.evaluate(() => { window.__tm.G.cueAt = null; });
+    await touch('pointerdown', fx, fy); await page.waitForTimeout(300);
+    const cue = await page.evaluate(() => window.__tm.G.cueAt);
+    await touch('pointerup', fx, fy); await page.waitForTimeout(200);
+    expect(cue, 'the cue shows during the hold').toBeTruthy();
+    // a thumb covers about 35px round the touch; the cue's centre sits at least 70px away, above it unless that is off the top
+    const ly = fy - cv.y;
+    expect(Math.abs(cue.y - ly)).toBeGreaterThanOrEqual(70);
+    expect(cue.y < ly).toBe(above);
+  }
+});
+
 test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   await page.locator('#bucket').click();
