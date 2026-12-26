@@ -613,6 +613,8 @@ function openPicture(id, fresh) {
   G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
   G.moth = pic.user ? -1 : TM_ECO.mothCell(pic); G.own = 0; G.mothHit = false;
   G.art.width = pic.w; G.art.height = pic.h; G.actx = G.art.getContext('2d');
+  // a photo picture also keeps a white wash layer: white over each unpainted square, drawn once the numbers show
+  G.wash = null; if (pic.user) { G.wash = document.createElement('canvas'); G.wash.width = pic.w; G.wash.height = pic.h; G.wctx = G.wash.getContext('2d'); }
   G.sel = Math.max(0, remain.findIndex((r) => r > 0));
   rebuildArt();
   G.msg = null; $('play').classList.remove('finished'); $('play').setAttribute('aria-label', pic.name);
@@ -636,11 +638,17 @@ function rebuildArt() {
     img.data.set([v[0], v[1], v[2], 255], i * 4);
   }
   actx.putImageData(img, 0, 0);
+  if (G.wctx) {
+    const wi = G.wctx.createImageData(pic.w, pic.h);
+    for (let i = 0; i < pic.cells.length; i++) if (pic.cells[i] >= 0 && !G.filled[i]) wi.data.set([255, 255, 255, 219], i * 4);
+    G.wctx.putImageData(wi, 0, 0);
+  }
 }
 function paintArtCell(i, filled) {
   const { pic, actx } = G; if (!actx) return;
   actx.fillStyle = filled ? pic.colors[pic.cells[i]] : G.greys[pic.cells[i]];
   actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
+  if (G.wctx) { const x = i % pic.w, y = (i / pic.w) | 0; if (filled) G.wctx.clearRect(x, y, 1, 1); else { G.wctx.fillStyle = 'rgba(255,255,255,.86)'; G.wctx.fillRect(x, y, 1, 1); } }
 }
 
 // ============================================================ colour bar, label and buttons
@@ -1155,11 +1163,7 @@ function draw() {
   const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
   const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
   // a photo picture zoomed in to its numbers: unpainted squares wash to white so dark greys don't hide the numbers
-  if (pic.user && G.left > 0 && s >= numScale() && G.gridA > 0) {
-    ctx.globalAlpha = 0.86 * G.gridA; ctx.fillStyle = '#ffffff';
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.fillRect(ox + x * s, oy + y * s, s, s); }
-    ctx.globalAlpha = 1;
-  }
+  if (G.wash && G.left > 0 && s >= numScale() && G.gridA > 0) { ctx.globalAlpha = G.gridA; ctx.drawImage(G.wash, ox, oy, pw, ph); ctx.globalAlpha = 1; }
   // pop animation for freshly filled cells
   if (G.anims.length) {
     G.anims = G.anims.filter((a) => t - a.t < 220);
