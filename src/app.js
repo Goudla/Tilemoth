@@ -578,6 +578,7 @@ const photoPick = () => {
   const made = userList().length;
   if (!pay.photoAllowed(made)) { plusSheet('photo'); return; }
   if (made >= MAX_PHOTOS) { photosFullSheet(); return; }
+  if (camOK()) { camOpen(); return; }
   $('photo').value = ''; $('photo').click();
 };
 $('home').addEventListener('click', (e) => {
@@ -1875,6 +1876,31 @@ function deleteUserPic(id) {
   store.set(ukey(), JSON.stringify(list.filter((u) => u.id !== id))); store.del(pkey(id));
   userSig = null; syncUser();
 }
+// one slider from Easy to Hard sets both how many squares across and how many colours
+const photoLevel = (t) => ({ long: 32 + Math.round((t * 96) / 8) * 8, k: Math.round(8 + t * 22) });
+// the next free number, so names don't repeat after a delete
+const nextPhotoName = () => `Photo ${userList().reduce((n, u) => { const m = /^Photo (\d+)$/.exec(u.name || ''); return m ? Math.max(n, +m[1]) : n; }, 0) + 1}`;
+// a picture from a photo or a camera frame (anything drawImage takes): Square takes the largest square,
+// where cx and cy put it; Whole keeps the photo's shape
+function photoPic(img, IW, IH, opt, name) {
+  const { long, k } = opt;
+  const cw = opt.square ? Math.min(IW, IH) : IW, ch = opt.square ? Math.min(IW, IH) : IH;
+  const sx0 = Math.round((IW - cw) * opt.cx), sy0 = Math.round((IH - ch) * opt.cy);
+  const sc = long / Math.max(cw, ch);
+  const w = Math.max(8, Math.round(cw * sc)), h = Math.max(8, Math.round(ch * sc));
+  // shrink in steps so the small picture keeps its detail
+  let src = document.createElement('canvas'); src.width = cw; src.height = ch; src.getContext('2d').drawImage(img, sx0, sy0, cw, ch, 0, 0, cw, ch);
+  let sw = cw, sh = ch;
+  while (sw / 2 > w * 2) {
+    const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
+    const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
+    src = c; sw = c.width; sh = c.height;
+  }
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
+  return makeFromPixels(x.getImageData(0, 0, w, h).data, w, h, k, name);
+}
+// the photo picked from the library: into the camera screen when it's open, otherwise the photo sheet
 $('photo').addEventListener('change', () => {
   const f = $('photo').files && $('photo').files[0]; if (!f) return;
   if (!player()) { toast('Add a player first'); return; }
@@ -1882,34 +1908,15 @@ $('photo').addEventListener('change', () => {
   img.onerror = () => { URL.revokeObjectURL(url); toast('That photo couldn’t be opened. Try another one.'); };
   img.onload = () => {
     URL.revokeObjectURL(url);
-    // one slider from Easy to Hard sets both how many squares across and how many colours;
-    // Fine tune has the two on their own. The preview follows as they move.
+    if (cam.on) { camStill(img, img.naturalWidth, img.naturalHeight, false); return; }
+    // Fine tune has detail and colours on their own. The preview follows as they move.
     // A new photo starts at full detail and square, like the photo apps people compare us with;
     // Easy is one slide away.
-    const level = (t) => ({ long: 32 + Math.round((t * 96) / 8) * 8, k: Math.round(8 + t * 22) });
-    const START = 1, opt = Object.assign(level(START), { square: true, cx: 0.5, cy: 0.5 });
+    const START = 1, opt = Object.assign(photoLevel(START), { square: true, cx: 0.5, cy: 0.5 }), level = photoLevel;
     let made = null, buildT = 0;
-    // the next free number, so names don't repeat after a delete
-    const nameNo = userList().reduce((n, u) => { const m = /^Photo (\d+)$/.exec(u.name || ''); return m ? Math.max(n, +m[1]) : n; }, 0) + 1;
+    const name = nextPhotoName();
     const build = () => {
-      const { long, k } = opt, IW = img.naturalWidth, IH = img.naturalHeight;
-      // Square takes the largest square of the photo, where you drag it; Whole keeps the photo's shape
-      const cw = opt.square ? Math.min(IW, IH) : IW, ch = opt.square ? Math.min(IW, IH) : IH;
-      const sx0 = Math.round((IW - cw) * opt.cx), sy0 = Math.round((IH - ch) * opt.cy);
-      const sc = long / Math.max(cw, ch);
-      const w = Math.max(8, Math.round(cw * sc)), h = Math.max(8, Math.round(ch * sc));
-      // shrink in steps so the small picture keeps its detail
-      let src = document.createElement('canvas'); src.width = cw; src.height = ch; src.getContext('2d').drawImage(img, sx0, sy0, cw, ch, 0, 0, cw, ch);
-      let sw = cw, sh = ch;
-      while (sw / 2 > w * 2) {
-        const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
-        const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
-        src = c; sw = c.width; sh = c.height;
-      }
-      const c = document.createElement('canvas'); c.width = w; c.height = h;
-      const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
-      const data = x.getImageData(0, 0, w, h).data;
-      made = makeFromPixels(data, w, h, k, `Photo ${nameNo}`);
+      made = photoPic(img, img.naturalWidth, img.naturalHeight, opt, name);
       const prev = $('sheet').querySelector('.mk-prev');
       if (prev && made) {
         const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0);
@@ -1956,9 +1963,7 @@ $('photo').addEventListener('change', () => {
       ['pointerup', 'pointercancel'].forEach((ev) => prev.addEventListener(ev, () => { dragAt = null; }));
       sh.querySelector('#mk-go').addEventListener('click', () => {
         clearTimeout(buildT); try { build(); } catch (e) {}
-        if (!made) return;
-        if (userList().length >= MAX_PHOTOS) { photosFullSheet(); return; }
-        if (!saveUserPic(made) && store.ok) { toast('This device is out of room, so this picture couldn’t be kept. Delete an old photo picture and try again.'); return; }
+        if (!keepPhotoPic(made)) return;
         closeSheet(); go(made.id);
       });
     }, { cancel: true, title: 'Make a picture' });
@@ -1966,6 +1971,157 @@ $('photo').addEventListener('change', () => {
   };
   img.src = url;
 });
+
+// keeps a new photo picture; says why when it can't
+function keepPhotoPic(made) {
+  if (!made) return false;
+  if (userList().length >= MAX_PHOTOS) { photosFullSheet(); return false; }
+  if (!saveUserPic(made) && store.ok) { toast('This device is out of room, so this picture couldn’t be kept. Delete an old photo picture and try again.'); return false; }
+  return true;
+}
+
+// ============================================================ camera: a live view made of squares
+// The photo button opens the camera, after that tap and not before. The view is the camera shrunk to the
+// squares the slider sets, in its own colours; the shutter freezes it and shows the picture as it will
+// be coloured, with the slider still live. A library photo uses the same view. Frames never leave the
+// device, and the camera stops when the screen closes, after the shutter, and when the app is hidden.
+// No hash change while the camera runs: an installed iPhone app forgets the camera permission on one.
+const cam = { on: false, stream: null, facing: 'environment', state: 'live', t: 1, still: null, made: null, raf: 0, cx: 0.5, cy: 0.5, pushed: false, buildT: 0, hadLive: false, name: '' };
+const camOK = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+let camMid = null;
+function camOpen() {
+  Object.assign(cam, { on: true, t: 1, still: null, made: null, state: 'live', hadLive: false, name: nextPhotoName() });
+  $('cam-lvl').value = 100; $('cam').classList.add('on'); $('cam').setAttribute('aria-hidden', 'false');
+  try { history.pushState({ cam: 1 }, ''); cam.pushed = true; } catch (e) { cam.pushed = false; }
+  camUI(); camStart();
+}
+function camStop() {
+  cancelAnimationFrame(cam.raf); cam.raf = 0;
+  if (cam.stream) { cam.stream.getTracks().forEach((t) => t.stop()); cam.stream = null; }
+  const v = $('cam-v'); if (v) v.srcObject = null;
+}
+function camHide() { cam.on = false; clearTimeout(cam.buildT); camStop(); $('cam').classList.remove('on'); $('cam').setAttribute('aria-hidden', 'true'); }
+function camClose(fromBack) {
+  if (!cam.on) return;
+  camHide();
+  if (cam.pushed && !fromBack) history.back();
+  cam.pushed = false;
+}
+function camMsg(text, retry) {
+  const m = $('cam-msg'); m.classList.toggle('on', !!text);
+  m.innerHTML = text ? `<span>${esc(text)}</span>${retry ? '<button class="btn" id="cam-retry">Try again</button>' : ''}` : '';
+}
+async function camStart() {
+  if (!camOK()) { camOff('This browser can’t open the camera here. You can choose a photo instead.'); return; }
+  cam.state = 'live'; camUI(); camMsg('Starting the camera…');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: cam.facing }, width: { ideal: 1280 }, height: { ideal: 1280 } } });
+    if (!cam.on || cam.state !== 'live' || document.hidden) { s.getTracks().forEach((t) => t.stop()); return; }
+    cam.stream = s; cam.hadLive = true;
+    const v = $('cam-v'); v.srcObject = s; try { await v.play(); } catch (e) {}
+    camMsg(''); camUI(); camLoop(); camFlipCheck();
+  } catch (e) {
+    if (!cam.on) return;
+    const n = e && e.name;
+    if (n === 'NotAllowedError' || n === 'SecurityError') camOff('The camera is off for Tilemoth. You can choose a photo instead, or allow the camera in your phone’s settings.', true);
+    else if (n === 'NotReadableError' || n === 'AbortError') camOff('Another app is using the camera. Close it and try again, or choose a photo.', true);
+    else camOff('No camera was found. You can choose a photo instead.');
+  }
+}
+function camOff(text, retry) { camStop(); cam.state = 'off'; camMsg(text, retry); camUI(); }
+function camLoop() {
+  cancelAnimationFrame(cam.raf);
+  const step = () => { if (!cam.on || cam.state !== 'live') return; camDrawLive(); cam.raf = requestAnimationFrame(step); };
+  cam.raf = requestAnimationFrame(step);
+}
+// a cheap downscale per frame: the middle square of the camera, mirrored for the selfie camera as on any camera
+function camDrawLive() {
+  const v = $('cam-v'); if (!v || v.readyState < 2 || !v.videoWidth) return;
+  const { long } = photoLevel(cam.t), VW2 = v.videoWidth, VH2 = v.videoHeight, side = Math.min(VW2, VH2);
+  if (!camMid) { camMid = document.createElement('canvas'); camMid.width = camMid.height = 256; }
+  const m = camMid.getContext('2d'); m.save(); m.imageSmoothingQuality = 'high';
+  if (cam.facing === 'user') { m.translate(256, 0); m.scale(-1, 1); }
+  m.drawImage(v, (VW2 - side) / 2, (VH2 - side) / 2, side, side, 0, 0, 256, 256); m.restore();
+  const cv = $('cam-cv'); if (cv.width !== long) { cv.width = long; cv.height = long; }
+  const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.drawImage(camMid, 0, 0, long, long);
+}
+function camShoot() {
+  const v = $('cam-v'); if (cam.state !== 'live' || !v.videoWidth) return;
+  const side = Math.min(v.videoWidth, v.videoHeight), S = Math.min(side, 1024), c = document.createElement('canvas'); c.width = c.height = S;
+  const x = c.getContext('2d'); if (cam.facing === 'user') { x.translate(S, 0); x.scale(-1, 1); }
+  x.drawImage(v, (v.videoWidth - side) / 2, (v.videoHeight - side) / 2, side, side, 0, 0, S, S);
+  sound.unlock(); camStill(c, S, S, true);
+}
+// a frozen frame or a library photo: shows the picture as it will be coloured
+function camStill(img, w, h, fromCam) {
+  camStop(); camMsg('');
+  cam.still = { img, w, h, fromCam }; cam.cx = 0.5; cam.cy = 0.5; cam.state = 'still'; cam.made = null;
+  camUI(); camBuild();
+}
+function camBuild() {
+  if (!cam.still) return;
+  const { img, w, h } = cam.still;
+  cam.made = photoPic(img, w, h, Object.assign(photoLevel(cam.t), { square: true, cx: cam.cx, cy: cam.cy }), cam.name);
+  const cv = $('cam-cv'), made = cam.made; if (!made) return;
+  const t = thumb(made, [...Array(made.cells.length).keys()]); cv.width = t.width; cv.height = t.height; cv.getContext('2d').drawImage(t, 0, 0);
+  camNote();
+}
+function camRebuild() { clearTimeout(cam.buildT); cam.buildT = setTimeout(() => { try { camBuild(); } catch (e) {} }, 90); }
+function camNote() {
+  const n = $('cam-note');
+  if (cam.state === 'still' && cam.made) { n.textContent = `${cam.made.w} × ${cam.made.h} squares, ${cam.made.colors.length} colours · ${roughTime(paintable(cam.made))}`; return; }
+  const { long, k } = photoLevel(cam.t);
+  n.textContent = cam.state === 'off' ? '' : `${long} × ${long} squares, about ${k} colours · ${roughTime(long * long)}`;
+}
+function camUI() {
+  const el = $('cam'), st = cam.state;
+  el.dataset.state = st;
+  const shot = $('cam-shot'), back = $('cam-again');
+  shot.disabled = st === 'off';
+  shot.setAttribute('aria-label', st === 'still' ? 'Start colouring this picture' : 'Take the photo');
+  shot.innerHTML = `<i>${st === 'still' ? ICON('check') : ''}</i>`;
+  back.hidden = !(st === 'still' && camOK());
+  $('cam-flip').hidden = st !== 'live' || cam.oneCam === true;
+  $('cam-cv').classList.toggle('drag', st === 'still' && cam.still && cam.still.w !== cam.still.h);
+  camNote();
+}
+async function camFlipCheck() {
+  try { const d = await navigator.mediaDevices.enumerateDevices(); cam.oneCam = d.filter((x) => x.kind === 'videoinput').length < 2; } catch (e) { cam.oneCam = false; }
+  camUI();
+}
+function camUse() {
+  if (cam.state !== 'still') return;
+  clearTimeout(cam.buildT); try { camBuild(); } catch (e) {}
+  const made = cam.made; if (!keepPhotoPic(made)) return;
+  camHide();
+  // the camera's history step becomes the pictures screen, and the picture opens on top as usual
+  if (cam.pushed) { try { history.replaceState(null, ''); } catch (e) {} cam.pushed = false; }
+  go(made.id);
+}
+$('cam-x').addEventListener('click', () => camClose(false));
+$('cam-shot').addEventListener('click', () => { if (cam.state === 'live') camShoot(); else if (cam.state === 'still') camUse(); });
+$('cam-lib').addEventListener('click', () => { $('photo').value = ''; $('photo').click(); });
+$('cam-again').addEventListener('click', () => { cam.still = null; cam.made = null; camStart(); });
+$('cam-flip').addEventListener('click', () => { cam.facing = cam.facing === 'user' ? 'environment' : 'user'; camStop(); camStart(); });
+$('cam-lvl').addEventListener('input', (e) => { cam.t = +e.target.value / 100; camNote(); if (cam.state === 'still') camRebuild(); });
+$('cam-msg').addEventListener('click', (e) => { if (e.target.closest('#cam-retry')) camStart(); });
+// in a still library photo that isn't square, drag to choose which square of it to colour
+(() => {
+  const cv = $('cam-cv'); let at = null;
+  cv.addEventListener('pointerdown', (e) => { if (cam.state !== 'still' || !cam.still || cam.still.w === cam.still.h) return; at = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+  cv.addEventListener('pointermove', (e) => {
+    if (!at) return;
+    const r = cv.getBoundingClientRect(), { w, h } = cam.still, side = Math.min(w, h);
+    if (w > h) cam.cx = clamp(at.cx - ((e.clientX - at.x) / r.width) * (side / (w - side)), 0, 1);
+    if (h > w) cam.cy = clamp(at.cy - ((e.clientY - at.y) / r.height) * (side / (h - side)), 0, 1);
+    camRebuild();
+  });
+  ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { at = null; }));
+})();
+addEventListener('popstate', () => { if (cam.on) camClose(true); });
+document.addEventListener('visibilitychange', () => { if (!cam.on) return; if (document.hidden) camStop(); else if (cam.state === 'live' && !cam.stream) camStart(); });
+addEventListener('pagehide', () => { if (cam.on) camStop(); });
+addEventListener('keydown', (e) => { if (cam.on && e.key === 'Escape') camClose(false); });
 
 // about 0.6 seconds a square, from timing the built-in pictures (5 minutes for 480 squares)
 function roughTime(squares) {
@@ -1989,6 +2145,7 @@ function go(id, swap) {
 }
 function route() {
   const id = decodeURIComponent(location.hash.slice(1));
+  if (cam.on && id) camHide();
   if ($('veil').classList.contains('on') && !$('veil').dataset.lock) closeSheet();
   if (id && picById(id) && player()) openPicture(id);
   else { if (G) flushSave(); G = null; show('home'); renderHome(); }
@@ -2083,5 +2240,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
+window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay, get cam() { return cam; } };
 }

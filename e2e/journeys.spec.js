@@ -139,6 +139,79 @@ test('a new photo starts square at full detail, and gets a name no other photo p
   expect(await page.evaluate(() => window.__tm.G.pic.name)).toBe('Photo 4');
 });
 
+// ---------- the camera
+const noCamera = (page) => page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' })); });
+test('with the camera turned off, the camera screen says so plainly and a library photo works the same way', async ({ page }) => {
+  await fresh(page); await noCamera(page);
+  await page.locator('#mk').click();
+  await expect(page.locator('#cam')).toHaveClass(/on/);
+  await expect(page.locator('#cam-msg')).toContainText('The camera is off for Tilemoth');
+  await expect(page.locator('#cam-shot')).toBeDisabled();
+  await expect(page.locator('#cam-retry')).toBeVisible();
+  // a portrait photo from the library: shown as the picture it will be, square, at full detail
+  await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
+  await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');
+  await expect(page.locator('#cam-note')).toContainText('128 × 128 squares');
+  await expect(page.locator('#cam-shot')).toHaveAttribute('aria-label', 'Start colouring this picture');
+  // the slider still works, and the picture follows it
+  await page.locator('#cam-lvl').fill('0'); await page.waitForTimeout(300);
+  await expect(page.locator('#cam-note')).toContainText('32 × 32 squares');
+  // dragging the photo picks which square of it to colour
+  const before = await page.evaluate(() => document.getElementById('cam-cv').toDataURL());
+  const b = await page.locator('#cam-cv').boundingBox();
+  await page.locator('#cam-cv').dispatchEvent('pointerdown', { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2, pointerId: 4 });
+  await page.locator('#cam-cv').dispatchEvent('pointermove', { clientX: b.x + b.width / 2, clientY: b.y + b.height / 2 - 120, pointerId: 4 });
+  await page.locator('#cam-cv').dispatchEvent('pointerup', { pointerId: 4 }); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.getElementById('cam-cv').toDataURL())).not.toBe(before);
+  await page.locator('#cam-lvl').fill('100'); await page.waitForTimeout(300);
+  await page.locator('#cam-shot').click();
+  await expect(page.locator('#play')).toHaveClass(/on/);
+  await expect(page.locator('#cam')).not.toHaveClass(/on/);
+  expect(await page.evaluate(() => { const p = window.__tm.G.pic; return [p.user, p.w, p.h, p.name]; })).toEqual([true, 128, 128, 'Photo 1']);
+  // Back returns to the pictures, not to the camera
+  await page.locator('#back').click(); await expect(page.locator('#home')).toHaveClass(/on/);
+  await expect(page.locator('#cam')).not.toHaveClass(/on/);
+});
+
+test('@cam the camera shows a live view made of squares, and the shutter makes the picture on screen', async ({ page }) => {
+  await fresh(page);
+  await page.locator('#mk').click();
+  await expect(page.locator('#cam')).toHaveClass(/on/);
+  await expect.poll(() => page.evaluate(() => !!window.__tm.cam.stream)).toBe(true);
+  // the view is drawn from the camera at the slider's size: 128 across at Hard, 32 at Easy
+  await expect.poll(() => page.evaluate(() => { const c = document.getElementById('cam-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = new Set(); for (let i = 0; i < d.length; i += 16) s.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]); return c.width === 128 && s.size > 8; })).toBe(true);
+  await page.locator('#cam-lvl').fill('0');
+  await expect.poll(() => page.evaluate(() => document.getElementById('cam-cv').width)).toBe(32);
+  await expect(page.locator('#cam-note')).toContainText('32 × 32 squares');
+  // smooth enough: count frames for a second at Hard
+  await page.locator('#cam-lvl').fill('100');
+  const fps = await page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); }));
+  console.log('camera view frames in a second at 128 across:', fps);
+  expect(fps).toBeGreaterThan(20);
+  // the shutter freezes the frame, stops the camera and shows the picture as it will be coloured
+  await page.locator('#cam-shot').click();
+  await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');
+  expect(await page.evaluate(() => [!!window.__tm.cam.stream, document.getElementById('cam-v').srcObject])).toEqual([false, null]);
+  await expect(page.locator('#cam-note')).toContainText('128 × 128 squares');
+  await expect(page.locator('#cam-again')).toBeVisible();
+  // the picture you colour is the one that was on screen
+  const shown = await page.evaluate(() => document.getElementById('cam-cv').toDataURL());
+  await page.locator('#cam-shot').click();
+  await expect(page.locator('#play')).toHaveClass(/on/);
+  const made = await page.evaluate(() => { const T = window.__tm, p = T.G.pic, c = document.createElement('canvas'); c.width = p.w; c.height = p.h; const x = c.getContext('2d'), im = x.createImageData(p.w, p.h); p.cells.forEach((k, i) => { const h = p.colors[k].slice(1); im.data.set([parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16), 255], i * 4); }); x.putImageData(im, 0, 0); return c.toDataURL(); });
+  expect(made).toBe(shown);
+  // closing the camera, or the app going to the background, stops it
+  await page.locator('#back').click(); await expect(page.locator('#home')).toHaveClass(/on/);
+  await page.locator('#mk').click(); await expect.poll(() => page.evaluate(() => !!window.__tm.cam.stream)).toBe(true);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  expect(await page.evaluate(() => !!window.__tm.cam.stream)).toBe(false);
+  await page.evaluate(() => { Object.defineProperty(document, 'hidden', { value: false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
+  await expect.poll(() => page.evaluate(() => !!window.__tm.cam.stream)).toBe(true);
+  await page.locator('#cam-x').click();
+  await expect(page.locator('#cam')).not.toHaveClass(/on/);
+  expect(await page.evaluate(() => [!!window.__tm.cam.stream, location.hash])).toEqual([false, '']);
+});
+
 test('Square crops a photo to a square you can drag', async ({ page }) => {
   await fresh(page);
   await page.locator('#photo').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: photoPNG(160, 90) });
@@ -247,7 +320,10 @@ test('the week cards: one countdown; the photo button sits in the header, clear 
   // the photo button is in the top bar and opens the photo picker
   const mk = page.locator('#mk'), top = await page.locator('#home .top').boundingBox(), b = await mk.boundingBox();
   expect(b.y + b.height).toBeLessThanOrEqual(top.y + top.height);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), mk.click()]);
+  // it opens the camera screen, whose library button opens the photo picker
+  await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); });
+  await mk.click(); await expect(page.locator('#cam')).toHaveClass(/on/);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#cam-lib').click()]);
   expect(chooser).toBeTruthy();
 });
 
@@ -682,6 +758,14 @@ test.describe('screens look as expected', () => {
     await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
     await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('photo-picture.png');
+  });
+  test('the camera screen, with the camera off and then a library photo', async ({ page }) => {
+    await fresh(page); await noCamera(page);
+    await page.locator('#mk').click(); await expect(page.locator('#cam-msg')).toContainText('camera is off'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('camera-off.png');
+    await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
+    await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('camera-photo.png');
   });
   test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);

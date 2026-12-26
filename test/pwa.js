@@ -28,6 +28,12 @@ function makeSW(src) {
 const sw = fs.readFileSync(path.join(ROOT, 'site', 'sw.js'), 'utf8');
 const ver = sw.match(/VERSION = '(\w+)'/)[1];
 const html = fs.readFileSync(path.join(ROOT, 'site', 'index.html'), 'utf8');
+// ---------- headers: the camera is allowed for this site only (the photo camera), everything else stays off
+{
+  const hd = fs.readFileSync(path.join(ROOT, 'site', '_headers'), 'utf8'), pp = (hd.match(/Permissions-Policy: (.*)/) || [])[1] || '';
+  ok(/camera=\(self\)/.test(pp), 'Permissions-Policy lets this site, and only this site, use the camera');
+  ok(['microphone', 'geolocation', 'usb', 'bluetooth', 'serial', 'hid'].every((f) => pp.includes(`${f}=()`)), 'microphone, location and the rest stay off');
+}
 ok(html.includes(`TM_VERSION = "${ver}"`), 'page and service worker carry the same version');
 ok(!html.includes('__VERSION__') && !sw.includes('__'), 'no unfilled placeholders');
 (async () => {
