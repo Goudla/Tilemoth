@@ -659,13 +659,21 @@ test.describe('screens look as expected', () => {
     // Fill and Find are a size up on the iPad (the iPad sizes must come after the phone ones)
     expect((await page.locator('#find').boundingBox()).width).toBe(60);
     expect((await page.locator('#bucket').boundingBox()).width).toBe(60);
-    // every colour chip fits on the iPad bar, so none is cut at the edge or faded out
-    const chips = await page.evaluate(() => [...document.querySelectorAll('#sw .s:not(.gone)')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }));
-    expect(chips.length).toBeGreaterThanOrEqual(14);
-    expect(Math.min(...chips.map((c) => c[0]))).toBeGreaterThanOrEqual(12);
-    expect(Math.max(...chips.map((c) => c[1]))).toBeLessThanOrEqual(810 - 12);
-    await expect(page.locator('#sw')).toHaveClass(/fits/);
     await expect(page).toHaveScreenshot('ipad-colouring.png');
+    // more colours than fit: the bar keeps its soft edges and scrolls, and the last chip comes fully into view
+    const sw = page.locator('#sw');
+    expect(await sw.evaluate((s) => s.scrollWidth > s.clientWidth && !s.classList.contains('fits'))).toBe(true);
+    await sw.evaluate((s) => { s.scrollLeft = s.scrollWidth; }); await page.waitForTimeout(100);
+    const last = await page.locator('#sw .s:not(.gone)').last().boundingBox(), bar = await sw.boundingBox();
+    expect(last.x + last.width).toBeLessThanOrEqual(bar.x + bar.width + 0.5);
+  });
+  test('@ipad-only a picture whose colours all fit shows every chip with no faded edges', async ({ page }) => {
+    await fresh(page); await openPic(page, 'lift-off'); await page.waitForTimeout(400);
+    const sw = page.locator('#sw');
+    await expect(sw).toHaveClass(/fits/);
+    const bar = await sw.boundingBox(), chips = await page.locator('#sw .s').evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }));
+    expect(Math.min(...chips.map((c) => c[0]))).toBeGreaterThanOrEqual(bar.x);
+    expect(Math.max(...chips.map((c) => c[1]))).toBeLessThanOrEqual(bar.x + bar.width);
   });
 });
 
