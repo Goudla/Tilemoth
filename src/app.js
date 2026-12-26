@@ -487,7 +487,7 @@ function renderHome() {
   ['pics', 'gal'].forEach((t) => $('tab-' + t).setAttribute('aria-selected', (t === 'pics') === (homeTab === 'pictures')));
   const onPics = homeTab === 'pictures';
   $('cont').hidden = $('gal').hidden = !onPics; $('galw').hidden = onPics;
-  $('photo-cta').classList.toggle('off', !onPics || !p);
+  $('mk').style.display = p ? '' : 'none';
   if (onPics) renderPictures(p, prog); else renderGallery(p, prog, finished);
 }
 function renderPictures(p, prog) {
@@ -567,13 +567,7 @@ $('home').addEventListener('click', (e) => {
 });
 $('tab-pics').addEventListener('click', () => { homeTab = 'pictures'; renderHome(); $('home').scrollTop = 0; });
 $('tab-gal').addEventListener('click', () => { homeTab = 'gallery'; renderHome(); $('home').scrollTop = 0; });
-// the Photo button tucks away while you scroll down the pictures, and comes back when you scroll up
-let homeY = 0;
-$('home').addEventListener('scroll', () => {
-  const y = $('home').scrollTop;
-  document.querySelector('#home .top').classList.toggle('edge', y > 4);
-  if (Math.abs(y - homeY) > 8) { $('photo-cta').classList.toggle('tuck', y > homeY && y > 80); homeY = y; }
-}, { passive: true });
+$('home').addEventListener('scroll', () => document.querySelector('#home .top').classList.toggle('edge', $('home').scrollTop > 4), { passive: true });
 $('who').addEventListener('click', () => settingsSheet());
 $('jar').addEventListener('click', () => shopSheet());
 $('jar2').addEventListener('click', () => shopSheet());
@@ -922,7 +916,7 @@ function powerUI() {
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', 'Swipe to paint squares', price(ER.brush), w.dust < ER.brush)}
+    ${row('brush', 'brush', 'Brush', `Swipe to paint up to ${ER.brushMax} squares`, price(ER.brush), w.dust < ER.brush)}
     ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}

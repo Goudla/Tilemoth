@@ -52,6 +52,8 @@ svg.i .f{fill:currentColor;stroke:none}
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto}
 .brand img{width:36px;height:27px;image-rendering:pixelated}
 .brand b{font-size:24px;font-weight:900;letter-spacing:-.01em}
+.hbtn{width:44px;height:44px;border-radius:22px;background:var(--surface);color:var(--accent);box-shadow:var(--shadow);display:grid;place-items:center;flex:none}
+.hbtn svg{width:22px;height:22px}
 .who{width:44px;height:44px;border-radius:22px;background:var(--accent-soft);display:grid;place-items:center}
 .who img{width:24px;height:24px;image-rendering:pixelated}
 .seg{max-width:1040px;margin:6px auto 0;display:grid;grid-template-columns:1fr 1fr;background:var(--surface2);border-radius:20px;padding:4px;height:40px}
@@ -60,16 +62,20 @@ svg.i .f{fill:currentColor;stroke:none}
 @media(min-width:700px){.seg{max-width:400px}}
 .wrap{width:100%;max-width:1040px;margin:0 auto;padding:4px calc(16px + var(--sar)) 0 calc(16px + var(--sal))}
 .continue{margin-top:12px;display:flex;align-items:center;gap:14px;width:100%;min-height:88px;text-align:left;background:var(--surface);border-radius:var(--r);box-shadow:var(--shadow);padding:12px}
-.continue .th{width:64px;height:64px;border-radius:14px;background:var(--surface2);display:grid;place-items:center;flex:none;padding:4px}
-.continue .th canvas{width:100%;height:100%;object-fit:contain;image-rendering:pixelated;border-radius:4px}
+.continue .th{position:relative;width:64px;height:64px;border-radius:14px;background:var(--surface2);flex:none}
+/* the art fits inside its tile whatever its shape: a tall picture used to run out of the bottom */
+.continue .th canvas{position:absolute;inset:4px;width:calc(100% - 8px);height:calc(100% - 8px);object-fit:contain;image-rendering:pixelated;border-radius:4px}
 .continue .tx{flex:1}
 .continue small{display:block;color:var(--ink2);font-size:13px;font-weight:700}
 .continue b{display:block;font-size:18px;font-weight:900;line-height:1.25}
 .continue .pr{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12px;color:var(--ink2);font-weight:700}
 .continue .pr .bar{width:110px;margin:0}
 .continue .go{margin-left:auto;background:var(--accent);color:var(--accent-ink);border-radius:20px;min-width:92px;height:40px;padding:0 16px;display:grid;place-items:center;font-weight:900;font-size:15px;flex:none}
-.continue.daily{background:var(--dark);color:#fff;box-shadow:none}
-.continue.daily .th{background:rgba(255,255,255,.1)}
+/* today's picture: the art leads */
+.continue.daily{background:var(--dark);color:#fff;box-shadow:none;min-height:120px;gap:16px}
+.continue.daily .th{width:96px;height:96px;border-radius:18px;background:rgba(255,255,255,.1)}
+.continue.daily .th canvas{inset:6px;width:calc(100% - 12px);height:calc(100% - 12px)}
+.continue.daily b{font-size:20px}
 .continue.daily small{color:var(--sun)}
 .continue.daily .sub{display:flex;align-items:center;gap:4px;color:rgba(255,255,255,.82);font-weight:700;margin-top:2px}
 .continue.daily .sub svg{width:16px;height:16px}
@@ -108,13 +114,6 @@ svg.i .f{fill:currentColor;stroke:none}
 .card.make .th{color:var(--accent)}
 .card.make .th svg{width:40%;height:40%;stroke-width:1.6}
 .foot{color:var(--ink2);font-size:13px;text-align:center;margin:28px 0 0}
-.photo-cta{position:fixed;right:calc(16px + var(--sar));bottom:calc(16px + max(var(--sab),8px));z-index:4;pointer-events:none}
-.photo-cta button{pointer-events:auto;display:flex;align-items:center;gap:8px;height:48px;padding:0 18px 0 14px;border-radius:24px;background:var(--ink);color:var(--bg);font-weight:900;font-size:16px;box-shadow:0 8px 20px rgba(42,36,51,.28)}
-.photo-cta svg{width:22px;height:22px}
-.photo-cta.off{display:none}
-.photo-cta button{transition:transform .25s ease,opacity .25s ease}
-.photo-cta.tuck button{transform:translateY(calc(100% + 32px));opacity:0;pointer-events:none}
-@media(prefers-reduced-motion:reduce){.photo-cta button{transition:none}}
 /* gallery */
 .ghead h2{margin:18px 0 2px;font-size:22px;font-weight:900}
 .ghead p{margin:0;color:var(--ink2);font-size:13px;font-weight:700}
@@ -230,7 +229,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .dpill svg{width:20px;height:20px}
 .pw{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:0 18px 0 14px;text-align:left;position:relative}
 .pw+.pw::before{content:"";position:absolute;left:70px;right:18px;top:0;height:1px;background:var(--line)}
-.pw .ic{width:44px;height:44px;border-radius:22px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
+.pw .ic{width:44px;height:44px;border-radius:14px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}
 .pw .ic svg{width:22px;height:22px}
 .pw.find .ic{background:var(--accent);color:#fff}
 .pw span{flex:1}
@@ -442,7 +441,7 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .plus-list{text-align:left;margin:6px 0 8px;padding-left:22px;font-weight:800;line-height:1.7}
 .btn[disabled]{opacity:.5}
 
-@media(max-width:360px){.brand b{font-size:20px}}
+@media(max-width:360px){.brand b{font-size:20px}.top-row{gap:6px}.hbtn{width:40px;height:40px}}
 .fail{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px;text-align:center}
 .fail button{min-height:48px;padding:0 22px;border-radius:22px;background:var(--accent);color:var(--accent-ink);font-weight:900}
 .sheet a{color:var(--accent)}

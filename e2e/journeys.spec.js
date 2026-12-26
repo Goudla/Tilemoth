@@ -128,18 +128,31 @@ test('a photo becomes a picture, with one slider from Easy to Hard', async ({ pa
   expect(pic.bottom).toBeLessThanOrEqual((await page.locator('#bucket').boundingBox()).y);
 });
 
-test('the week cards: one countdown, and the Photo button tucks away while scrolling down', async ({ page }) => {
+test('the week cards: one countdown; the photo button sits in the header, clear of the pictures', async ({ page }) => {
   await fresh(page);
   await expect(page.locator('#ev-week [data-cd]')).toHaveCount(1);
   await expect(page.locator('#ev-hunt [data-cd]')).toHaveCount(0);
   await expect(page.locator('#ev-hunt')).toContainText('Any picture');
   // today is marked, so you can see where you are in the week
   await expect(page.locator('#ev-week .week i.today')).toHaveCount(1);
-  const cta = page.locator('#photo-cta');
-  await page.locator('#home').evaluate((h) => { h.scrollTop = 600; });
-  await expect(cta).toHaveClass(/tuck/);
-  await page.locator('#home').evaluate((h) => { h.scrollTop = 300; });
-  await expect(cta).not.toHaveClass(/tuck/);
+  // the photo button is in the top bar and opens the photo picker
+  const mk = page.locator('#mk'), top = await page.locator('#home .top').boundingBox(), b = await mk.boundingBox();
+  expect(b.y + b.height).toBeLessThanOrEqual(top.y + top.height);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), mk.click()]);
+  expect(chooser).toBeTruthy();
+});
+
+test('the picture in Keep going and Today\'s picture stays inside its tile, even a tall one', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  const p = await cellXY(page, await target(page)); await page.touchscreen.tap(p.x, p.y); await page.waitForTimeout(300);
+  await page.locator('#back').click(); await expect(page.locator('#home')).toHaveClass(/on/);
+  await expect(page.locator('.continue[data-id="lighthouse-bay"]')).toBeVisible();
+  const out = await page.evaluate(() => [...document.querySelectorAll('.continue .th')].map((t) => {
+    const a = t.getBoundingClientRect(), c = t.querySelector('canvas').getBoundingClientRect();
+    return c.top >= a.top - 0.5 && c.bottom <= a.bottom + 0.5 && c.left >= a.left - 0.5 && c.right <= a.right + 0.5;
+  }));
+  expect(out.length).toBeGreaterThanOrEqual(2);
+  expect(out.every(Boolean)).toBe(true);
 });
 
 test('Fill paints a whole patch with one tap; off, a tap paints one square', async ({ page }) => {
