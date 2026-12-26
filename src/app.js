@@ -1555,7 +1555,7 @@ function nextPicture() {
 function showFinish(fresh) {
   const pic = G.pic, nx = nextPicture(), pay0 = fresh && G.payout, earned = pay0 ? pay0.finish + pay0.daily : 0;
   const el = $('done');
-  el.innerHTML = `<button class="x" id="d-x" aria-label="Back to pictures">${ICON('close')}</button>
+  el.innerHTML = `<button class="x cap" id="d-x" aria-label="Back to pictures"><i class="cbg"></i>${ICON('close')}</button>
     <p class="kick">FINISHED</p><h1>${esc(pic.name)}</h1><p class="dfacts">${pic.colors.length} colours · ${paintable(pic).toLocaleString()} squares</p>
     <div class="mat"><img class="mo-on" src="${pid() ? mothURL(eco.wallet(pid()).comp, 6) : spriteURL('moth', 6)}" alt=""></div>
     ${earned ? `<div class="pills"><span class="dpill">${ICON('dust')}+${earned} Moondust</span></div>` : ''}
@@ -1585,7 +1585,7 @@ function openViewer(id) {
 function renderViewer() {
   const el = $('view'), id = viewer.list[viewer.i], pic = picById(id); if (!pic) { show('home'); return; }
   const w = pid() ? eco.wallet(pid()) : { cards: [] }, n = viewer.list.length, when = viewer.when(id);
-  el.innerHTML = `<button class="x" id="v-x" aria-label="Close">${ICON('close')}</button><div class="vtop">${viewer.i + 1} of ${n}</div>
+  el.innerHTML = `<button class="x cap" id="v-x" aria-label="Close"><i class="cbg"></i>${ICON('close')}</button><div class="vtop">${viewer.i + 1} of ${n}</div>
     <div class="vtrack" id="v-track"><div class="vbox"><div></div></div></div>
     ${n > 1 ? `<div class="dots" aria-hidden="true">${viewer.list.map((_, j) => `<i class="${j === viewer.i ? 'on' : ''}"></i>`).join('')}</div>` : ''}
     <div class="vinfo"><h2>${esc(pic.name)}</h2><p>Finished ${when ? (/^(Today|Yesterday)$/.test(when) ? when.toLowerCase() : 'on ' + when) : ''} · ${pic.colors.length} colours · ${paintable(pic).toLocaleString()} squares</p>

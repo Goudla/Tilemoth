@@ -21,9 +21,9 @@
   <header class="top">
     <div class="top-row">
       <div class="brand"><img id="logo" alt=""><b>Tilemoth</b></div>
-      <button class="hbtn" id="mk" aria-label="Make a picture from a photo"><svg class="i"><use href="#i-camera"/></svg></button>
-      <button class="jar" id="jar" aria-label="Moondust and moths"><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
-      <button class="who" id="who" aria-label="Players and settings"><img alt=""></button>
+      <button class="hbtn cap" id="mk" aria-label="Make a picture from a photo"><i class="cbg"></i><svg class="i"><use href="#i-camera"/></svg></button>
+      <button class="jar cap" id="jar" aria-label="Moondust and moths"><i class="cbg"></i><svg class="i"><use href="#i-dust"/></svg><span>0</span></button>
+      <button class="who cap" id="who" aria-label="Players and settings"><i class="cbg"></i><img alt=""></button>
     </div>
     <div class="seg" role="tablist" aria-label="Pictures or gallery">
       <button role="tab" id="tab-pics" aria-selected="true">Pictures</button>
@@ -65,7 +65,7 @@
 <div id="view" class="screen dark" aria-label="Gallery picture"></div>
 
 <div id="cam" class="screen" role="dialog" aria-modal="true" aria-label="Make a picture from a photo" aria-hidden="true" data-state="live">
-  <div class="cam-top"><button class="hbtn" id="cam-x" aria-label="Close"><svg class="i"><use href="#i-close"/></svg></button><b>Make a picture</b><span class="cam-gap"></span></div>
+  <div class="cam-top"><button class="hbtn cap" id="cam-x" aria-label="Close"><i class="cbg"></i><svg class="i"><use href="#i-close"/></svg></button><b>Make a picture</b><span class="cam-gap"></span></div>
   <div class="cam-stage"><canvas id="cam-cv" width="128" height="128" aria-label="Preview of your picture"></canvas><div class="cam-msg" id="cam-msg" role="status"></div></div>
   <p class="hint" id="cam-note"></p>
   <label class="rng cam-rng"><span>How hard</span><input type="range" id="cam-lvl" min="0" max="100" step="5" value="100" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
