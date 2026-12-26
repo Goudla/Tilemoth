@@ -110,7 +110,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   const pr = (k) => doc.querySelector(`[data-pw=${k}]`);
   ok(!pr('brush').classList.contains('short') && pr('bomb').classList.contains('short') && /^Need/.test(pr('bomb').querySelector('em').textContent.trim()) && !/Need/.test(pr('brush').querySelector('em').textContent), 'with 7 Moondust the Bomb row says Need 8 and the Brush row shows its price');
   ok(pr('bomb').getAttribute('aria-label') === 'Bomb, costs 8 Moondust, you have 7', 'the row tells a screen reader the price and what you have');
-  ok(/within 4 squares/.test(pr('bomb').textContent), 'the Bomb says how far it reaches');
+  ok(/All colours, 4 squares out/.test(pr('bomb').textContent), 'the Bomb says how far it reaches');
   doc.getElementById('more').click(); await wait(5); live.dust = keep;
   // hidden moth: found with help pays nothing, but still goes in the Mothbook
   const mc = G.moth; ok(mc >= 0, 'picture has a hidden moth square');

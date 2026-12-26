@@ -978,8 +978,8 @@ function powerUI() {
   };
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
     ${row('find', 'find', 'Find', 'Shows a missed square', ER.find, fc.short, fc.via === 'dust' ? null : (id ? eco.availableFinds(id) : 0))}
-    ${row('brush', 'brush', 'Brush', `Swipe any colours, up to ${ER.brushMax}`, ER.brush, w.dust < ER.brush)}
-    ${row('bomb', 'bomb', 'Bomb', `Paints every colour within ${ER.bombR} squares`, ER.bomb, w.dust < ER.bomb)}
+    ${row('brush', 'brush', 'Brush', `Any colours, up to ${ER.brushMax}`, ER.brush, w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', `All colours, ${ER.bombR} squares out`, ER.bomb, w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, ER.lantern, w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, wc, w.dust < wc)}
     ${w.dust < Math.max(ER.lantern, wc) ? `<p class="pw-f">${ICON('dust')}Earn Moondust by colouring by hand</p>` : ''}`;
