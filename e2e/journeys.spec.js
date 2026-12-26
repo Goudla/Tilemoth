@@ -227,6 +227,15 @@ test('Fill uses Fills: the badge counts down, and with none left a tap paints on
   expect((await state(page)).filled - b.filled).toBe(1);
   await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('#filln')).toHaveClass(/cost/);
+  // tapping Fill now spends nothing: it opens the power-ups, and 25 more Fills is a priced row you choose
+  await page.evaluate(() => { window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust = 12; });
+  await page.locator('#bucket').click();
+  await expect(page.locator('#power')).toHaveClass(/on/);
+  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(12);
+  await page.locator('[data-pw="fills"]').click();
+  await expect(page.locator('#filln')).toHaveText('25');
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'true');
+  expect(await page.evaluate(() => window.__tm.eco.wallet(localStorage.getItem('tm:cur')).dust)).toBe(7);
 });
 
 test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {

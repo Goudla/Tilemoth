@@ -42,13 +42,19 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   ok(c1 >= 0 && r1 - G.remain[k1] === 1 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'out of Fills: the tap paints one square and Fill turns off');
   ok(G.msg && /Out of Fills/.test(G.msg.text), 'and says so: ' + (G.msg && G.msg.text));
   ok(doc.getElementById('filln').classList.contains('cost') && /5$/.test(doc.getElementById('filln').textContent), 'the Fill badge shows the Moondust price of 25 more');
-  // tapping Fill with too little Moondust spends nothing and keeps Fill off
-  wf.dust = 3; doc.getElementById('bucket').click(); await wait(5);
-  ok(wf.dust === 3 && wf.fills === 0 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'with 3 Moondust, tapping Fill spends nothing and Fill stays off');
-  ok(G.msg && /come back tomorrow/.test(G.msg.text), 'and says Fills come back tomorrow: ' + (G.msg && G.msg.text));
-  // with enough, tapping Fill gets 25 more for 5 and turns Fill on
+  // tapping Fill with none left spends nothing: it opens the power-ups, where 25 Fills is a priced row
   wf.dust = 12; doc.getElementById('bucket').click(); await wait(5);
-  ok(wf.dust === 7 && wf.fills === 25 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'tapping Fill gets 25 Fills for 5 Moondust and turns Fill on');
+  const fillsRow = doc.querySelector('#power [data-pw="fills"]');
+  ok(wf.dust === 12 && wf.fills === 0 && doc.getElementById('power').classList.contains('on') && fillsRow && /25 Fills/.test(fillsRow.textContent) && /5/.test(fillsRow.querySelector('em').textContent), 'out of Fills, tapping Fill spends nothing and opens the power-ups with a 25 Fills row for 5');
+  // with too little Moondust the row spends nothing and keeps Fill off
+  wf.dust = 3; doc.getElementById('bucket').click(); await wait(5);
+  doc.querySelector('#power [data-pw="fills"]').click(); await wait(5);
+  ok(wf.dust === 3 && wf.fills === 0 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'with 3 Moondust, the Fills row spends nothing and Fill stays off');
+  ok(G.msg && /come tomorrow/.test(G.msg.text), 'and says Fills come tomorrow: ' + (G.msg && G.msg.text));
+  // with enough, the row gets 25 more for 5 and turns Fill on
+  wf.dust = 12; doc.getElementById('bucket').click(); await wait(5);
+  doc.querySelector('#power [data-pw="fills"]').click(); await wait(5);
+  ok(wf.dust === 7 && wf.fills === 25 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'the Fills row gets 25 Fills for 5 Moondust and turns Fill on');
   wf.dust = 0; wf.fills = 119;
   // Find: 3 free, then 5 Moondust; the patch it shows earns nothing; the same square again is free
   const sel = G.remain.findIndex((r, k) => r > 40 && k !== big); G.sel = sel; T.updateSwatches(false);
@@ -63,9 +69,9 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   const live = T.eco.wallet(JSON.parse(win.localStorage.getItem('tm:players'))[0].id); live.dust = 200;
   tap(win, T, G.lastFind); await wait(5); T.findNext();
   ok(live.dust === 195, 'the next Find costs 5 Moondust');
-  // power-ups: the + on Find opens Find, Brush, Bomb, Lantern and Wand with prices
+  // power-ups: the + on Find opens Fills, Find, Brush, Bomb, Lantern and Wand with prices
   doc.getElementById('more').click(); await wait(5);
-  ok(doc.getElementById('power').classList.contains('on') && [...doc.querySelectorAll('#power .pw')].map((b) => b.dataset.pw).join() === 'find,brush,bomb,lantern,wand', 'the + opens Power-ups: Find, Brush, Bomb, Lantern, Wand');
+  ok(doc.getElementById('power').classList.contains('on') && [...doc.querySelectorAll('#power .pw')].map((b) => b.dataset.pw).join() === 'fills,find,brush,bomb,lantern,wand', 'the + opens Power-ups: Fills, Find, Brush, Bomb, Lantern, Wand');
   ok(/Paints all the \d+s left/.test(doc.getElementById('power').textContent), 'the Wand says what it paints');
   const d1 = live.dust; doc.querySelector('[data-pw=lantern]').click(); await wait(5);
   ok(live.dust === d1 - 10 && G.lantern && [...G.pic.cells].every((k, i) => k !== G.sel || G.filled[i] || G.helped[i]), 'Lantern costs 10, lights every square left and marks them');

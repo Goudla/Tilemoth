@@ -708,18 +708,21 @@ function fillUI() {
 }
 $('bucket').addEventListener('click', () => {
   const id = pid();
-  // turning Fill on with none left asks for 25 more, for 5 Moondust; nothing is ever spent without this tap
-  if (!fillOn() && id && eco.fillsLeft(id) <= 0) {
-    const r = eco.buyFills(id);
-    if (!r.ok) {
-      toast(`${ER.fillFree} more Fills come back tomorrow. Hold and drag to paint for now`, 3200);
-      const b = $('bucket'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
-      return;
-    }
-    jarUI(); toast(`${ER.fillPack} more Fills for ${ER.fillPackDust} Moondust`);
-  }
+  // turning Fill on with none left opens the power-ups, where 25 more is a priced row: nothing is spent from this button
+  if (!fillOn() && id && eco.fillsLeft(id) <= 0) { openPower(); return; }
   settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400);
+  if (!fillOn() && !settings.toldHold) { settings.toldHold = true; saveSettings(); toast('Fill off. Tap paints one square, or hold one, then drag', 3200); }
 });
+function buyFills() {
+  const id = pid(); if (!id) return;
+  const r = eco.buyFills(id);
+  if (!r.ok) {
+    toast(`${ER.fillFree} more Fills come tomorrow. Hold a square, then drag to paint for now`, 3200);
+    const b = $('bucket'); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle');
+    return;
+  }
+  earnFx(-ER.fillPackDust); jarUI(); settings.fill = true; saveSettings(); fillUI(); toast(`${ER.fillPack} more Fills`);
+}
 // a Fill tap paints the whole patch and uses a Fill; a patch of one square needs none.
 // With none left, Fill turns itself off and the tap paints the one square, so the picture never stops.
 function fillTap(i) {
@@ -727,7 +730,7 @@ function fillTap(i) {
   if (patchOf(i).length < 2 || !id) return floodFrom(i);
   if (eco.useFill(id)) { const n = floodFrom(i); fillUI(); return n; }
   settings.fill = false; saveSettings(); fillUI();
-  toast(`Out of Fills. Tap Fill for ${ER.fillPack} more (${ER.fillPackDust} Moondust)`, 3200);
+  toast('Out of Fills. Tap Fill to get more, or hold a square, then drag', 3200);
   return fillCell(i) ? 1 : 0;
 }
 fillUI();
@@ -951,8 +954,9 @@ function powerUI() {
   const price = (n) => `<em>${ICON('dust')}${n}</em>`;
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
+    ${id ? row('fills', 'bucket', `${ER.fillPack} Fills`, `Fill paints a whole patch. ${eco.fillsLeft(id)} left`, price(ER.fillPackDust), w.dust < ER.fillPackDust) : ''}
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', `Swipe to paint ${ER.brushMax} squares`, price(ER.brush), w.dust < ER.brush)}
+    ${row('brush', 'brush', 'Brush', `Swipe over any colours, up to ${ER.brushMax}`, price(ER.brush), w.dust < ER.brush)}
     ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
@@ -969,7 +973,7 @@ $('pveil').addEventListener('pointerdown', (e) => { e.preventDefault(); closePow
 $('power').addEventListener('click', (e) => {
   const b = e.target.closest('[data-pw]'); if (!b) return;
   const what = b.dataset.pw; closePower();
-  if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
+  if (what === 'fills') buyFills(); else if (what === 'find') findNext(); else if (what === 'lantern') lantern(); else if (what === 'wand') wand(); else arm(what);
 });
 // Find: a tap finds, holding it opens the power-ups. How long the finger was down decides, not which
 // timer ran first, so a busy moment can't turn a quick tap into a hold.
