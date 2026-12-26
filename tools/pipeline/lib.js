@@ -147,7 +147,8 @@ function gate(p) {
   if (m.biggest > (p.tier <= 1 ? 0.8 : 0.7)) errors.push(`one colour covers ${Math.round(m.biggest * 100)}% of the picture`);
   if (m.minutes < t.minutes[0] * 0.5 || m.minutes > t.minutes[1] * 2) errors.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
   else if (m.minutes < t.minutes[0] || m.minutes > t.minutes[1]) warnings.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
-  if (m.outline === null) { /* a scene, not a subject on a plain background */ }
+  // photos (library pictures) have no drawn outline to judge
+  if (m.outline === null || p.source === 'library') { /* a scene, or a photo */ }
   else if (m.outline >= 0.3 && m.outline < 0.7) errors.push(`the dark outline has gaps: only ${Math.round(m.outline * 100)}% of the subject's edge is outlined`);
   else if (m.outline >= 0.7 && m.outline < 0.85) warnings.push(`${Math.round(m.outline * 100)}% of the subject's edge is outlined; look for gaps`);
   else if (m.outline < 0.3) warnings.push('no dark outline round the subject');

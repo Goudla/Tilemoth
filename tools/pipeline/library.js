@@ -157,9 +157,16 @@ function cropFor(w, h, inset = 0) {
           const id = slug(niceName(w.title)) + '-' + slug(w.museum.split(' ').map((x) => x[0]).join('')) + w.objectId;
           const def = { id, name: niceName(w.title), tier: set.tier, buffer: bytes, side: set.grid, k: t.colours[1], crop: cropFor(img.width, img.height, set.inset ?? (w.museum === 'Wikimedia Commons' ? 0 : 0.05)),
             outlineL: set.outlineL ?? 10, minPatch: set.minPatch ?? 2, mergeDE: set.mergeDE ?? 6, minDE: set.minDE ?? 8, minColour: set.minColour ?? 6, chroma: set.chroma ?? 1.25 };
-          let p = await convert(def); delete p.counts;
-          p = L.clean(p, { maxColours: t.colours[1] });
-          const g = L.gate(p);
+          // a set can list smaller sizes to fall back to: a single subject on a plain background is
+          // often too quick for a Big picture but right for Getting good
+          let p, g;
+          for (const [tier, side] of [[set.tier, set.grid]].concat(set.fallback || [])) {
+            const tt = L.TIERS[tier];
+            p = await convert({ ...def, tier, side, k: tt.colours[1] }); delete p.counts;
+            p = { ...L.clean(p, { maxColours: tt.colours[1] }), source: 'library' };
+            g = L.gate(p);
+            if (g.ok) break;
+          }
           const credit = { title: w.title, artist: w.artist, date: w.date, museum: w.museum, objectUrl: w.objectUrl, imageUrl: w.imageUrl, licence: w.licence, licenceEvidence: w.evidence };
           const rec = { ...p, set: set.set, source: 'library', credit, gate: { ok: g.ok, errors: g.errors, warnings: g.warnings, minutes: g.m && Math.round(g.m.minutes) } };
           fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify(rec) + '\n');
