@@ -143,8 +143,9 @@ function cropFor(w, h, inset = 0) {
     for (const { museum, q } of set.queries) {
       let works = [];
       try { works = await finders[museum](q, set.per || 24); } catch (e) { skipped.push(`${museum} "${q}": ${e.message}`); continue; }
+      let fromThis = 0; // a few per search, so a set isn't eight photos of the same animal
       for (const w of works) {
-        if (made.length >= (set.candidates || 24)) break;
+        if (made.length >= (set.candidates || 24) || fromThis >= (set.perQuery || 3)) break;
         if (seen.has(w.objectUrl) || taken.has(w.objectUrl)) continue; seen.add(w.objectUrl);
         if (AVOID.test(`${w.title} ${w.kind} ${w.desc || ''}`) || !KIND_OK.test(w.kind) || KIND_NO.test(`${w.title} ${w.kind}`)) { skipped.push(`${w.title}: skipped by its title or type`); continue; }
         try {
@@ -160,7 +161,7 @@ function cropFor(w, h, inset = 0) {
           const rec = { ...p, set: set.set, source: 'library', credit, gate: { ok: g.ok, errors: g.errors, warnings: g.warnings, minutes: g.m && Math.round(g.m.minutes) } };
           fs.writeFileSync(path.join(dir, id + '.json'), JSON.stringify(rec) + '\n');
           fs.writeFileSync(path.join(dir, id + '.png'), L.render(p, { scale: Math.max(3, Math.round(360 / p.w)) }));
-          made.push({ rec, ok: g.ok });
+          made.push({ rec, ok: g.ok }); fromThis++;
         } catch (e) { skipped.push(`${w.title}: ${e.message}`); }
         await wait(1000); // the museums ask for about one request a second
       }

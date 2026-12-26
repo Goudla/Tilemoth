@@ -1,10 +1,320 @@
 [
-  { "set": "Birds", "tier": 2, "grid": 64, "candidates": 20, "per": 8, "queries": [ { "museum": "commons", "q": "parrot" }, { "museum": "commons", "q": "kingfisher" }, { "museum": "commons", "q": "toucan" }, { "museum": "commons", "q": "flamingo" }, { "museum": "aic", "q": "bird flowers woodblock print" } ] },
-  { "set": "In the garden", "tier": 2, "grid": 64, "candidates": 20, "per": 8, "queries": [ { "museum": "commons", "q": "tulips" }, { "museum": "commons", "q": "sunflower" }, { "museum": "commons", "q": "rose flower" }, { "museum": "commons", "q": "lotus flower" }, { "museum": "aic", "q": "flowers woodblock print" } ] },
-  { "set": "Under the sea", "tier": 2, "grid": 64, "candidates": 20, "per": 8, "queries": [ { "museum": "commons", "q": "clownfish" }, { "museum": "commons", "q": "sea turtle" }, { "museum": "commons", "q": "starfish" }, { "museum": "commons", "q": "coral reef fish" }, { "museum": "aic", "q": "fish woodblock print" } ] },
-  { "set": "Bugs", "tier": 2, "grid": 64, "candidates": 16, "per": 8, "queries": [ { "museum": "commons", "q": "butterfly" }, { "museum": "commons", "q": "ladybird" }, { "museum": "commons", "q": "dragonfly" } ] },
-  { "set": "Sweet treats", "tier": 2, "grid": 64, "candidates": 16, "per": 8, "queries": [ { "museum": "commons", "q": "cupcake" }, { "museum": "commons", "q": "macarons" }, { "museum": "commons", "q": "strawberries" }, { "museum": "commons", "q": "fruit bowl" } ] },
-  { "set": "Furry friends", "tier": 3, "grid": 96, "candidates": 20, "per": 8, "queries": [ { "museum": "commons", "q": "red panda" }, { "museum": "commons", "q": "kitten" }, { "museum": "commons", "q": "rabbit" }, { "museum": "commons", "q": "hedgehog" }, { "museum": "commons", "q": "fox" } ] },
-  { "set": "Mountains and rivers", "tier": 3, "grid": 96, "candidates": 16, "per": 30, "queries": [ { "museum": "aic", "q": "Hiroshige landscape" }, { "museum": "cma", "q": "Hokusai landscape" } ] },
-  { "set": "Snow days", "tier": 3, "grid": 96, "candidates": 12, "per": 30, "queries": [ { "museum": "aic", "q": "snow woodblock print" }, { "museum": "cma", "q": "snow landscape print" } ] }
+ {
+  "set": "Bright birds",
+  "tier": 2,
+  "grid": 72,
+  "candidates": 30,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "macaw"
+   },
+   {
+    "museum": "commons",
+    "q": "rainbow lorikeet"
+   },
+   {
+    "museum": "commons",
+    "q": "kingfisher bird"
+   },
+   {
+    "museum": "commons",
+    "q": "puffin"
+   },
+   {
+    "museum": "commons",
+    "q": "peacock"
+   },
+   {
+    "museum": "commons",
+    "q": "hummingbird"
+   },
+   {
+    "museum": "commons",
+    "q": "toucan"
+   },
+   {
+    "museum": "commons",
+    "q": "flamingo"
+   },
+   {
+    "museum": "commons",
+    "q": "budgerigar"
+   },
+   {
+    "museum": "commons",
+    "q": "robin bird"
+   }
+  ]
+ },
+ {
+  "set": "Flowers",
+  "tier": 2,
+  "grid": 72,
+  "candidates": 24,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "sunflower"
+   },
+   {
+    "museum": "commons",
+    "q": "tulip"
+   },
+   {
+    "museum": "commons",
+    "q": "poppy flower"
+   },
+   {
+    "museum": "commons",
+    "q": "lotus flower"
+   },
+   {
+    "museum": "commons",
+    "q": "daisy flower"
+   },
+   {
+    "museum": "commons",
+    "q": "hibiscus"
+   },
+   {
+    "museum": "commons",
+    "q": "lavender field"
+   },
+   {
+    "museum": "commons",
+    "q": "water lily"
+   }
+  ]
+ },
+ {
+  "set": "Little creatures",
+  "tier": 2,
+  "grid": 72,
+  "candidates": 24,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "ladybug"
+   },
+   {
+    "museum": "commons",
+    "q": "butterfly"
+   },
+   {
+    "museum": "commons",
+    "q": "tree frog"
+   },
+   {
+    "museum": "commons",
+    "q": "chameleon"
+   },
+   {
+    "museum": "commons",
+    "q": "snail"
+   },
+   {
+    "museum": "commons",
+    "q": "dragonfly"
+   },
+   {
+    "museum": "commons",
+    "q": "bumblebee"
+   },
+   {
+    "museum": "commons",
+    "q": "caterpillar"
+   }
+  ]
+ },
+ {
+  "set": "Ponds and oceans",
+  "tier": 2,
+  "grid": 72,
+  "candidates": 24,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "goldfish"
+   },
+   {
+    "museum": "commons",
+    "q": "koi fish"
+   },
+   {
+    "museum": "commons",
+    "q": "clownfish"
+   },
+   {
+    "museum": "commons",
+    "q": "jellyfish"
+   },
+   {
+    "museum": "commons",
+    "q": "sea turtle"
+   },
+   {
+    "museum": "commons",
+    "q": "seahorse"
+   },
+   {
+    "museum": "commons",
+    "q": "octopus"
+   },
+   {
+    "museum": "commons",
+    "q": "duckling"
+   }
+  ]
+ },
+ {
+  "set": "Fruit and treats",
+  "tier": 2,
+  "grid": 72,
+  "candidates": 24,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "strawberries"
+   },
+   {
+    "museum": "commons",
+    "q": "watermelon slice"
+   },
+   {
+    "museum": "commons",
+    "q": "cherries"
+   },
+   {
+    "museum": "commons",
+    "q": "oranges fruit"
+   },
+   {
+    "museum": "commons",
+    "q": "doughnut"
+   },
+   {
+    "museum": "commons",
+    "q": "cupcake"
+   },
+   {
+    "museum": "commons",
+    "q": "macarons"
+   },
+   {
+    "museum": "commons",
+    "q": "pumpkin"
+   }
+  ]
+ },
+ {
+  "set": "Animal friends",
+  "tier": 3,
+  "grid": 112,
+  "candidates": 36,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "red panda"
+   },
+   {
+    "museum": "commons",
+    "q": "kitten"
+   },
+   {
+    "museum": "commons",
+    "q": "puppy"
+   },
+   {
+    "museum": "commons",
+    "q": "rabbit"
+   },
+   {
+    "museum": "commons",
+    "q": "hedgehog"
+   },
+   {
+    "museum": "commons",
+    "q": "fox cub"
+   },
+   {
+    "museum": "commons",
+    "q": "owl"
+   },
+   {
+    "museum": "commons",
+    "q": "penguin"
+   },
+   {
+    "museum": "commons",
+    "q": "giant panda"
+   },
+   {
+    "museum": "commons",
+    "q": "tiger cub"
+   },
+   {
+    "museum": "commons",
+    "q": "giraffe"
+   },
+   {
+    "museum": "commons",
+    "q": "elephant calf"
+   }
+  ]
+ },
+ {
+  "set": "Out and about",
+  "tier": 3,
+  "grid": 112,
+  "candidates": 24,
+  "per": 8,
+  "perQuery": 3,
+  "queries": [
+   {
+    "museum": "commons",
+    "q": "hot air balloon"
+   },
+   {
+    "museum": "commons",
+    "q": "lighthouse"
+   },
+   {
+    "museum": "commons",
+    "q": "autumn leaves"
+   },
+   {
+    "museum": "commons",
+    "q": "rainbow"
+   },
+   {
+    "museum": "commons",
+    "q": "sailboat"
+   },
+   {
+    "museum": "commons",
+    "q": "snowy mountain"
+   },
+   {
+    "museum": "commons",
+    "q": "windmill"
+   },
+   {
+    "museum": "commons",
+    "q": "tulip field"
+   }
+  ]
+ }
 ]
