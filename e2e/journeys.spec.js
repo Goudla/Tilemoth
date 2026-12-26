@@ -160,6 +160,32 @@ test('a photo picture shows a clear greyscale zoomed out, and white squares with
   expect(Math.min(px[0], px[1], px[2])).toBeGreaterThan(200);
 });
 
+test('a 128 x 128 photo picture pans, paints and finds quickly', async ({ page }) => {
+  await fresh(page);
+  const id = await page.evaluate(() => {
+    const T = window.__tm, w = 128, h = 128, d = new Uint8ClampedArray(w * h * 4); let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+    for (let i = 0; i < w * h; i++) { const n = (r() - 0.5) * 60; d.set([90 + n + (i % w), 120 + n, 60 + ((i / w) | 0), 255], i * 4); }
+    const p = T.makeFromPixels(d, w, h, 30, 'Big'); T.saveUserPic(p); return p.id;
+  });
+  await page.evaluate((x) => window.__tm.go(x), id); await expect(page.locator('#play')).toHaveClass(/on/);
+  // frame times while panning, measured as the gap between animation frames that each redraw the picture
+  const frames = (scale) => page.evaluate(async (sc) => {
+    const T = window.__tm, v = T.view;
+    if (sc) T.centreOn(64, 64, sc, false); else T.fitView();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const times = []; let last = performance.now();
+    for (let k = 0; k < 30; k++) { v.ox += k % 2 ? 3 : -3; T.clampView(); T.requestDraw(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); const t = performance.now(); times.push(t - last); last = t; }
+    times.sort((a, b) => a - b); return { median: Math.round(times[15]), worst: Math.round(times[29]) };
+  }, scale);
+  const whole = await frames(0), zoomed = await frames(30);
+  console.log('128 x 128 frame gaps in ms (CI software WebKit): whole', JSON.stringify(whole), 'zoomed', JSON.stringify(zoomed));
+  // a sanity bar for CI's software WebKit; phones draw on the GPU
+  expect(whole.median).toBeLessThan(100); expect(zoomed.median).toBeLessThan(100);
+  const t = await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel), t0 = performance.now(); T.fillCell(i); T.afterFill(); T.findNext(); return performance.now() - t0; });
+  console.log('paint a square and Find on 128 x 128, ms:', t.toFixed(1));
+  expect(t).toBeLessThan(500);
+});
+
 test('a photo becomes a picture, with one slider from Easy to Hard', async ({ page }) => {
   await fresh(page);
   await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
