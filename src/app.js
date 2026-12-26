@@ -12,6 +12,10 @@ const mix = (h, t, a) => { const p = rgb(h), q = rgb(t); return '#' + p.map((v, 
 // the picture before it's painted: a light grey that keeps the shapes readable and the numbers legible
 // unpainted squares in grey by lightness; the darkest (#bababa) keeps the ink numbers at 4.5:1
 const grey = (h) => { const l = lum(h); const g = Math.round(255 * (0.73 + 0.25 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+// a photo picture shows a true greyscale of the photo while unpainted, so you see it from the first second;
+// zoomed in to the numbers, a white wash keeps them legible (see draw)
+const greyWide = (h) => { const l = lum(h); const g = Math.round(255 * (0.3 + 0.66 * Math.sqrt(l))); const s = g.toString(16).padStart(2, '0'); return '#' + s + s + s; };
+const greysFor = (pic) => pic.colors.map(pic.user ? greyWide : grey);
 const now = () => (performance && performance.now ? performance.now() : Date.now());
 const calm = () => settings.calm || matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ICON = (id) => `<svg class="i"><use href="#i-${id}"/></svg>`;
@@ -596,7 +600,7 @@ function openPicture(id, fresh) {
   prog.order.forEach((i) => remain[pic.cells[i]]--);
   G = {
     pic, filled, helped, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
-    sel: 0, greys: pic.colors.map(grey), anims: [], ring: null, hold: null, gridA: 1, brush: null, sparks: [], stroke: [],
+    sel: 0, greys: greysFor(pic), anims: [], ring: null, hold: null, gridA: 1, brush: null, sparks: [], stroke: [],
     art: document.createElement('canvas'), dirty: true, lastFind: -1,
   };
   if (G.left === 0) G.done = true;
@@ -1151,6 +1155,12 @@ function draw() {
   // visible range
   const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
   const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
+  // a photo picture zoomed in to its numbers: unpainted squares wash to white so dark greys don't hide the numbers
+  if (pic.user && G.left > 0 && s >= numScale() && G.gridA > 0) {
+    ctx.globalAlpha = 0.86 * G.gridA; ctx.fillStyle = '#ffffff';
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.fillRect(ox + x * s, oy + y * s, s, s); }
+    ctx.globalAlpha = 1;
+  }
   // pop animation for freshly filled cells
   if (G.anims.length) {
     G.anims = G.anims.filter((a) => t - a.t < 220);
@@ -1472,7 +1482,7 @@ function artCanvas(pic, scale) {
 }
 function replayInto(c, pic, order, done) {
   const x = c.getContext('2d'); if (!x || c._replay) return;
-  const sc = c.width / pic.w, greys = pic.colors.map(grey), seq = order.length ? order : allCells(pic).filter((i) => pic.cells[i] >= 0);
+  const sc = c.width / pic.w, greys = greysFor(pic), seq = order.length ? order : allCells(pic).filter((i) => pic.cells[i] >= 0);
   for (let i = 0; i < pic.cells.length; i++) { const k = pic.cells[i]; if (k < 0) continue; x.fillStyle = greys[k]; x.fillRect((i % pic.w) * sc, ((i / pic.w) | 0) * sc, sc, sc); }
   const t0 = now(), dur = calm() ? 1 : 3000; let k0 = 0; c._replay = true;
   const step = () => {
@@ -1757,39 +1767,50 @@ function nameColours(cols) {
   });
 }
 // quantise RGBA pixels to k colours (k-means), tidy lone cells, number colours by size
+// A photo becomes a picture: colours chosen by k-means in OKLab (a colour space where equal steps look equal),
+// seeded k-means++ style so common colours get numbers before rare outliers. Big pictures keep single squares,
+// because that is where fur, grass and hair live; small ones tidy them away.
 function makeFromPixels(data, w, h, k, name, id) {
-  const n = w * h, px = new Float32Array(n * 3), alive = new Uint8Array(n);
+  const n = w * h, lab = new Float32Array(n * 3), alive = new Uint8Array(n);
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   for (let i = 0; i < n; i++) {
-    let r = data[i * 4], g = data[i * 4 + 1], b = data[i * 4 + 2];
     alive[i] = data[i * 4 + 3] > 100 ? 1 : 0;
-    const m = (r + g + b) / 3; r = m + (r - m) * 1.18; g = m + (g - m) * 1.18; b = m + (b - m) * 1.18; // a little more colour
-    px[i * 3] = clamp(r, 0, 255); px[i * 3 + 1] = clamp(g, 0, 255); px[i * 3 + 2] = clamp(b, 0, 255);
+    const r = lin(data[i * 4]), g = lin(data[i * 4 + 1]), b = lin(data[i * 4 + 2]);
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    lab[i * 3] = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s;
+    lab[i * 3 + 1] = (1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s) * 1.1; // a touch more colour
+    lab[i * 3 + 2] = (0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s) * 1.1;
   }
   const live = []; for (let i = 0; i < n; i++) if (alive[i]) live.push(i);
   if (live.length < 16) return null;
-  // seed centres far apart from each other, so small but distinct colours (eyes, a red ball) keep a number
-  const dist = (i, c) => { const dr = px[i * 3] - c[0], dg = px[i * 3 + 1] - c[1], db = px[i * 3 + 2] - c[2]; return dr * dr * 0.3 + dg * dg * 0.59 + db * db * 0.11; };
-  const mean = [0, 1, 2].map((ch) => live.reduce((a, i) => a + px[i * 3 + ch], 0) / live.length);
-  let C = [mean];
+  const d2 = (i, c) => { const a = lab[i * 3] - c[0], b = lab[i * 3 + 1] - c[1], e = lab[i * 3 + 2] - c[2]; return a * a + b * b + e * e; };
+  // seeding: k-means++ with a fixed random sequence, so the same photo always gives the same picture
+  let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
+  const C = [[...lab.subarray(live[0] * 3, live[0] * 3 + 3)]];
+  { let sx = 0, sy = 0, sz = 0; for (const i of live) { sx += lab[i * 3]; sy += lab[i * 3 + 1]; sz += lab[i * 3 + 2]; } C[0] = [sx / live.length, sy / live.length, sz / live.length]; }
   const md = new Float32Array(n).fill(Infinity);
   while (C.length < k) {
-    let best = -1, bd = -1;
-    for (const i of live) { md[i] = Math.min(md[i], dist(i, C[C.length - 1])); if (md[i] > bd) { bd = md[i]; best = i; } }
-    if (bd < 60) break;
-    C.push([px[best * 3], px[best * 3 + 1], px[best * 3 + 2]]);
+    let tot = 0; const last = C[C.length - 1];
+    for (const i of live) { md[i] = Math.min(md[i], d2(i, last)); tot += md[i]; }
+    if (tot <= 1e-9) break;
+    let r = rnd() * tot, pick = live[live.length - 1];
+    for (const i of live) { r -= md[i]; if (r <= 0) { pick = i; break; } }
+    C.push([lab[pick * 3], lab[pick * 3 + 1], lab[pick * 3 + 2]]);
   }
-  const asg = new Int8Array(n).fill(-1);
-  for (let it = 0; it < 12; it++) {
-    const sum = C.map(() => [0, 0, 0, 0]);
+  const asg = new Int16Array(n).fill(-1);
+  for (let it = 0; it < 14; it++) {
+    const sum = C.map(() => [0, 0, 0, 0]); let moved = 0;
     for (const i of live) {
       let best = 0, bd = Infinity;
-      for (let j = 0; j < C.length; j++) { const d = dist(i, C[j]); if (d < bd) { bd = d; best = j; } }
-      asg[i] = best; const t = sum[best]; t[0] += px[i * 3]; t[1] += px[i * 3 + 1]; t[2] += px[i * 3 + 2]; t[3]++;
+      for (let j = 0; j < C.length; j++) { const d = d2(i, C[j]); if (d < bd) { bd = d; best = j; } }
+      if (asg[i] !== best) moved++;
+      asg[i] = best; const t = sum[best]; t[0] += lab[i * 3]; t[1] += lab[i * 3 + 1]; t[2] += lab[i * 3 + 2]; t[3]++;
     }
-    C = C.map((c, j) => (sum[j][3] ? [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]] : c));
+    for (let j = 0; j < C.length; j++) if (sum[j][3]) C[j] = [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]];
+    if (moved < live.length * 0.002) break;
   }
-  // tidy: a lone cell takes its most common neighbour
-  for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+  // a small picture tidies lone squares; a detailed one keeps them, because that's the fur and the grass
+  if (Math.max(w, h) <= 48) for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const i = y * w + x; if (asg[i] < 0) continue;
     const cnt = {}; let same = false;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
@@ -1798,12 +1819,19 @@ function makeFromPixels(data, w, h, k, name, id) {
     }
     if (!same) { const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0]; if (top !== undefined) asg[i] = +top; }
   }
-  // drop unused colours and number by size
   const used = C.map(() => 0); for (let i = 0; i < n; i++) if (asg[i] >= 0) used[asg[i]]++;
   const order = C.map((_, j) => j).filter((j) => used[j] > 0).sort((a, b) => used[b] - used[a]);
   const remap = {}; order.forEach((j, x) => (remap[j] = x));
   const cells = new Int8Array(n); for (let i = 0; i < n; i++) cells[i] = asg[i] < 0 ? -1 : remap[asg[i]];
-  const cols = order.map((j) => '#' + C[j].map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''));
+  // back to sRGB, without the extra colour
+  const toHex = (c) => {
+    const L = c[0], A = c[1] / 1.1, B = c[2] / 1.1;
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    const rl = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, gl = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, bl = -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s;
+    const g = (v) => { v = clamp(v, 0, 1); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); };
+    return '#' + [rl, gl, bl].map((v) => g(v).toString(16).padStart(2, '0')).join('');
+  };
+  const cols = order.map((j) => toHex(C[j]));
   return buildPic(id || 'my-' + Math.random().toString(36).slice(2, 8), name, w, h, cells, cols);
 }
 function saveUserPic(pic) {
@@ -1830,16 +1858,20 @@ $('photo').addEventListener('change', () => {
     URL.revokeObjectURL(url);
     // one slider from Easy to Hard sets both how many squares across and how many colours;
     // Fine tune has the two on their own. The preview follows as they move.
-    const level = (t) => ({ long: 16 + Math.round((t * 64) / 4) * 4, k: Math.round(5 + t * 19) });
-    const opt = level(0.3);
+    const level = (t) => ({ long: 32 + Math.round((t * 96) / 8) * 8, k: Math.round(8 + t * 22) });
+    const opt = Object.assign(level(0.5), { square: false, cx: 0.5, cy: 0.5 });
     let made = null, buildT = 0;
     const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
     const build = () => {
-      const { long, k } = opt;
-      const sc = long / Math.max(img.naturalWidth, img.naturalHeight);
-      const w = Math.max(8, Math.round(img.naturalWidth * sc)), h = Math.max(8, Math.round(img.naturalHeight * sc));
+      const { long, k } = opt, IW = img.naturalWidth, IH = img.naturalHeight;
+      // Square takes the largest square of the photo, where you drag it; Whole keeps the photo's shape
+      const cw = opt.square ? Math.min(IW, IH) : IW, ch = opt.square ? Math.min(IW, IH) : IH;
+      const sx0 = Math.round((IW - cw) * opt.cx), sy0 = Math.round((IH - ch) * opt.cy);
+      const sc = long / Math.max(cw, ch);
+      const w = Math.max(8, Math.round(cw * sc)), h = Math.max(8, Math.round(ch * sc));
       // shrink in steps so the small picture keeps its detail
-      let src = img, sw = img.naturalWidth, sh = img.naturalHeight;
+      let src = document.createElement('canvas'); src.width = cw; src.height = ch; src.getContext('2d').drawImage(img, sx0, sy0, cw, ch, 0, 0, cw, ch);
+      let sw = cw, sh = ch;
       while (sw / 2 > w * 2) {
         const c = document.createElement('canvas'); c.width = Math.round(sw / 2); c.height = Math.round(sh / 2);
         const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height);
@@ -1860,12 +1892,13 @@ $('photo').addEventListener('change', () => {
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
       <p class="mk-sub">Your photo stays on this device.</p>
+      <div class="seg mk-shape" role="radiogroup" aria-label="Shape"><button role="radio" aria-checked="true" data-sq="0">Whole photo</button><button role="radio" aria-checked="false" data-sq="1">Square</button></div>
       <canvas class="mk-prev"></canvas>
       <p class="hint" id="mk-note"></p>
-      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="30" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
+      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="50" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
       <details class="fine"><summary>Fine tune</summary>
-        <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="16" max="80" step="4" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
-        <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="24" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
+        <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="24" max="128" step="8" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
+        <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="32" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
       </details>
       <button class="btn pri" id="mk-go">${ICON('check')}Start colouring</button>
     `, (sh) => {
@@ -1875,6 +1908,23 @@ $('photo').addEventListener('change', () => {
       });
       sh.querySelector('#mk-long').addEventListener('input', (e) => { opt.long = +e.target.value; rebuild(); });
       sh.querySelector('#mk-k').addEventListener('input', (e) => { opt.k = +e.target.value; rebuild(); });
+      // Whole photo or Square; in Square, drag the preview to choose which part of the photo
+      const segs = sh.querySelectorAll('.mk-shape button'), prev = sh.querySelector('.mk-prev');
+      segs.forEach((b) => b.addEventListener('click', () => {
+        opt.square = b.dataset.sq === '1'; segs.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+        prev.classList.toggle('drag', opt.square && img.naturalWidth !== img.naturalHeight); rebuild();
+      }));
+      let dragAt = null;
+      prev.addEventListener('pointerdown', (e) => { if (!opt.square) return; dragAt = { x: e.clientX, y: e.clientY, cx: opt.cx, cy: opt.cy }; try { prev.setPointerCapture(e.pointerId); } catch (err) {} });
+      prev.addEventListener('pointermove', (e) => {
+        if (!dragAt) return;
+        const r = prev.getBoundingClientRect(), IW = img.naturalWidth, IH = img.naturalHeight, side = Math.min(IW, IH);
+        // dragging the picture right shows more of the photo's left, like moving a photo under a frame
+        if (IW > IH) opt.cx = clamp(dragAt.cx - ((e.clientX - dragAt.x) / r.width) * (side / (IW - side)), 0, 1);
+        if (IH > IW) opt.cy = clamp(dragAt.cy - ((e.clientY - dragAt.y) / r.height) * (side / (IH - side)), 0, 1);
+        rebuild();
+      });
+      ['pointerup', 'pointercancel'].forEach((ev) => prev.addEventListener(ev, () => { dragAt = null; }));
       sh.querySelector('#mk-go').addEventListener('click', () => {
         clearTimeout(buildT); try { build(); } catch (e) {}
         if (!made) return;
