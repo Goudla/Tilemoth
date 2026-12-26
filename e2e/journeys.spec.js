@@ -86,7 +86,7 @@ test('the Bomb paints every colour round a tap for 8 Moondust and puts itself aw
 test('the pictures screen shows this week and the moth hunt, with time left, and opens Moondust', async ({ page }) => {
   await fresh(page);
   await expect(page.locator('#ev-week')).toContainText('This week');
-  await expect(page.locator('#ev-week')).toContainText(/left/);
+  await expect(page.locator('#ev-week')).toContainText(/Resets (Monday|tonight)/);
   await expect(page.locator('#ev-hunt')).toContainText('0 of 3 moths');
   // the two cards sit side by side and are the same height
   const a = await page.locator('#ev-week').boundingBox(), b = await page.locator('#ev-hunt').boundingBox();
@@ -463,7 +463,12 @@ test('finishing a picture: no message per colour, the bar fades, X goes to Pictu
     const top = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y).closest('.mt') != null, { x: b.x + b.width / 2, y: b.y + b.height / 2 });
     expect(top).toBe(true);
     const th = await tile.locator('.th').boundingBox();
-    expect(b.x >= th.x && b.y >= th.y && b.x + b.width <= th.x + th.width && b.y + b.height <= th.y + th.height, 'the badge sits inside the tile').toBe(true);
+    // it sits on the tile's top-right corner (like the finished tick), clear of the art, and nothing clips it
+    const art = await tile.locator('canvas').boundingBox();
+    expect(Math.abs(b.x + b.width / 2 - (th.x + th.width)) < 8 && Math.abs(b.y + b.height / 2 - th.y) < 8, 'the badge sits on the tile corner').toBe(true);
+    expect(b.x >= art.x + art.width - 0.5 || b.y + b.height <= art.y + 0.5, 'the badge does not cover the art').toBe(true);
+    const seen = await page.evaluate(({ x, y, w, h }) => [[x + 5, y + 5], [x + w - 5, y + 5], [x + 5, y + h - 5], [x + w - 5, y + h - 5]].every(([px, py]) => { const e = document.elementFromPoint(px, py); return e && e.closest('.mt') != null; }), { x: b.x, y: b.y, w: b.width, h: b.height });
+    expect(seen, 'all four corners of the badge show').toBe(true);
   }
 });
 
@@ -610,6 +615,9 @@ test.describe('screens look as expected', () => {
     const gt = page.locator('.gt[data-view="lift-off"]');
     await expect(gt.locator('b')).toHaveText('Lift-off');
     expect((await gt.boundingBox()).width).toBeGreaterThan(160);
+    // the moth tag sits on the tile's corner and never covers the art
+    const tag = await gt.locator('.mt').boundingBox(), art = await gt.locator('canvas').boundingBox();
+    expect(tag.x >= art.x + art.width - 0.5 || tag.y + tag.height <= art.y + 0.5).toBe(true);
     await expect(page).toHaveScreenshot('gallery.png');
     await page.locator('.gt[data-view="lift-off"]').click();
     await page.waitForTimeout(300);
@@ -654,7 +662,7 @@ test.describe('screens look as expected', () => {
     await fresh(page);
     await expect(page).toHaveScreenshot('ipad-pictures.png');
     // the week card's days are a size up on the iPad (the iPad sizes must come after the phone ones)
-    expect((await page.locator('#ev-week .week i').first().boundingBox()).width).toBe(30);
+    expect((await page.locator('#ev-week .week i').first().boundingBox()).width).toBe(36);
     await openPic(page, 'lighthouse-bay'); await page.waitForTimeout(400);
     // Fill and Find are a size up on the iPad (the iPad sizes must come after the phone ones)
     expect((await page.locator('#find').boundingBox()).width).toBe(60);

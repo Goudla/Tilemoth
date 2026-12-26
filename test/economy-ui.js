@@ -17,6 +17,12 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   const T = win.__tm;
   ok(doc.querySelector('#jar span').textContent === '0', 'jar starts at 0');
   ok(!doc.querySelector('.plus-tag') && !doc.querySelector('.locked'), 'payments off: no Plus locks anywhere');
+  // the Moondust sheet shows what's free (Fills and Finds), not a second copy of the home week card
+  doc.getElementById('jar').click(); await wait(5);
+  const sh = doc.getElementById('sheet');
+  ok(!sh.querySelector('.week') && /Free Finds\s*3\s*left/.test(sh.textContent) && /Free Fills\s*10\s*left/.test(sh.textContent), 'the Moondust sheet shows free Finds and Fills, and no week card');
+  ok(/Resets (Monday|tonight)/.test(doc.getElementById('ev-week').textContent), 'the week card says when it resets, not a countdown');
+  doc.getElementById('veil').click(); await wait(5);
   T.go('lighthouse-bay'); await wait(60);
   const G = T.G;
   ok(doc.getElementById('findn').textContent === '3', 'Find shows 3 free');

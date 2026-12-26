@@ -1618,14 +1618,11 @@ function confetti(colors) {
 // ============================================================ moths and Moondust sheet
 // ============================================================ this week: colour every day, and the moth hunt
 // Both run Monday to Sunday. Nothing is lost by missing a day except that week's reward.
-const weekEnds = () => { const m = new Date(); m.setHours(0, 0, 0, 0); m.setDate(m.getDate() + 7 - ((m.getDay() + 6) % 7)); return m; };
-function timeLeft(ms) {
-  const m = Math.max(1, Math.ceil(ms / 6e4)), h = Math.floor(m / 60), d = Math.floor(h / 24);
-  return d ? `${d}d ${h % 24}h left` : h ? `${h}h ${m % 60}m left` : `${m}m left`;
-}
+// a calm line, not a ticking countdown: the week starts again on Monday
+const resetText = (d = new Date()) => (d.getDay() === 0 ? 'Resets tonight' : 'Resets Monday');
 function weekDots(days) {
   const mon = new Date(); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-  return 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = days.includes(dayKey(t)), today = dayKey(t) === dayKey(); return `<span><i class="${on ? 'on' : ''}${today ? ' today' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
+  return 'MTWTFSS'.split('').map((d, j) => { const t = new Date(mon); t.setDate(mon.getDate() + j); const on = days.includes(dayKey(t)), today = dayKey(t) === dayKey(); return `<span${today ? ' class="today"' : ''}><i class="${on ? 'on' : ''}${today ? ' today' : ''}">${on ? ICON('check') : ''}</i>${d}</span>`; }).join('');
 }
 function weekGoalText(k) {
   const n = k.days.length, goal = ER.weekGoal;
@@ -1635,7 +1632,7 @@ function weekGoalText(k) {
   return k.allPaid ? 'Every day this week' : 'Weekly goal done';
 }
 function eventsHTML(id) {
-  const k = eco.week(id), cd = timeLeft(weekEnds() - Date.now());
+  const k = eco.week(id), cd = resetText();
   const streak = k.streak ? `${k.streak} day${k.streak === 1 ? '' : 's'} in a row` : 'Colour today to start';
   const slots = Array.from({ length: ER.huntGoal }, (_, j) => `<i class="${j < k.moths ? 'on' : ''}"><img src="${mothURL('classic', 2)}" alt=""></i>`).join('');
   const hunt = k.huntPaid ? `All ${ER.huntGoal} found` : `+${ER.huntDust} for ${ER.huntGoal}`;
@@ -1645,13 +1642,11 @@ function eventsHTML(id) {
   </div>`;
 }
 $('cont').addEventListener('click', (e) => { if (e.target.closest('#ev-week, #ev-hunt')) shopSheet(); });
-setInterval(() => { if ($('home').classList.contains('on')) { const t = timeLeft(weekEnds() - Date.now()); document.querySelectorAll('[data-cd]').forEach((el) => { el.textContent = t; }); } }, 30e3);
+setInterval(() => { if ($('home').classList.contains('on')) { const t = resetText(); document.querySelectorAll('[data-cd]').forEach((el) => { el.textContent = t; }); } }, 30e3);
 
 function shopSheet() {
   const id = pid(); if (!id) { playerSheet(false); return; }
-  const w = eco.wallet(id), goal = ER.weekGoal, wk = eco.week(id);
-  // this week, Monday first; a tick for each day with some colouring
-  const days = weekDots(w.week.days);
+  const w = eco.wallet(id), goal = ER.weekGoal;
   const perDay = ((player() || {}).gentle ? ER.gentleFinds : ER.freeFinds) + (pay.plus() ? ER.plusFinds : 0);
   const moths = TM_ECO.MOTHS.map((m) => {
     const own = w.moths.includes(m.id), cur = w.comp === m.id;
@@ -1662,7 +1657,7 @@ function shopSheet() {
   openSheet(`
     <div class="dhead">${ICON('dust')}<div><b>${w.dust.toLocaleString()}</b><small>Earned by your own colouring. Never sold.</small></div><img src="${mothURL(w.comp, 4)}" alt=""></div>
     <div class="dgrid">
-      <div class="dcard" aria-label="Coloured on ${w.week.days.length} days this week"><small>This week</small><div class="week">${days}</div><div class="wk">${weekGoalText(wk)}</div></div>
+      <div class="dcard"><small>Free Finds</small><div class="big">${eco.availableFinds(id)}<span>left</span></div><p>${perDay} more a day. Then ${ER.find} Moondust a Find</p></div>
       <div class="dcard"><small>Free Fills</small><div class="big">${eco.fillsLeft(id)}<span>left</span></div><p>${ER.fillFree} more a day. Then ${ER.fill} Moondust a Fill</p></div>
     </div>
     <div class="dsec">Moths</div>
