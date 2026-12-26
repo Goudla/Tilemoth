@@ -59,6 +59,11 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(doc.getElementById('play').classList.contains('on') && T.G && T.G.pic.id === 'lift-off', 'opened lift-off');
   ok(doc.querySelectorAll('#sw .s').length === T.G.pic.colors.length, 'swatches match palette');
   ok(win.__calls.drawImage > 0, 'canvas drew');
+  // a jump (no animation) stops a camera move that is still running, so the move can't pull the view back
+  { const v0 = { ...T.view }; T.G.cam = { from: v0, to: { s: v0.s * 0.5, ox: v0.ox, oy: v0.oy }, t: win.performance.now(), dur: 1e6 };
+    T.centreOn(3, 3, 24, false); T.requestDraw(); await wait(40);
+    ok(!T.G.cam && Math.abs(T.view.s - 24) < 0.01, 'a jump during a camera move lands where it was sent (scale ' + T.view.s.toFixed(1) + ')');
+    T.fitView(); T.requestDraw(); await wait(20); }
   // tap a matching cell
   const G = T.G, v = T.view;
   const target = [...G.pic.cells].findIndex((k) => k === G.sel);
