@@ -1,51 +1,60 @@
 [
  {
-  "set": "Bright birds",
+  "set": "Fruit and treats",
   "tier": 2,
   "grid": 72,
-  "candidates": 30,
-  "per": 8,
+  "candidates": 36,
+  "per": 10,
   "perQuery": 3,
+  "minPatch": 4,
   "queries": [
    {
     "museum": "commons",
-    "q": "macaw"
+    "q": "apple isolated white background"
    },
    {
     "museum": "commons",
-    "q": "rainbow lorikeet"
+    "q": "strawberry isolated white background"
    },
    {
     "museum": "commons",
-    "q": "kingfisher bird"
+    "q": "banana isolated white background"
    },
    {
     "museum": "commons",
-    "q": "puffin"
+    "q": "orange fruit isolated"
    },
    {
     "museum": "commons",
-    "q": "peacock"
+    "q": "watermelon isolated"
    },
    {
     "museum": "commons",
-    "q": "hummingbird"
+    "q": "pear isolated"
    },
    {
     "museum": "commons",
-    "q": "toucan"
+    "q": "cherries isolated"
    },
    {
     "museum": "commons",
-    "q": "flamingo"
+    "q": "lemon isolated"
    },
    {
     "museum": "commons",
-    "q": "budgerigar"
+    "q": "cupcake isolated"
    },
    {
     "museum": "commons",
-    "q": "robin bird"
+    "q": "doughnut isolated"
+   },
+   {
+    "museum": "commons",
+    "q": "pineapple isolated"
+   },
+   {
+    "museum": "commons",
+    "q": "grapes isolated"
    }
   ]
  },
@@ -53,41 +62,38 @@
   "set": "Flowers",
   "tier": 2,
   "grid": 72,
-  "candidates": 24,
-  "per": 8,
+  "candidates": 21,
+  "per": 10,
   "perQuery": 3,
+  "minPatch": 4,
   "queries": [
    {
     "museum": "commons",
-    "q": "sunflower"
+    "q": "sunflower blue sky"
    },
    {
     "museum": "commons",
-    "q": "tulip"
+    "q": "rose isolated white background"
    },
    {
     "museum": "commons",
-    "q": "poppy flower"
+    "q": "tulip isolated"
    },
    {
     "museum": "commons",
-    "q": "lotus flower"
+    "q": "gerbera flower"
    },
    {
     "museum": "commons",
-    "q": "daisy flower"
+    "q": "hibiscus flower close-up"
    },
    {
     "museum": "commons",
-    "q": "hibiscus"
+    "q": "poppy flower blue sky"
    },
    {
     "museum": "commons",
-    "q": "lavender field"
-   },
-   {
-    "museum": "commons",
-    "q": "water lily"
+    "q": "lotus flower pink"
    }
   ]
  },
@@ -95,125 +101,34 @@
   "set": "Little creatures",
   "tier": 2,
   "grid": 72,
-  "candidates": 24,
-  "per": 8,
+  "candidates": 18,
+  "per": 10,
   "perQuery": 3,
+  "minPatch": 4,
   "queries": [
    {
     "museum": "commons",
-    "q": "ladybug"
+    "q": "butterfly isolated white background"
    },
    {
     "museum": "commons",
-    "q": "butterfly"
+    "q": "ladybug macro"
    },
    {
     "museum": "commons",
-    "q": "tree frog"
+    "q": "beetle isolated white background"
    },
    {
     "museum": "commons",
-    "q": "chameleon"
+    "q": "snail isolated"
    },
    {
     "museum": "commons",
-    "q": "snail"
+    "q": "tree frog green"
    },
    {
     "museum": "commons",
-    "q": "dragonfly"
-   },
-   {
-    "museum": "commons",
-    "q": "bumblebee"
-   },
-   {
-    "museum": "commons",
-    "q": "caterpillar"
-   }
-  ]
- },
- {
-  "set": "Ponds and oceans",
-  "tier": 2,
-  "grid": 72,
-  "candidates": 24,
-  "per": 8,
-  "perQuery": 3,
-  "queries": [
-   {
-    "museum": "commons",
-    "q": "goldfish"
-   },
-   {
-    "museum": "commons",
-    "q": "koi fish"
-   },
-   {
-    "museum": "commons",
-    "q": "clownfish"
-   },
-   {
-    "museum": "commons",
-    "q": "jellyfish"
-   },
-   {
-    "museum": "commons",
-    "q": "sea turtle"
-   },
-   {
-    "museum": "commons",
-    "q": "seahorse"
-   },
-   {
-    "museum": "commons",
-    "q": "octopus"
-   },
-   {
-    "museum": "commons",
-    "q": "duckling"
-   }
-  ]
- },
- {
-  "set": "Fruit and treats",
-  "tier": 2,
-  "grid": 72,
-  "candidates": 24,
-  "per": 8,
-  "perQuery": 3,
-  "queries": [
-   {
-    "museum": "commons",
-    "q": "strawberries"
-   },
-   {
-    "museum": "commons",
-    "q": "watermelon slice"
-   },
-   {
-    "museum": "commons",
-    "q": "cherries"
-   },
-   {
-    "museum": "commons",
-    "q": "oranges fruit"
-   },
-   {
-    "museum": "commons",
-    "q": "doughnut"
-   },
-   {
-    "museum": "commons",
-    "q": "cupcake"
-   },
-   {
-    "museum": "commons",
-    "q": "macarons"
-   },
-   {
-    "museum": "commons",
-    "q": "pumpkin"
+    "q": "dragonfly macro"
    }
   ]
  },
@@ -221,9 +136,10 @@
   "set": "Animal friends",
   "tier": 3,
   "grid": 112,
-  "candidates": 36,
-  "per": 8,
+  "candidates": 24,
+  "per": 10,
   "perQuery": 3,
+  "minPatch": 4,
   "queries": [
    {
     "museum": "commons",
@@ -231,89 +147,74 @@
    },
    {
     "museum": "commons",
-    "q": "kitten"
+    "q": "parrot isolated white background"
    },
    {
     "museum": "commons",
-    "q": "puppy"
+    "q": "duckling isolated"
    },
    {
     "museum": "commons",
-    "q": "rabbit"
+    "q": "rabbit isolated white background"
    },
    {
     "museum": "commons",
-    "q": "hedgehog"
+    "q": "kitten isolated white background"
    },
    {
     "museum": "commons",
-    "q": "fox cub"
+    "q": "puppy isolated white background"
    },
    {
     "museum": "commons",
-    "q": "owl"
+    "q": "owl portrait"
    },
    {
     "museum": "commons",
-    "q": "penguin"
-   },
-   {
-    "museum": "commons",
-    "q": "giant panda"
-   },
-   {
-    "museum": "commons",
-    "q": "tiger cub"
-   },
-   {
-    "museum": "commons",
-    "q": "giraffe"
-   },
-   {
-    "museum": "commons",
-    "q": "elephant calf"
+    "q": "chick isolated"
    }
   ]
  },
  {
-  "set": "Out and about",
-  "tier": 3,
-  "grid": 112,
+  "set": "Things",
+  "tier": 2,
+  "grid": 72,
   "candidates": 24,
-  "per": 8,
+  "per": 10,
   "perQuery": 3,
+  "minPatch": 4,
   "queries": [
    {
     "museum": "commons",
-    "q": "hot air balloon"
+    "q": "toy car isolated white background"
    },
    {
     "museum": "commons",
-    "q": "lighthouse"
+    "q": "teddy bear isolated"
    },
    {
     "museum": "commons",
-    "q": "autumn leaves"
+    "q": "rubber duck"
    },
    {
     "museum": "commons",
-    "q": "rainbow"
+    "q": "hot air balloon blue sky"
    },
    {
     "museum": "commons",
-    "q": "sailboat"
+    "q": "umbrella isolated"
    },
    {
     "museum": "commons",
-    "q": "snowy mountain"
+    "q": "guitar isolated white background"
    },
    {
     "museum": "commons",
-    "q": "windmill"
+    "q": "bicycle isolated white background"
    },
    {
     "museum": "commons",
-    "q": "tulip field"
+    "q": "sneaker isolated white background"
    }
   ]
  }

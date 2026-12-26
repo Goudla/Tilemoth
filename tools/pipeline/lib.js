@@ -180,8 +180,9 @@ function contactSheet(list, cell = 240) {
   const c = createCanvas(cols * cell, rows * (cell + cap)), x = c.getContext('2d');
   x.fillStyle = '#fbf7f0'; x.fillRect(0, 0, c.width, c.height);
   list.forEach((p, k) => {
-    const s = Math.floor((cell - 16) / Math.max(p.w, p.h)), ox = (k % cols) * cell + (cell - p.w * s) / 2, oy = Math.floor(k / cols) * (cell + cap) + 8;
-    for (let i = 0; i < p.w * p.h; i++) { x.fillStyle = p.pal[parseInt(p.d[i], 36)][0]; x.fillRect(ox + (i % p.w) * s, oy + Math.floor(i / p.w) * s, s, s); }
+    // fills the cell whatever the size: a 112-wide Masterpiece would be 2 px a square with whole pixels
+    const s = (cell - 16) / Math.max(p.w, p.h), ox = (k % cols) * cell + (cell - p.w * s) / 2, oy = Math.floor(k / cols) * (cell + cap) + 8;
+    for (let i = 0; i < p.w * p.h; i++) { x.fillStyle = p.pal[parseInt(p.d[i], 36)][0]; x.fillRect(ox + (i % p.w) * s, oy + Math.floor(i / p.w) * s, s + 0.5, s + 0.5); }
     x.fillStyle = '#2a2433'; x.font = '13px sans-serif'; x.textAlign = 'center';
     x.fillText(`${p.date || ''} ${p.name}`.trim(), (k % cols) * cell + cell / 2, oy + cell - 2);
   });
