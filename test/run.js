@@ -101,6 +101,15 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ptr(win, 'pointerup', lx + 24, ly); win.performance.now = real; await wait(450);
     ok(G.order.length > n0 && v.ox === ox1, 'a hold whose timer runs late still paints when the drag starts: +' + (G.order.length - n0));
   }
+  // a tap that lasts longer than 0.1s (the hold ring shows) but lifts before the hold leaves no ring behind
+  const t5 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  if (t5 >= 0) {
+    const rx = v.ox + (t5 % G.pic.w + 0.5) * v.s, ry = v.oy + (((t5 / G.pic.w) | 0) + 0.5) * v.s;
+    ptr(win, 'pointerdown', rx, ry); await wait(220);
+    const showing = !!(G.hold && G.hold.show);
+    ptr(win, 'pointerup', rx, ry); const gone = !G.hold; await wait(300);
+    ok(showing && gone && !G.hold, 'the hold ring shows during a slow tap and goes when the finger lifts (showing ' + showing + ', after ' + !G.hold + ')');
+  }
   // bucket fills a whole patch in one tap
   doc.getElementById('bucket').click();
   const t3 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);

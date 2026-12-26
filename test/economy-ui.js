@@ -128,6 +128,8 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   T.eco.forget(pid0);
   doc.getElementById('jar').click(); await wait(10);
   ok(doc.querySelectorAll('.mo').length === 7, 'shop lists 7 moths');
+  { const card = [...doc.querySelectorAll('.dcard')].map((d) => d.textContent).join(' | ');
+    ok(/Fills left/.test(card) && /40 more a day/.test(card) && /25 for 5 Moondust/.test(card) && !/Free today/.test(card), 'the Moondust sheet says Fills left, 40 more a day and the price with its unit: ' + card); }
   doc.querySelector('[data-m="rosy"]').click(); await wait(10);
   ok(wallet(win).comp === 'rosy' && wallet(win).dust === 40, 'bought Rosy maple for 60');
   ok(!errors.length, 'no errors (economy): ' + errors.join(' | '));
