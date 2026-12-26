@@ -954,9 +954,9 @@ function powerUI() {
   const price = (n) => `<em>${ICON('dust')}${n}</em>`;
   const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
-    ${id ? row('fills', 'bucket', `${ER.fillPack} Fills`, `Fill paints a whole patch. ${eco.fillsLeft(id)} left`, price(ER.fillPackDust), w.dust < ER.fillPackDust) : ''}
+    ${id ? row('fills', 'bucket', `${ER.fillPack} Fills`, `You have ${eco.fillsLeft(id)}`, price(ER.fillPackDust), w.dust < ER.fillPackDust) : ''}
     ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', `Swipe over any colours, up to ${ER.brushMax}`, price(ER.brush), w.dust < ER.brush)}
+    ${row('brush', 'brush', 'Brush', `Swipe any colours, up to ${ER.brushMax}`, price(ER.brush), w.dust < ER.brush)}
     ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
     ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
     ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
