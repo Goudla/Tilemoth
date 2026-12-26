@@ -85,6 +85,21 @@ function metrics(p) {
     }
   }
   const labs = p.pal.map(([hx]) => lab(...rgbOf(hx)));
+  // outline: of the subject's squares that touch the background (or the picture's edge), the share
+  // drawn in the darkest colour. Every prompt asks for a bold dark outline, and gaps in it make a
+  // picture look unfinished (the 26 Dec ice cream cone had 57%; the lorikeet beside it 78%).
+  // Only for a subject on a plain background: a full scene (the built-in dragon and capybara) has
+  // no single edge to outline, so it gets null.
+  let ink = -1;
+  labs.forEach((c, i) => { if (i !== bg && (ink < 0 || c[0] < labs[ink][0])) ink = i; });
+  let edge = 0, inked = 0;
+  for (let i = 0; i < n; i++) {
+    if (cells[i] === bg) continue;
+    const x = i % p.w, y = (i - x) / p.w;
+    const out = x === 0 || y === 0 || x === p.w - 1 || y === p.h - 1 || cells[i - 1] === bg || cells[i + 1] === bg || cells[i - p.w] === bg || cells[i + p.w] === bg;
+    if (out) { edge++; if (cells[i] === ink) inked++; }
+  }
+  const outline = bgN / ringCells.length >= 0.85 && edge ? inked / edge : null;
   let crowded = 0;
   labs.forEach((a, i) => labs.forEach((b, j) => { if (i < j && Math.sqrt(d2(a, b)) < 12) crowded++; }));
   const colourful = labs.filter((c) => Math.hypot(c[1], c[2]) > 12).length / labs.length;
@@ -92,7 +107,7 @@ function metrics(p) {
   labs.forEach((a, i) => labs.forEach((b, j) => { if (i < j) { const e = Math.sqrt(d2(a, b)); if (e < closest[0]) closest = [e, `${p.pal[i][1]} / ${p.pal[j][1]}`]; } }));
   // time with Fill on, as in the design review: 1.4 s a patch, 6 s to hunt each tiny one, 2 s a colour, +20% for zooming
   const minutes = ((patches * 1.4 + small * 6 + p.pal.length * 2) * 1.2) / 60;
-  return { tiles: n, colours: p.pal.length, patches, small, lone, smallShare: small / patches, hotspot, ring: bgN / ringCells.length, repeat, crowded, colourful, closestDE: closest[0], closestPair: closest[1], minCount: Math.min(...counts), biggest: Math.max(...counts) / n, minutes };
+  return { tiles: n, colours: p.pal.length, patches, small, lone, smallShare: small / patches, hotspot, ring: bgN / ringCells.length, repeat, crowded, colourful, closestDE: closest[0], closestPair: closest[1], minCount: Math.min(...counts), outline, biggest: Math.max(...counts) / n, minutes };
 }
 
 // ---------- the gate. Errors stop a picture; warnings go in the review report.
@@ -132,6 +147,10 @@ function gate(p) {
   if (m.biggest > (p.tier <= 1 ? 0.8 : 0.7)) errors.push(`one colour covers ${Math.round(m.biggest * 100)}% of the picture`);
   if (m.minutes < t.minutes[0] * 0.5 || m.minutes > t.minutes[1] * 2) errors.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
   else if (m.minutes < t.minutes[0] || m.minutes > t.minutes[1]) warnings.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
+  if (m.outline === null) { /* a scene, not a subject on a plain background */ }
+  else if (m.outline >= 0.3 && m.outline < 0.7) errors.push(`the dark outline has gaps: only ${Math.round(m.outline * 100)}% of the subject's edge is outlined`);
+  else if (m.outline >= 0.7 && m.outline < 0.85) warnings.push(`${Math.round(m.outline * 100)}% of the subject's edge is outlined; look for gaps`);
+  else if (m.outline < 0.3) warnings.push('no dark outline round the subject');
   const names = p.pal.map((c) => c[1].toLowerCase());
   if (new Set(names).size !== names.length) errors.push('two colours share a name');
   return { ok: errors.length === 0, errors, warnings, m };
