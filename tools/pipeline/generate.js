@@ -21,18 +21,20 @@ const REPORT = arg('report', null);
 // the schedule starts the day after the next one to open: a day for review at the least.
 const opening = new Date(Date.now() + 14 * 3600e3).toISOString().slice(0, 10);
 const seedOf = (s) => [...s].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 1e9;
-// Sunday 0 .. Saturday 6: Quick on Mon, Wed, Fri; Getting good Tue, Thu, Sun; a Big one on Saturday
-const DAILY_TIER = [1, 0, 1, 0, 1, 0, 2];
+// Two a day: a Quick one everyone gets (the picture of the day), and a bigger one that steps up
+// through the week, Sunday 0 .. Saturday 6: Getting good Mon, Wed, Fri; Big Tue, Thu, Sat; a
+// Masterpiece on Sunday. Library sets (tools/pipeline/library.js) also fill the bigger slots.
+const BIG_TIER = [3, 1, 2, 1, 2, 1, 2];
 const GRID = [32, 48, 64, 80];
 
 function slots(existing) {
-  const taken = new Set(existing.map((p) => `${p.date}:${p.tier === 3 ? 'm' : 'd'}`));
+  const taken = new Set(existing.map((p) => `${p.date}:${p.tier === 0 ? 'q' : 'b'}`));
   const out = [];
   let d = arg('start', L.dayAfter(opening, 2));
   for (let i = 0; i < DAYS; i++, d = L.dayAfter(d)) {
     const wd = new Date(d + 'T00:00:00Z').getUTCDay();
-    if (!taken.has(d + ':d')) out.push({ date: d, tier: DAILY_TIER[wd] });
-    if (wd === 0 && !taken.has(d + ':m')) out.push({ date: d, tier: 3 });
+    if (!taken.has(d + ':q')) out.push({ date: d, tier: 0 });
+    if (!taken.has(d + ':b')) out.push({ date: d, tier: BIG_TIER[wd] });
   }
   return out;
 }
