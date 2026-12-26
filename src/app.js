@@ -1112,21 +1112,20 @@ function glyph(num, px, style) {
   x.fillText(String(num), size / 2, size / 2 + px * 0.04);
   glyphCache.set(key, g); return g;
 }
-// the hold cue: k is how far the hold has filled (0 to 1), pop is how far the start-of-painting pop has gone
-function holdCue(fx, fy, k, pop) {
-  const lift = 76, r = 22, up = fy - lift - r > 8, x = clamp(fx, r + 8, VW - r - 8), y = up ? fy - lift : fy + lift;
-  const sc = pop > 0 && pop < 1 ? 1 + 0.28 * Math.sin(pop * Math.PI) : 1, col = G.pic.colors[G.sel];
-  G.cueAt = { x, y, k, t: now() };
-  ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-  ctx.shadowColor = 'rgba(42,36,51,.28)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
-  ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r + 6, 0, 7); ctx.fill();
-  ctx.shadowColor = 'transparent';
-  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
-  ctx.strokeStyle = 'rgba(42,36,51,.12)'; ctx.lineWidth = 1; ctx.stroke();
-  const n = String(G.sel + 1); ctx.font = `900 ${n.length > 1 ? 16 : 18}px ${glyphFont || 'system-ui'}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = contrast(col, '#ffffff') >= contrast(col, '#2a2433') ? '#ffffff' : '#2a2433'; ctx.fillText(n, 0, 1);
-  ctx.strokeStyle = '#5b3df0'; ctx.lineWidth = 4; ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.arc(0, 0, r + 6, -Math.PI / 2, -Math.PI / 2 + k * Math.PI * 2); ctx.stroke();
+// the hold cue: a ring round the finger, a little bigger than a thumb (about 100px across), so it shows all the
+// way round it. k is how far the hold has filled (0 to 1); pop is how far the start-of-painting pop has gone.
+// While dragging, a thinner ring follows the finger. It may run off a screen edge; the part you can see still reads.
+function holdCue(fx, fy, k, pop, drag) {
+  const col = G.pic.colors[G.sel], R = 50 + (pop > 0 && pop < 1 ? 14 * Math.sin(pop * Math.PI) : 0);
+  const lw = drag ? 5 : 9, alpha = pop > 0 && pop < 1 && !drag ? 1 - pop * 0.3 : 1;
+  G.cueAt = { x: fx, y: fy, r: R, k, t: now() };
+  ctx.save(); ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  // a faint full track first, so the ring's size shows from the start, then the fill in the chosen colour,
+  // each with a white edge either side so it reads on any picture
+  const ring = (a0, a1, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(fx, fy, R, a0, a1); ctx.stroke(); };
+  const top = -Math.PI / 2, end = drag ? top + Math.PI * 2 : top + k * Math.PI * 2;
+  if (!drag) { ring(0, Math.PI * 2, lw + 4, 'rgba(255,255,255,.75)'); ring(0, Math.PI * 2, lw, 'rgba(42,36,51,.18)'); }
+  if (end > top) { ring(top, end, lw + 4, '#ffffff'); ring(top, end, lw, col); ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(42,36,51,.35)'; ctx.beginPath(); ctx.arc(fx, fy, R + lw / 2 + 2, top, end); ctx.stroke(); }
   ctx.restore();
 }
 function draw() {
@@ -1221,8 +1220,8 @@ function draw() {
     }
     ctx.globalAlpha = 1; if (G.sparks.length) more = true;
   }
-  // brush ring: follows the finger while painting, in the colour being painted
-  if (G.brush) {
+  // brush ring: follows the finger while painting, in the colour being painted (hold painting has its own, bigger ring)
+  if (G.brush && !(G.brush.hold && !G.brush.up)) {
     const b = G.brush, k = b.up ? clamp((t - b.up) / 300, 0, 1) : 0;
     if (k < 1) {
       const r = clamp(s * 0.9, 22, 34) * (1 + k * 0.35);
@@ -1234,10 +1233,9 @@ function draw() {
       ctx.globalAlpha = 1; if (b.up) more = true;
     } else G.brush = null;
   }
-  // press and hold: a bubble in the chosen colour sits above the finger, where a thumb can't hide it.
-  // A ring round it fills during the hold; when painting starts it pops and then follows the finger.
-  if (G.hold && G.hold.show) { holdCue(G.hold.x, G.hold.y, clamp((t - G.hold.t - 150) / 300, 0, 1), 0); more = true; }
-  else if (G.brush && !G.brush.up && G.brush.hold) { const k = (t - G.brush.hold) / 220; holdCue(G.brush.x, G.brush.y, 1, k); if (k < 1) more = true; }
+  // press and hold: a ring round the finger, bigger than a thumb, fills during the hold, pops when painting starts and follows the drag
+  if (G.hold && G.hold.show) { holdCue(G.hold.x, G.hold.y, clamp((t - G.hold.t - 150) / 300, 0, 1), 0, false); more = true; }
+  else if (G.brush && !G.brush.up && G.brush.hold) { const k = (t - G.brush.hold) / 220; holdCue(G.brush.x, G.brush.y, 1, k, k >= 1); if (k < 1) more = true; }
   // find ring
   if (G.ring) {
     // a violet frame pulses round the square Find chose
@@ -2052,5 +2050,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
+window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay };
 }
