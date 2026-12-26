@@ -671,8 +671,13 @@ function updateSwatches(scroll) {
     b.setAttribute('aria-pressed', sel);
     if (!done) b.innerHTML = `${chipSVG(k, sel)}<span>${k + 1}</span>`;
   });
-  labelUI();
+  labelUI(); fitSw(); setTimeout(fitSw, 350);
   if (scroll) { const s = $('sw').querySelector(`[data-k="${G.sel}"]`); if (s && s.scrollIntoView) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: calm() ? 'auto' : 'smooth' }); }
+}
+// the soft edges hint that the bar scrolls; when every chip fits they would only cut into the first and last
+function fitSw() {
+  const s = $('sw'); if (!s || typeof s.scrollWidth !== 'number') return;
+  s.classList.toggle('fits', s.scrollWidth <= s.clientWidth + 1);
 }
 $('sw').addEventListener('click', (e) => {
   const b = e.target.closest('.s'); if (!b || b.disabled) return;
@@ -965,14 +970,18 @@ function findUI() {
 // Brush, Bomb, Lantern and Wand sit behind the + on Find, or a long press on Find
 function powerUI() {
   const id = pid(), w = id ? eco.wallet(id) : { dust: 0 }, k = G.sel + 1, wc = TM_ECO.wandCost(patchCount(G.sel)), fc = id ? eco.findCost(id) : { via: 'free' };
-  const price = (n) => `<em>${ICON('dust')}${n}</em>`;
-  const row = (cls, icon, name, sub, tag, short) => `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
+  // a row you can't afford says so: grey words and "Need 6", not a full-ink row that fails on tap
+  const row = (cls, icon, name, sub, cost, short, free) => {
+    const tag = free != null ? `<em class="free">${free} free</em>` : `<em>${short ? 'Need ' : ''}${ICON('dust')}${cost}</em>`;
+    const label = free != null ? `${name}, ${free} free left today` : `${name}, costs ${cost} Moondust, you have ${w.dust}`;
+    return `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem" aria-label="${label}"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
+  };
   $('power').innerHTML = `<div class="pw-h"><b>Power-ups</b><span class="dpill">${ICON('dust')}${w.dust.toLocaleString()}</span></div>
-    ${row('find', 'find', 'Find', 'Shows a missed square', fc.via === 'dust' ? price(ER.find) : `<em class="free">${id ? eco.availableFinds(id) : 0} free</em>`, fc.short)}
-    ${row('brush', 'brush', 'Brush', `Swipe any colours, up to ${ER.brushMax}`, price(ER.brush), w.dust < ER.brush)}
-    ${row('bomb', 'bomb', 'Bomb', 'Tap to paint all nearby', price(ER.bomb), w.dust < ER.bomb)}
-    ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, price(ER.lantern), w.dust < ER.lantern)}
-    ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, price(wc), w.dust < wc)}
+    ${row('find', 'find', 'Find', 'Shows a missed square', ER.find, fc.short, fc.via === 'dust' ? null : (id ? eco.availableFinds(id) : 0))}
+    ${row('brush', 'brush', 'Brush', `Swipe any colours, up to ${ER.brushMax}`, ER.brush, w.dust < ER.brush)}
+    ${row('bomb', 'bomb', 'Bomb', `Paints every colour within ${ER.bombR} squares`, ER.bomb, w.dust < ER.bomb)}
+    ${row('lantern', 'lantern', 'Lantern', `Lights up all the ${k}s`, ER.lantern, w.dust < ER.lantern)}
+    ${row('wand', 'wand', 'Wand', `Paints all the ${k}s left`, wc, w.dust < wc)}
     ${w.dust < Math.max(ER.lantern, wc) ? `<p class="pw-f">${ICON('dust')}Earn Moondust by colouring by hand</p>` : ''}`;
 }
 function openPower() {
@@ -1447,8 +1456,8 @@ addEventListener('keydown', (e) => {
   else if (e.key === '+' || e.key === '=') zoomAt(view.s * 1.25, VW / 2, VH / 2);
   else if (e.key === '-') zoomAt(view.s / 1.25, VW / 2, VH / 2);
 });
-if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) resize(); }).observe(stage);
-else addEventListener('resize', () => G && resize());
+if (window.ResizeObserver) new ResizeObserver(() => { if ($('play').classList.contains('on')) { resize(); fitSw(); } }).observe(stage);
+else addEventListener('resize', () => { if (G) { resize(); fitSw(); } });
 
 // ============================================================ hidden moth
 function mothFound() {

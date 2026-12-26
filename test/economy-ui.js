@@ -104,6 +104,14 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   ptr(win, 'pointerdown', v.ox + 0.5 * v.s, py); for (let x = 1; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, py); ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, py); await wait(10);
   ok(u1 - unpainted() > 0 && u1 - unpainted() <= 40, `one Brush swipe painted ${u1 - unpainted()} squares (40 at most)`);
   ok(live.dust === d2 - cost - 14 && !G.armed, 'the Brush cost 6 and put itself away after one swipe');
+  // a row you can't afford reads as unavailable before you tap it
+  const keep = live.dust; live.dust = 7;
+  doc.getElementById('more').click(); await wait(5);
+  const pr = (k) => doc.querySelector(`[data-pw=${k}]`);
+  ok(!pr('brush').classList.contains('short') && pr('bomb').classList.contains('short') && /^Need/.test(pr('bomb').querySelector('em').textContent.trim()) && !/Need/.test(pr('brush').querySelector('em').textContent), 'with 7 Moondust the Bomb row says Need 8 and the Brush row shows its price');
+  ok(pr('bomb').getAttribute('aria-label') === 'Bomb, costs 8 Moondust, you have 7', 'the row tells a screen reader the price and what you have');
+  ok(/within 4 squares/.test(pr('bomb').textContent), 'the Bomb says how far it reaches');
+  doc.getElementById('more').click(); await wait(5); live.dust = keep;
   // hidden moth: found with help pays nothing, but still goes in the Mothbook
   const mc = G.moth; ok(mc >= 0, 'picture has a hidden moth square');
   G.helped[mc] = 1; const d3 = live.dust; G.sel = G.pic.cells[mc]; T.fillCell(mc); T.afterFill();

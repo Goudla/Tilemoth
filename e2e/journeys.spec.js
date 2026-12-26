@@ -659,6 +659,12 @@ test.describe('screens look as expected', () => {
     // Fill and Find are a size up on the iPad (the iPad sizes must come after the phone ones)
     expect((await page.locator('#find').boundingBox()).width).toBe(60);
     expect((await page.locator('#bucket').boundingBox()).width).toBe(60);
+    // every colour chip fits on the iPad bar, so none is cut at the edge or faded out
+    const chips = await page.evaluate(() => [...document.querySelectorAll('#sw .s:not(.gone)')].map((b) => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }));
+    expect(chips.length).toBeGreaterThanOrEqual(14);
+    expect(Math.min(...chips.map((c) => c[0]))).toBeGreaterThanOrEqual(12);
+    expect(Math.max(...chips.map((c) => c[1]))).toBeLessThanOrEqual(810 - 12);
+    await expect(page.locator('#sw')).toHaveClass(/fits/);
     await expect(page).toHaveScreenshot('ipad-colouring.png');
   });
 });
