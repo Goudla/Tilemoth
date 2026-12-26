@@ -1153,17 +1153,24 @@ function draw() {
   ctx.fillRect(0, 0, VW, VH);
   const ox = Math.round(view.ox * dpr) / dpr, oy = Math.round(view.oy * dpr) / dpr;
   const pw = W * s, ph = H * s;
-  // white mat round the picture
-  const mat = clamp(s * 1.2, 4, 10);
-  ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
-  ctx.fillStyle = '#ffffff'; roundRect(ox - mat, oy - mat, pw + mat * 2, ph + mat * 2, 12); ctx.fill(); ctx.restore();
+  // white mat round the picture. Zoomed in, the picture is far bigger than the screen, and a blurred shadow on a
+  // rectangle thousands of pixels across is slow to draw, so the mat is cut to the screen (plus a margin that
+  // hides the cut edges); when the picture covers the whole screen the mat can't be seen and isn't drawn.
+  const mat = clamp(s * 1.2, 4, 10), M = 60;
+  if (ox - mat > 0 || oy - mat > 0 || ox + pw + mat < VW || oy + ph + mat < VH) {
+    const l = Math.max(ox - mat, -M), t0 = Math.max(oy - mat, -M), r = Math.min(ox + pw + mat, VW + M), b = Math.min(oy + ph + mat, VH + M);
+    ctx.save(); ctx.shadowColor = 'rgba(42,36,51,.18)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 6;
+    ctx.fillStyle = '#ffffff'; roundRect(l, t0, r - l, b - t0, 12); ctx.fill(); ctx.restore();
+  }
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(G.art, ox, oy, pw, ph);
   // visible range
   const x0 = clamp(Math.floor(-ox / s), 0, W), x1 = clamp(Math.ceil((VW - ox) / s), 0, W);
   const y0 = clamp(Math.floor(-oy / s), 0, H), y1 = clamp(Math.ceil((VH - oy) / s), 0, H);
+  // only the squares on screen are drawn from the picture (and its white wash, for a photo picture at the numbers)
+  const art = (src) => { if (x1 > x0 && y1 > y0) ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, ox + x0 * s, oy + y0 * s, (x1 - x0) * s, (y1 - y0) * s); };
+  art(G.art);
   // a photo picture zoomed in to its numbers: unpainted squares wash to white so dark greys don't hide the numbers
-  if (G.wash && G.left > 0 && s >= numScale() && G.gridA > 0) { ctx.globalAlpha = G.gridA; ctx.drawImage(G.wash, ox, oy, pw, ph); ctx.globalAlpha = 1; }
+  if (G.wash && G.left > 0 && s >= numScale() && G.gridA > 0) { ctx.globalAlpha = G.gridA; art(G.wash); ctx.globalAlpha = 1; }
   // pop animation for freshly filled cells
   if (G.anims.length) {
     G.anims = G.anims.filter((a) => t - a.t < 220);
