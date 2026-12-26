@@ -176,7 +176,8 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   // Playwright's WebKit can tap but not drag a finger, so the drag is sent as touch pointer events
   const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
-  const held = await page.evaluate(() => !!window.__tm.G.brush);
+  // the hold timer can run late on CI's software WebKit while the ring animates; it must start within a second
+  const held = await page.waitForFunction(() => !!window.__tm.G.brush, null, { timeout: 1000 }).then(() => true, () => false);
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);
   const a = await state(page);

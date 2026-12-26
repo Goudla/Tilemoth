@@ -91,6 +91,16 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     n0 = G.order.length; ptr(win, 'pointerdown', hx, hy); await wait(520); ptr(win, 'pointerup', hx, hy);
     ok(G.order.length - n0 === 1, 'hold paints one square: +' + (G.order.length - n0));
   }
+  // a busy phone can run the hold timer late: once the finger has been down long enough, a drag paints, not pans
+  const t4 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  if (t4 >= 0) {
+    const lx = v.ox + (t4 % G.pic.w + 0.5) * v.s, ly = v.oy + (((t4 / G.pic.w) | 0) + 0.5) * v.s, real = win.performance.now.bind(win.performance), ox1 = v.ox;
+    n0 = G.order.length; ptr(win, 'pointerdown', lx, ly);
+    win.performance.now = () => real() + 600; // the timer hasn't run yet, but 0.6s have passed
+    for (let k = 1; k <= 4; k++) ptr(win, 'pointermove', lx + k * 6, ly);
+    ptr(win, 'pointerup', lx + 24, ly); win.performance.now = real; await wait(450);
+    ok(G.order.length > n0 && v.ox === ox1, 'a hold whose timer runs late still paints when the drag starts: +' + (G.order.length - n0));
+  }
   // bucket fills a whole patch in one tap
   doc.getElementById('bucket').click();
   const t3 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);

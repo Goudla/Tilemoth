@@ -1253,6 +1253,16 @@ function paintLine(a, b) {
   return any;
 }
 const HOLD_PAINT = 400; // the ring under the finger fills in the same time
+// the hold has lasted long enough: drag painting starts where the finger is
+function startHoldPaint() {
+  if (mode !== 'pending' || !G || !gest) return;
+  if (gest.holdT) clearTimeout(gest.holdT);
+  gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
+  if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
+  if (!G.toldDrag) { G.toldDrag = true; toast(`Painting ${G.sel + 1}s: drag over them`, 1800); }
+  if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
+  requestDraw();
+}
 function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (G) G.hold = null; }
 function startPinch() {
   cancelHold();
@@ -1281,15 +1291,8 @@ cv.addEventListener('pointerdown', (e) => {
   // Press and hold starts drag painting: every square of the chosen colour the finger then passes over.
   // Drag painting is free, like tapping: it is your own painting, one colour, square by square.
   if (G.left > 0 && e.button !== 2) {
-    mode = 'pending'; gest = { start: p, last: p, i };
-    gest.holdT = setTimeout(() => {
-      if (mode !== 'pending' || !G) return;
-      gest.holdT = 0; G.hold = null; mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
-      if (navigator.vibrate) try { navigator.vibrate(12); } catch (err) {}
-      if (!G.toldDrag) { G.toldDrag = true; toast(`Painting ${G.sel + 1}s: drag over them`, 1800); }
-      if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
-      requestDraw();
-    }, HOLD_PAINT);
+    mode = 'pending'; gest = { start: p, last: p, i, t0: now() };
+    gest.holdT = setTimeout(startHoldPaint, HOLD_PAINT);
     // a ring fills under the finger while you hold, so you can see the hold working
     setTimeout(() => { if (mode === 'pending' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 100);
     return;
@@ -1315,7 +1318,9 @@ cv.addEventListener('pointermove', (e) => {
     if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } requestDraw();
     gest.last = p;
   } else if (mode === 'pending') {
-    if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { cancelHold(); mode = 'pan'; gest.last = p; }
+    // a busy phone can run the hold timer late: if the finger has been down long enough, the hold wins over a pan
+    if (gest.holdT && now() - gest.t0 >= HOLD_PAINT) { startHoldPaint(); if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); } if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } gest.last = p; requestDraw(); }
+    else if (Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 10) { cancelHold(); mode = 'pan'; gest.last = p; }
   } else if (mode === 'pan') {
     view.ox += p.x - gest.last.x; view.oy += p.y - gest.last.y; gest.last = p; clampView(); requestDraw();
   }
