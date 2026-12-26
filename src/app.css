@@ -240,8 +240,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .pw em svg{width:18px;height:18px}
 .pw em.free{background:var(--accent-soft);color:var(--accent);padding:0 12px}
 .pw.short .ic{background:var(--surface2);color:var(--ink2)}
-.pw.short em{background:none;color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line)}
-.pw.short em svg{filter:grayscale(1);opacity:.6}
+.pw.short em{background:var(--surface2);color:var(--ink2);padding:0 10px}
 .pw.short b,.pw.short small{color:var(--ink2)}
 .pw.short small{opacity:.75}
 .pw-f{display:flex;align-items:center;justify-content:center;gap:4px;margin:0;padding:10px 16px 14px;border-top:1px solid var(--line);color:var(--ink2);font-size:13px;font-weight:800}

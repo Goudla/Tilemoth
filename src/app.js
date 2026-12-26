@@ -972,7 +972,7 @@ function powerUI() {
   const id = pid(), w = id ? eco.wallet(id) : { dust: 0 }, k = G.sel + 1, wc = TM_ECO.wandCost(patchCount(G.sel)), fc = id ? eco.findCost(id) : { via: 'free' };
   // a row you can't afford says so: grey words and "Need 6", not a full-ink row that fails on tap
   const row = (cls, icon, name, sub, cost, short, free) => {
-    const tag = free != null ? `<em class="free">${free} free</em>` : `<em>${short ? 'Need ' : ''}${ICON('dust')}${cost}</em>`;
+    const tag = free != null ? `<em class="free">${free} free</em>` : (short ? `<em>Need ${cost}</em>` : `<em>${ICON('dust')}${cost}</em>`);
     const label = free != null ? `${name}, ${free} free left today` : `${name}, costs ${cost} Moondust, you have ${w.dust}`;
     return `<button class="pw ${cls}${short ? ' short' : ''}" data-pw="${cls}" role="menuitem" aria-label="${label}"><span class="ic">${ICON(icon)}</span><span><b>${name}</b><small>${sub}</small></span>${tag}</button>`;
   };
