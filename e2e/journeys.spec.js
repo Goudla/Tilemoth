@@ -735,6 +735,12 @@ test.describe('screens look as expected', () => {
     await page.waitForTimeout(400);
     await expect(page).toHaveScreenshot('photo-dog-zoomed.png');
   });
+  test('a wide photo picture, whole', async ({ page }) => {
+    await fresh(page);
+    await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(128 * 72 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); const p = T.makeFromPixels(d, 128, 72, 12, 'Photo 1'); T.saveUserPic(p); T.go(p.id); });
+    await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(400);
+    await expect(page).toHaveScreenshot('photo-wide.png');
+  });
   test('finished screen and gallery', async ({ page }) => {
     await fresh(page); await openPic(page, 'lift-off');
     await page.evaluate(() => { const T = window.__tm, G = T.G; for (let k = 0; k < G.pic.colors.length; k++) { G.sel = k; for (let i = 0; i < G.pic.cells.length; i++) if (G.pic.cells[i] === k) T.fillCell(i, false); } T.afterFill(); });
