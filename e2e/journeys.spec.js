@@ -121,6 +121,15 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
   });
 }
 
+test('a wide (16:9) photo picture sits in the middle of the screen, clear of the tools', async ({ page }) => {
+  await fresh(page);
+  await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(128 * 72 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); const p = T.makeFromPixels(d, 128, 72, 12, 'Photo 1'); T.saveUserPic(p); T.go(p.id); });
+  await expect(page.locator('#play')).toHaveClass(/on/); await page.waitForTimeout(300);
+  const r = await page.evaluate(() => { const T = window.__tm, A = T.AREA(), v = T.view, P = T.G.pic, cv = document.getElementById('cv').getBoundingClientRect(); return { top: v.oy - A.y, bottom: A.y + A.h - (v.oy + P.h * v.s), picBottom: cv.top + v.oy + P.h * v.s }; });
+  // as much room above the picture as below it (it used to sit at the top with the gap all underneath)
+  expect(Math.abs(r.top - r.bottom)).toBeLessThan(4);
+  for (const sel of ['#bucket', '#find']) expect(r.picBottom).toBeLessThanOrEqual((await page.locator(sel).boundingBox()).y);
+});
 test('a new photo starts square at full detail, and gets a name no other photo picture has', async ({ page }) => {
   await fresh(page);
   // two photo pictures already kept, after one was deleted: Photo 1 and Photo 3

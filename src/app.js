@@ -902,7 +902,11 @@ function fitBox() {
   if (!TOOLS || box.ox + W * s <= TOOLS.x || box.oy + H * s <= TOOLS.y) return box;
   const cx = AREA.x + AREA.w / 2, aboveH = TOOLS.y - AREA.y, leftW = 2 * (TOOLS.x - cx), sideW = TOOLS.x - AREA.x;
   const above = aboveH > 0 ? fit(AREA.w, aboveH) : 0, left = leftW > 0 ? fit(leftW, AREA.h) : 0;
-  if (above >= s * 0.85 && above >= left) return { s: above, ox: AREA.x + (AREA.w - W * above) / 2, oy: AREA.y + (aboveH - H * above) / 2 };
+  if (above >= s * 0.85 && above >= left) {
+    // a wide picture moves down towards the middle of the screen as far as the tools allow, not pressed to the top
+    const mid = AREA.y + (AREA.h - H * above) / 2, top = AREA.y + (aboveH - H * above) / 2;
+    return { s: above, ox: AREA.x + (AREA.w - W * above) / 2, oy: Math.max(top, Math.min(mid, TOOLS.y - 8 - H * above)) };
+  }
   if (left >= s * 0.85) return { s: left, ox: cx - (W * left) / 2, oy: AREA.y + (AREA.h - H * left) / 2 };
   // a tall picture on a phone: use the whole column left of the tools, so nothing sits under Fill, Find and +
   const side = sideW > 0 ? fit(sideW, AREA.h) : 0;
