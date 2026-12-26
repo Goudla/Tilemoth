@@ -78,7 +78,7 @@ function kmeans(pts, k, iters = 18) {
 }
 
 async function convert(def) {
-  const img = await loadImage(path.resolve(ROOT, 'images', def.src));
+  const img = await loadImage(def.buffer || path.resolve(ROOT, 'images', def.src));
   const cv = createCanvas(img.width, img.height), x = cv.getContext('2d');
   x.drawImage(img, 0, 0);
   // optional crop [x0, y0, x1, y1] as fractions, to give the subject more tiles in smaller versions
@@ -86,7 +86,9 @@ async function convert(def) {
   const ox = Math.round(cx0 * img.width), oy = Math.round(cy0 * img.height);
   const W = Math.round((cx1 - cx0) * img.width), H = Math.round((cy1 - cy0) * img.height);
   const px = x.getImageData(ox, oy, W, H).data;
-  const w = def.w, h = Math.round((def.w * H) / W);
+  // def.w sets the width; def.side instead sets the longer side, whichever way round the image is
+  const w = def.side ? (W >= H ? def.side : Math.round((def.side * W) / H)) : def.w;
+  const h = def.side ? (W >= H ? Math.round((def.side * H) / W) : def.side) : Math.round((def.w * H) / W);
   const darkL = def.outlineL ?? 24;            // L* below this is outline ink
   const outFrac = def.outlineFrac ?? 0.3;      // share of a tile that must be ink to become Outline
   const minPatch = def.minPatch ?? 3;          // patches smaller than this (in tiles) get merged
@@ -97,7 +99,8 @@ async function convert(def) {
   const N = W * H, L = new Float32Array(N * 3), ink = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     const c = lab(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
-    L[i * 3] = c[0]; L[i * 3 + 1] = c[1]; L[i * 3 + 2] = c[2];
+    // chroma > 1 brightens faded colours (old prints on yellowed paper)
+    L[i * 3] = c[0]; L[i * 3 + 1] = c[1] * (def.chroma || 1); L[i * 3 + 2] = c[2] * (def.chroma || 1);
     if (c[0] < darkL) ink[i] = 1;
   }
   // 2. palette from a sample of non-ink pixels
@@ -418,7 +421,7 @@ function sheet(list, file, T = 6) {
   fs.writeFileSync(file, c.toBuffer('image/png'));
 }
 
-module.exports = { convertPixel, lab, d2, hex, sheet };
+module.exports = { convert, convertPixel, lab, d2, hex, sheet };
 if (require.main === module) (async () => {
   const listFile = process.argv.includes('--list') ? process.argv[process.argv.indexOf('--list') + 1] : path.join(__dirname, 'images.json');
   const defs = JSON.parse(fs.readFileSync(listFile, 'utf8'));

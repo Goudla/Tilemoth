@@ -147,7 +147,8 @@ function gate(p) {
   if (m.biggest > (p.tier <= 1 ? 0.8 : 0.7)) errors.push(`one colour covers ${Math.round(m.biggest * 100)}% of the picture`);
   if (m.minutes < t.minutes[0] * 0.5 || m.minutes > t.minutes[1] * 2) errors.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
   else if (m.minutes < t.minutes[0] || m.minutes > t.minutes[1]) warnings.push(`about ${Math.round(m.minutes)} min to colour; ${t.name} aims for ${t.minutes[0]}-${t.minutes[1]}`);
-  if (m.outline === null) { /* a scene, not a subject on a plain background */ }
+  // photos (library pictures) have no drawn outline to judge
+  if (m.outline === null || p.source === 'library') { /* a scene, or a photo */ }
   else if (m.outline >= 0.3 && m.outline < 0.7) errors.push(`the dark outline has gaps: only ${Math.round(m.outline * 100)}% of the subject's edge is outlined`);
   else if (m.outline >= 0.7 && m.outline < 0.85) warnings.push(`${Math.round(m.outline * 100)}% of the subject's edge is outlined; look for gaps`);
   else if (m.outline < 0.3) warnings.push('no dark outline round the subject');
@@ -180,8 +181,9 @@ function contactSheet(list, cell = 240) {
   const c = createCanvas(cols * cell, rows * (cell + cap)), x = c.getContext('2d');
   x.fillStyle = '#fbf7f0'; x.fillRect(0, 0, c.width, c.height);
   list.forEach((p, k) => {
-    const s = Math.floor((cell - 16) / Math.max(p.w, p.h)), ox = (k % cols) * cell + (cell - p.w * s) / 2, oy = Math.floor(k / cols) * (cell + cap) + 8;
-    for (let i = 0; i < p.w * p.h; i++) { x.fillStyle = p.pal[parseInt(p.d[i], 36)][0]; x.fillRect(ox + (i % p.w) * s, oy + Math.floor(i / p.w) * s, s, s); }
+    // fills the cell whatever the size: a 112-wide Masterpiece would be 2 px a square with whole pixels
+    const s = (cell - 16) / Math.max(p.w, p.h), ox = (k % cols) * cell + (cell - p.w * s) / 2, oy = Math.floor(k / cols) * (cell + cap) + 8;
+    for (let i = 0; i < p.w * p.h; i++) { x.fillStyle = p.pal[parseInt(p.d[i], 36)][0]; x.fillRect(ox + (i % p.w) * s, oy + Math.floor(i / p.w) * s, s + 0.5, s + 0.5); }
     x.fillStyle = '#2a2433'; x.font = '13px sans-serif'; x.textAlign = 'center';
     x.fillText(`${p.date || ''} ${p.name}`.trim(), (k % cols) * cell + cell / 2, oy + cell - 2);
   });
