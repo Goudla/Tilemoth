@@ -176,13 +176,37 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   // Playwright's WebKit can tap but not drag a finger, so the drag is sent as touch pointer events
   const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 7, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
-  const held = await page.evaluate(() => !!window.__tm.G.brush);
+  // the hold timer can run late on CI's software WebKit while the ring animates; it must start within a second
+  const held = await page.waitForFunction(() => !!window.__tm.G.brush, null, { timeout: 1000 }).then(() => true, () => false);
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);
   const a = await state(page);
   expect(held, 'the long press started painting').toBe(true);
   expect(a.filled).toBeGreaterThan(b.filled);
   expect(a.s).toBeCloseTo(b.s, 3);
+});
+
+test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  await page.locator('#bucket').click();
+  await expect(page.locator('#bucket')).toHaveAttribute('aria-pressed', 'false');
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k) => k === G.sel); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const i = await target(page), p = await cellXY(page, i);
+  const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
+  // a quick drag from a square of the chosen colour moves the picture and paints nothing
+  let b = await state(page); const ox = await page.evaluate(() => window.__tm.view.ox);
+  await touch('pointerdown', p.x, p.y);
+  for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 8, p.y); await page.waitForTimeout(16); }
+  await touch('pointerup', p.x + 48, p.y); await page.waitForTimeout(200);
+  expect((await state(page)).filled).toBe(b.filled);
+  expect(await page.evaluate(() => window.__tm.view.ox)).not.toBe(ox);
+  // back over the square, then hold and drag: it paints
+  await page.evaluate(() => { const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j]); T.centreOn(i % G.pic.w, (i / G.pic.w) | 0, 30, false); });
+  const j = await target(page), q = await cellXY(page, j); b = await state(page);
+  await touch('pointerdown', q.x, q.y); await page.waitForTimeout(500);
+  for (let k = 1; k <= 6; k++) { await touch('pointermove', q.x + k * 5, q.y); await page.waitForTimeout(20); }
+  await touch('pointerup', q.x + 30, q.y); await page.waitForTimeout(300);
+  expect((await state(page)).filled).toBeGreaterThan(b.filled);
 });
 
 test('Find puts the square in the middle of the free area from three zooms, even at the picture edge', async ({ page }) => {
