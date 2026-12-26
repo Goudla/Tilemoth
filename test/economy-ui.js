@@ -30,32 +30,30 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   ok(r0 - G.remain[big] > 1, `a tap with Fill paints the patch (${r0 - G.remain[big]} squares)`);
   ok(wallet(win).pics['lighthouse-bay'].e === 1, 'one Fill tap is one tap of effort, however big the patch');
   ok(+doc.querySelector('#jar2 span').textContent.replace(/,/g, '') === wallet(win).dust, 'the Moondust pill on the colouring screen shows the wallet');
-  // Fill uses Fills: a new player has 120; that tap used one
+  // Fill uses free Fills: a new player has 10; that tap used one
   const pidF = JSON.parse(win.localStorage.getItem('tm:players'))[0].id, wf = T.eco.wallet(pidF);
-  ok(wallet(win).fills === 119 && doc.getElementById('filln').textContent === '119', 'the Fill tap used one of 120 Fills, and the badge says 119');
-  // with none left, a Fill tap paints just the square under the finger and Fill turns itself off
-  wf.fills = 0;
-  const W = G.pic.w, c1 = [...G.pic.cells].findIndex((k, i) => k >= 0 && !G.filled[i] && (i % W) + 1 < W && G.pic.cells[i + 1] === k && !G.filled[i + 1]);
-  const k1 = G.pic.cells[c1]; G.sel = k1; T.updateSwatches(false);
-  T.centreOn(c1 % W, (c1 / W) | 0, 20, false);
-  const r1 = G.remain[k1]; tap(win, T, c1); await wait(10);
-  ok(c1 >= 0 && r1 - G.remain[k1] === 1 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'out of Fills: the tap paints one square and Fill turns off');
-  ok(G.msg && /Out of Fills/.test(G.msg.text), 'and says so: ' + (G.msg && G.msg.text));
-  ok(doc.getElementById('filln').classList.contains('cost') && /5$/.test(doc.getElementById('filln').textContent), 'the Fill badge shows the Moondust price of 25 more');
-  // tapping Fill with none left spends nothing: it opens the power-ups, where 25 Fills is a priced row
+  ok(wallet(win).fills === 9 && doc.getElementById('filln').textContent === '9', 'the Fill tap used one of 10 free Fills, and the badge says 9');
+  // with no free Fills, the badge shows the price, and a Fill tap costs 1 Moondust, shown leaving the pill
+  wf.fills = 0; wf.dust = 2;
+  const W = G.pic.w, pair = () => [...G.pic.cells].findIndex((k, i) => k >= 0 && !G.filled[i] && (i % W) + 1 < W && G.pic.cells[i + 1] === k && !G.filled[i + 1]);
+  doc.getElementById('bucket').click(); doc.getElementById('bucket').click(); await wait(5); // refresh the badge
+  ok(doc.getElementById('filln').classList.contains('cost') && /1$/.test(doc.getElementById('filln').textContent), 'with no free Fills the badge shows the price: 1 Moondust');
+  let c1 = pair(), k1 = G.pic.cells[c1]; G.sel = k1; T.updateSwatches(false); T.centreOn(c1 % W, (c1 / W) | 0, 20, false);
+  let r1 = G.remain[k1]; tap(win, T, c1); await wait(10);
+  ok(r1 - G.remain[k1] > 1 && wf.dust === 1 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'a Fill tap with no free Fills paints the patch for 1 Moondust');
+  ok(+doc.querySelector('#jar2 span').textContent.replace(/,/g, '') === 1, 'and the Moondust pill drops to match');
+  // with no Moondust either, a Fill tap paints just the square under the finger and Fill turns itself off
+  wf.dust = 0; c1 = pair(); k1 = G.pic.cells[c1]; G.sel = k1; T.updateSwatches(false); T.centreOn(c1 % W, (c1 / W) | 0, 20, false);
+  r1 = G.remain[k1]; tap(win, T, c1); await wait(10);
+  ok(c1 >= 0 && r1 - G.remain[k1] === 1 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'with no Moondust: the tap paints one square and Fill turns off');
+  ok(G.msg && /Out of Moondust for Fill/.test(G.msg.text), 'and says so: ' + (G.msg && G.msg.text));
+  // tapping Fill then spends nothing and keeps it off, saying free Fills come tomorrow
+  doc.getElementById('bucket').click(); await wait(5);
+  ok(wf.dust === 0 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false' && G.msg && /free Fills come tomorrow/.test(G.msg.text), 'with no Moondust, tapping Fill keeps it off: ' + (G.msg && G.msg.text));
+  // with Moondust, tapping Fill turns it on: that is the agreement to spend 1 a patch
   wf.dust = 12; doc.getElementById('bucket').click(); await wait(5);
-  const fillsRow = doc.querySelector('#power [data-pw="fills"]');
-  ok(wf.dust === 12 && wf.fills === 0 && doc.getElementById('power').classList.contains('on') && fillsRow && /25 Fills/.test(fillsRow.textContent) && /5/.test(fillsRow.querySelector('em').textContent), 'out of Fills, tapping Fill spends nothing and opens the power-ups with a 25 Fills row for 5');
-  // with too little Moondust the row spends nothing and keeps Fill off
-  wf.dust = 3; doc.getElementById('bucket').click(); await wait(5);
-  doc.querySelector('#power [data-pw="fills"]').click(); await wait(5);
-  ok(wf.dust === 3 && wf.fills === 0 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'false', 'with 3 Moondust, the Fills row spends nothing and Fill stays off');
-  ok(G.msg && /come tomorrow/.test(G.msg.text), 'and says Fills come tomorrow: ' + (G.msg && G.msg.text));
-  // with enough, the row gets 25 more for 5 and turns Fill on
-  wf.dust = 12; doc.getElementById('bucket').click(); await wait(5);
-  doc.querySelector('#power [data-pw="fills"]').click(); await wait(5);
-  ok(wf.dust === 7 && wf.fills === 25 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'the Fills row gets 25 Fills for 5 Moondust and turns Fill on');
-  wf.dust = 0; wf.fills = 119;
+  ok(wf.dust === 12 && doc.getElementById('bucket').getAttribute('aria-pressed') === 'true', 'with Moondust, tapping Fill turns it on without spending');
+  wf.dust = 0; wf.fills = 9;
   // Find: 3 free, then 5 Moondust; the patch it shows earns nothing; the same square again is free
   const sel = G.remain.findIndex((r, k) => r > 40 && k !== big); G.sel = sel; T.updateSwatches(false);
   T.findNext();
@@ -69,9 +67,9 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   const live = T.eco.wallet(JSON.parse(win.localStorage.getItem('tm:players'))[0].id); live.dust = 200;
   tap(win, T, G.lastFind); await wait(5); T.findNext();
   ok(live.dust === 195, 'the next Find costs 5 Moondust');
-  // power-ups: the + on Find opens Fills, Find, Brush, Bomb, Lantern and Wand with prices
+  // power-ups: the + on Find opens Find, Brush, Bomb, Lantern and Wand with prices
   doc.getElementById('more').click(); await wait(5);
-  ok(doc.getElementById('power').classList.contains('on') && [...doc.querySelectorAll('#power .pw')].map((b) => b.dataset.pw).join() === 'fills,find,brush,bomb,lantern,wand', 'the + opens Power-ups: Fills, Find, Brush, Bomb, Lantern, Wand');
+  ok(doc.getElementById('power').classList.contains('on') && [...doc.querySelectorAll('#power .pw')].map((b) => b.dataset.pw).join() === 'find,brush,bomb,lantern,wand', 'the + opens Power-ups: Find, Brush, Bomb, Lantern, Wand');
   ok(/Paints all the \d+s left/.test(doc.getElementById('power').textContent), 'the Wand says what it paints');
   const d1 = live.dust; doc.querySelector('[data-pw=lantern]').click(); await wait(5);
   ok(live.dust === d1 - 10 && G.lantern && [...G.pic.cells].every((k, i) => k !== G.sel || G.filled[i] || G.helped[i]), 'Lantern costs 10, lights every square left and marks them');
@@ -135,7 +133,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   doc.getElementById('jar').click(); await wait(10);
   ok(doc.querySelectorAll('.mo').length === 7, 'shop lists 7 moths');
   { const card = [...doc.querySelectorAll('.dcard')].map((d) => d.textContent).join(' | ');
-    ok(/Fills left/.test(card) && /40 more a day/.test(card) && /25 for 5 Moondust/.test(card) && !/Free today/.test(card), 'the Moondust sheet says Fills left, 40 more a day and the price with its unit: ' + card); }
+    ok(/Free Fills/.test(card) && /5 more a day/.test(card) && /Then 1 Moondust a Fill/.test(card), 'the Moondust sheet says free Fills left, 5 more a day, then 1 Moondust a Fill: ' + card); }
   doc.querySelector('[data-m="rosy"]').click(); await wait(10);
   ok(wallet(win).comp === 'rosy' && wallet(win).dust === 40, 'bought Rosy maple for 60');
   ok(!errors.length, 'no errors (economy): ' + errors.join(' | '));
@@ -150,7 +148,7 @@ const helped = (G) => G.helped.reduce((a, b) => a + b, 0);
   win.localStorage.setItem(`tm:p:${oldPid}:${lh}`, JSON.stringify({ h: pic.hash, o: [0, 1, 2, 3].filter((i) => pic.cells[i] >= 0).map((n) => n.toString(36)).join('.'), d: 0, t: Date.now() }));
   To.go(''); await wait(20); To.go(lh); await wait(60);
   const wo = JSON.parse(win.localStorage.getItem('tm:w:' + oldPid));
-  ok(wo.v === 4 && wo.fills === 120 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
+  ok(wo.v === 5 && wo.fills === 10 && wo.dust === 137 && wo.comp === 'rosy' && wo.finds === 9 && !('charged' in wo), `old wallet kept its Moondust, moth and Mothbook (finds ${wo.finds})`);
   ok(To.G && To.G.order.length > 0 && To.G.helped.every((x) => !x), 'old picture progress opens, with nothing marked as helped');
   ok(!errors.length, 'no errors (old save): ' + errors.join(' | '));
 
