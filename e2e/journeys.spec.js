@@ -316,7 +316,8 @@ test('the press and hold ring is centred on the finger and bigger than a thumb, 
     document.body.appendChild(b);
   }, { x: cv.width / 2, y: cv.height * 0.45 });
   await page.waitForTimeout(300);
-  await expect(page).toHaveScreenshot('hold-ring.png');
+  // only the ring and the thumb: the toast and the Saved label come and go with timing
+  await expect(page).toHaveScreenshot('hold-ring.png', { clip: { x: cv.x + cv.width / 2 - 75, y: cv.y + cv.height * 0.45 - 75, width: 150, height: 150 } });
 });
 
 test('with Fill off too: a quick drag pans, and press and hold then drag paints', async ({ page }) => {
