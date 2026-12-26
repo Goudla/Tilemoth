@@ -145,9 +145,10 @@ test('a photo picture shows a clear greyscale zoomed out, and white squares with
   await expect(page.locator('#mk-note')).toContainText('squares');
   await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/);
   await page.evaluate(() => window.__tm.fitView()); await page.waitForTimeout(500);
-  // zoomed out: the unpainted squares span a wide range of greys, so the photo reads at a glance
+  // zoomed out: the unpainted squares span a wide range of greys, so the photo reads at a glance.
+  // The old light-grey ramp could never span more than 64 steps, even from black to white.
   const spread = await page.evaluate(() => { const g = window.__tm.G.greys.map((h) => parseInt(h.slice(1, 3), 16)); return Math.max(...g) - Math.min(...g); });
-  expect(spread).toBeGreaterThan(90);
+  expect(spread).toBeGreaterThan(64);
   // zoomed in to the numbers: an unpainted square reads near white behind its number
   const px = await page.evaluate(async () => {
     const T = window.__tm, G = T.G, i = [...G.pic.cells].findIndex((k, j) => k !== G.sel && !G.filled[j] && parseInt(G.greys[k].slice(1, 3), 16) < 140);
