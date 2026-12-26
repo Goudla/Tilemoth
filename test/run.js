@@ -206,6 +206,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   win.location.hash = mp.id; await wait(80);
   doc.getElementById('gear2').click(); const dp = doc.getElementById('s-delpic'); dp.click(); dp.click(); await wait(80);
   ok(!doc.querySelector('.card[data-id="' + mp.id + '"]') && doc.getElementById('home').classList.contains('on'), 'photo picture deleted');
+  // a player keeps up to 24 photo pictures; a 25th is refused and the oldest is never dropped
+  {
+    const T = win.__tm, ids = [];
+    let all = true;
+    for (let i = 0; i < 24; i++) { const p = T.makeFromPixels(data, w, h, 6, 'Photo ' + (i + 1)); ids.push(p.id); all = T.saveUserPic(p) && all; }
+    ok(all, '24 photo pictures save');
+    const extra = T.makeFromPixels(data, w, h, 6, 'Photo 25');
+    const list = () => JSON.parse(win.localStorage.getItem(Object.keys(win.localStorage).find((k) => k.startsWith('tm:u:'))) || '[]');
+    ok(T.saveUserPic(extra) === false && list().length === 24 && list()[0].id === ids[0], 'a 25th photo picture is refused and the first one is still there');
+    T.go(''); await wait(60); doc.getElementById('mk').click(); await wait(20);
+    ok(doc.getElementById('veil').classList.contains('on') && /No room for a new photo/.test(doc.getElementById('sheet').textContent), 'the photo button says there is no room, rather than dropping a picture');
+    doc.getElementById('pf-ok').click(); await wait(20);
+    win.localStorage.removeItem(Object.keys(win.localStorage).find((k) => k.startsWith('tm:u:')));
+  }
   // photo quality: a photo-like image (sky, a dark furry animal on noisy grass) keeps its colours closely
   {
     const synth = (w, h) => { const d = new Uint8ClampedArray(w * h * 4); let sd = 7; const r = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);

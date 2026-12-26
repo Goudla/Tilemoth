@@ -566,9 +566,19 @@ function renderGallery(p, prog, finished) {
   box.querySelectorAll('[data-view]').forEach((b) => b.querySelector('.th').appendChild(thumb(picById(b.dataset.view), allCells(picById(b.dataset.view)))));
   box._list = list.map((pic) => pic.id); box._when = (pid2) => when(prog[pid2].t);
 }
+// photo pictures this device keeps for each player; at the limit we say so, and never drop one quietly
+const MAX_PHOTOS = 24;
+const userList = () => { try { return JSON.parse(store.get(ukey()) || '[]') || []; } catch (err) { return []; } };
+function photosFullSheet() {
+  openSheet(`<p class="mk-sub">You’ve kept ${MAX_PHOTOS} photo pictures, which is as many as this device holds for each player.</p>
+    <p class="hint">To make room, open one under Your pictures and choose Delete this photo picture in its settings.</p>
+    <button class="btn pri" id="pf-ok">OK</button>`, (sh) => sh.querySelector('#pf-ok').addEventListener('click', closeSheet), { title: 'No room for a new photo' });
+}
 const photoPick = () => {
-  let made = 0; try { made = JSON.parse(store.get(ukey()) || '[]').length; } catch (err) {}
-  if (!pay.photoAllowed(made)) { plusSheet('photo'); return; } $('photo').value = ''; $('photo').click();
+  const made = userList().length;
+  if (!pay.photoAllowed(made)) { plusSheet('photo'); return; }
+  if (made >= MAX_PHOTOS) { photosFullSheet(); return; }
+  $('photo').value = ''; $('photo').click();
 };
 $('home').addEventListener('click', (e) => {
   if (e.target.closest('#mk, #mk3')) { photoPick(); return; }
@@ -1848,18 +1858,20 @@ function makeFromPixels(data, w, h, k, name, id) {
   const cols = order.map((j) => toHex(C[j]));
   return buildPic(id || 'my-' + Math.random().toString(36).slice(2, 8), name, w, h, cells, cols);
 }
+// saves a photo picture; returns false (and keeps every saved one) when there's no room
 function saveUserPic(pic) {
-  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  let list = userList();
   const d = Array.from(pic.cells, (c) => (c < 0 ? '-' : c.toString(36))).join('');
+  const had = list.some((u) => u.id === pic.id);
+  if (!had && list.length >= MAX_PHOTOS) return false;
   list = list.filter((u) => u.id !== pic.id);
   list.push({ id: pic.id, name: pic.name, w: pic.w, h: pic.h, d, cols: pic.colors });
-  while (list.length > 24) list.shift();
   const ok = store.set(ukey(), JSON.stringify(list));
   userSig = null; syncUser();
   return ok;
 }
 function deleteUserPic(id) {
-  let list = []; try { list = JSON.parse(store.get(ukey()) || '[]'); } catch (e) {}
+  const list = userList();
   store.set(ukey(), JSON.stringify(list.filter((u) => u.id !== id))); store.del(pkey(id));
   userSig = null; syncUser();
 }
@@ -1872,10 +1884,13 @@ $('photo').addEventListener('change', () => {
     URL.revokeObjectURL(url);
     // one slider from Easy to Hard sets both how many squares across and how many colours;
     // Fine tune has the two on their own. The preview follows as they move.
+    // A new photo starts at full detail and square, like the photo apps people compare us with;
+    // Easy is one slide away.
     const level = (t) => ({ long: 32 + Math.round((t * 96) / 8) * 8, k: Math.round(8 + t * 22) });
-    const opt = Object.assign(level(0.5), { square: false, cx: 0.5, cy: 0.5 });
+    const START = 1, opt = Object.assign(level(START), { square: true, cx: 0.5, cy: 0.5 });
     let made = null, buildT = 0;
-    const count = (JSON.parse(store.get(ukey()) || '[]') || []).length;
+    // the next free number, so names don't repeat after a delete
+    const nameNo = userList().reduce((n, u) => { const m = /^Photo (\d+)$/.exec(u.name || ''); return m ? Math.max(n, +m[1]) : n; }, 0) + 1;
     const build = () => {
       const { long, k } = opt, IW = img.naturalWidth, IH = img.naturalHeight;
       // Square takes the largest square of the photo, where you drag it; Whole keeps the photo's shape
@@ -1894,7 +1909,7 @@ $('photo').addEventListener('change', () => {
       const c = document.createElement('canvas'); c.width = w; c.height = h;
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, w, h);
       const data = x.getImageData(0, 0, w, h).data;
-      made = makeFromPixels(data, w, h, k, `Photo ${count + 1}`);
+      made = makeFromPixels(data, w, h, k, `Photo ${nameNo}`);
       const prev = $('sheet').querySelector('.mk-prev');
       if (prev && made) {
         const t = thumb(made, [...Array(made.cells.length).keys()]); prev.width = t.width; prev.height = t.height; prev.getContext('2d').drawImage(t, 0, 0);
@@ -1906,10 +1921,10 @@ $('photo').addEventListener('change', () => {
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
       <p class="mk-sub">Your photo stays on this device.</p>
-      <div class="seg mk-shape" role="radiogroup" aria-label="Shape"><button role="radio" aria-checked="true" data-sq="0">Whole photo</button><button role="radio" aria-checked="false" data-sq="1">Square</button></div>
-      <canvas class="mk-prev"></canvas>
+      <div class="seg mk-shape" role="radiogroup" aria-label="Shape"><button role="radio" aria-checked="${!opt.square}" data-sq="0">Whole photo</button><button role="radio" aria-checked="${opt.square}" data-sq="1">Square</button></div>
+      <canvas class="mk-prev${opt.square && img.naturalWidth !== img.naturalHeight ? ' drag' : ''}"></canvas>
       <p class="hint" id="mk-note"></p>
-      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="50" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
+      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="${START * 100}" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
       <details class="fine"><summary>Fine tune</summary>
         <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="24" max="128" step="8" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
         <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="32" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
@@ -1942,7 +1957,8 @@ $('photo').addEventListener('change', () => {
       sh.querySelector('#mk-go').addEventListener('click', () => {
         clearTimeout(buildT); try { build(); } catch (e) {}
         if (!made) return;
-        if (!saveUserPic(made) && store.ok) toast('There’s no room left to keep this one');
+        if (userList().length >= MAX_PHOTOS) { photosFullSheet(); return; }
+        if (!saveUserPic(made) && store.ok) { toast('This device is out of room, so this picture couldn’t be kept. Delete an old photo picture and try again.'); return; }
         closeSheet(); go(made.id);
       });
     }, { cancel: true, title: 'Make a picture' });

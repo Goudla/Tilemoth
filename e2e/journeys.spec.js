@@ -109,6 +109,7 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
     await fresh(page);
     await page.locator('#photo').setInputFiles({ name: kind + '.png', mimeType: 'image/png', buffer: photoPNG(w, h) });
     await expect(page.locator('#mk-note')).toContainText('squares');
+    await page.locator('.mk-shape [data-sq="0"]').click(); await page.waitForTimeout(300);
     for (const lvl of ['0', '30', '100']) {
       await page.locator('#mk-lvl').fill(lvl); await page.waitForTimeout(300);
       const m = (await page.locator('#mk-note').textContent()).match(/(\d+) × (\d+) squares/);
@@ -119,6 +120,24 @@ for (const [kind, w, h] of [['portrait', 90, 160], ['square', 100, 100], ['wide'
     }
   });
 }
+
+test('a new photo starts square at full detail, and gets a name no other photo picture has', async ({ page }) => {
+  await fresh(page);
+  // two photo pictures already kept, after one was deleted: Photo 1 and Photo 3
+  await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(20 * 20 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); ['Photo 1', 'Photo 3'].forEach((n) => T.saveUserPic(T.makeFromPixels(d, 20, 20, 6, n))); });
+  await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
+  const note = page.locator('#mk-note');
+  await expect(note).toContainText('128 × 128 squares, 30 colours');
+  await expect(page.locator('.mk-shape [data-sq="1"]')).toHaveAttribute('aria-checked', 'true');
+  expect(await page.locator('#mk-lvl').inputValue()).toBe('100');
+  await expect(page.locator('.mk-prev')).toHaveClass(/drag/);
+  // Easy is one slide away
+  await page.locator('#mk-lvl').fill('0'); await page.waitForTimeout(300);
+  await expect(note).toContainText('32 × 32 squares');
+  await page.locator('#mk-lvl').fill('100'); await page.waitForTimeout(300);
+  await page.locator('#mk-go').click(); await expect(page.locator('#play')).toHaveClass(/on/);
+  expect(await page.evaluate(() => window.__tm.G.pic.name)).toBe('Photo 4');
+});
 
 test('Square crops a photo to a square you can drag', async ({ page }) => {
   await fresh(page);
