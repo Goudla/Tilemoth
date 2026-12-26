@@ -568,6 +568,8 @@ function renderGallery(p, prog, finished) {
 }
 // photo pictures this device keeps for each player; at the limit we say so, and never drop one quietly
 const MAX_PHOTOS = 24;
+// two colours closer than this (in OKLab, where about 0.02 is the smallest step most eyes can see) become one
+const SAME_COLOUR = 0.02;
 const userList = () => { try { return JSON.parse(store.get(ukey()) || '[]') || []; } catch (err) { return []; } };
 function photosFullSheet() {
   openSheet(`<p class="mk-sub">You’ve kept ${MAX_PHOTOS} photo pictures, which is as many as this device holds for each player.</p>
@@ -1833,6 +1835,24 @@ function makeFromPixels(data, w, h, k, name, id) {
     }
     for (let j = 0; j < C.length; j++) if (sum[j][3]) C[j] = [sum[j][0] / sum[j][3], sum[j][1] / sum[j][3], sum[j][2] / sum[j][3]];
     if (moved < live.length * 0.002) break;
+  }
+  // colours that look the same get one number: noisy fur or grass otherwise splits into many near-identical
+  // blacks or greens, and the picture turns into a speckle of numbers that all paint the same colour
+  {
+    const cnt = C.map(() => 0); for (const i of live) cnt[asg[i]]++;
+    const into = C.map((_, j) => j), top = (j) => { while (into[j] !== j) j = into[j]; return j; };
+    for (;;) {
+      let bi = -1, bj = -1, bd = SAME_COLOUR * SAME_COLOUR;
+      for (let a = 0; a < C.length; a++) if (cnt[a]) for (let b = a + 1; b < C.length; b++) if (cnt[b]) {
+        const x = C[a][0] - C[b][0], y = C[a][1] - C[b][1], z = C[a][2] - C[b][2], d = x * x + y * y + z * z;
+        if (d < bd) { bd = d; bi = a; bj = b; }
+      }
+      if (bi < 0) break;
+      const t = cnt[bi] + cnt[bj];
+      C[bi] = C[bi].map((v, q) => (v * cnt[bi] + C[bj][q] * cnt[bj]) / t);
+      cnt[bi] = t; cnt[bj] = 0; into[bj] = bi;
+    }
+    for (const i of live) asg[i] = top(asg[i]);
   }
   // a small picture tidies lone squares; a detailed one keeps them, because that's the fur and the grass
   if (Math.max(w, h) <= 48) for (let pass = 0; pass < 2; pass++) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {

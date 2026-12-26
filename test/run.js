@@ -238,6 +238,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     // the biggest picture: 128 x 128 squares, 30 colours; it saves, opens, fills, finds and saves progress
     const big = win.__tm.makeFromPixels(synth(128, 128), 128, 128, 30, 'Big');
     ok(big.w * big.h === 16384 && big.colors.length <= 30 && big.colors.length >= 20, 'a 128 x 128 photo picture with ' + big.colors.length + ' colours');
+    // a dark dog on noisy grass: its fur used to split into six near-identical blacks, a speckle of numbers
+    // that all paint the same colour (Doug's kid's photo)
+    {
+      const W = 128, dog = new Uint8ClampedArray(W * W * 4); let sd2 = 11; const r2 = () => ((sd2 = (sd2 * 16807) % 2147483647) / 2147483647);
+      const inFur = (x, y) => ((x - W * 0.5) / (W * 0.3)) ** 2 + ((y - W * 0.6) / (W * 0.25)) ** 2 < 1;
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const n = (r2() - 0.5) * 60, f = (r2() - 0.5) * 10;
+        const c = inFur(x, y) ? [34 + f, 30 + f, 28 + f] : [80 + n * 0.8, 130 + n, 55 + n * 0.5];
+        dog.set([...c.map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255], (y * W + x) * 4); }
+      const pd = win.__tm.makeFromPixels(dog, W, W, 30, 'Dog'), Ck = pd.colors.map((c) => okl(...[1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16))));
+      let near = 9; for (let a2 = 0; a2 < Ck.length; a2++) for (let b2 = a2 + 1; b2 < Ck.length; b2++) near = Math.min(near, Math.hypot(Ck[a2][0] - Ck[b2][0], Ck[a2][1] - Ck[b2][1], Ck[a2][2] - Ck[b2][2]));
+      ok(near > 0.015, 'no two colours of a photo picture look the same (closest pair ' + near.toFixed(3) + ' apart)');
+      const fur = new Set(); for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) if (inFur(x, y)) fur.add(pd.cells[y * W + x]);
+      ok(fur.size <= 2, 'the dark fur is ' + fur.size + ' colours, not a speckle of near-identical blacks');
+    }
     ok(win.__tm.saveUserPic(big), 'it saves');
     win.__tm.go(big.id); await wait(80);
     const G2 = win.__tm.G; ok(G2 && G2.pic.id === big.id, 'it opens');
