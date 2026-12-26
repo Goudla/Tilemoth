@@ -270,6 +270,23 @@ test('a long press then a drag paints square by square', async ({ page }) => {
   expect(a.s).toBeCloseTo(b.s, 3);
 });
 
+test('the colouring top bar never overlaps: no Saved label, and the moth keeps clear of the buttons', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lighthouse-bay');
+  expect(await page.locator('#saved').count()).toBe(0);
+  for (const width of [390, 360, 320]) {
+    await page.setViewportSize({ width, height: 664 }); await page.waitForTimeout(300);
+    for (const [pct, dust] of [['0%', '0'], ['100%', '9,999']]) {
+      await page.evaluate(({ pct, dust }) => { document.getElementById('ppct').textContent = pct; document.querySelector('#jar2 span').textContent = dust; window.__tm.requestDraw(); }, { pct, dust });
+      await page.waitForTimeout(150);
+      const boxes = await page.evaluate(() => ['back', 'comp', 'jar2', 'gear2'].map((id) => { const e = document.getElementById(id), r = e.getBoundingClientRect(), on = id !== 'comp' || (e.classList.contains('on') && getComputedStyle(e).display !== 'none'); return { id, on, l: r.left, r: r.right, t: r.top, b: r.bottom }; }).filter((x) => x.on));
+      for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) {
+        const A = boxes[a], B = boxes[b], hit = A.l < B.r - 0.5 && B.l < A.r - 0.5 && A.t < B.b - 0.5 && B.t < A.b - 0.5;
+        expect(hit, `${A.id} and ${B.id} overlap at ${width}px with ${pct} and ${dust} Moondust`).toBe(false);
+      }
+    }
+  }
+});
+
 test('Fill: 10 free to start, then 1 Moondust a patch, and with no Moondust a tap paints one square', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   await expect(page.locator('#filln')).toHaveText('10');
