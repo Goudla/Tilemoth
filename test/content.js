@@ -33,6 +33,13 @@ flat.d = Array.from({ length: 1024 }, (_, i) => (i < 1000 ? '0' : String(1 + (i 
 ok(!L.gate(flat).ok, 'a blank picture fails the gate');
 const alike = JSON.parse(JSON.stringify(builtIn[0])); alike.pal[1][0] = alike.pal[0][0].replace(/.$/, (c) => (c === 'f' ? 'e' : 'f'));
 ok(!L.gate(alike).ok, 'two colours that look the same fail the gate');
+// a broken outline (26 Dec ice cream cone, as drawn): a third of the subject's edge has no dark line
+const cone = { id: 'cone', name: 'Cone', tier: 0, w: 24, h: 24, pal: [['#fef9e4', 'Cream'], ['#020000', 'Black'], ['#ffb2be', 'Pink'], ['#c37a1e', 'Toffee'], ['#edab3d', 'Biscuit'], ['#f90202', 'Red']] };
+const coneCells = (gaps) => { const c = Array(576).fill('0'); for (let y = 3; y < 21; y++) for (let x = 7; x < 17; x++) { const edge = y === 3 || y === 20 || x === 7 || x === 16; c[y * 24 + x] = edge && !(gaps && (x === 7 || y === 20)) ? '1' : y < 6 ? '5' : y < 12 ? '2' : y % 2 ? '3' : '4'; } return c.join(''); };
+const closed = { ...cone, d: coneCells(false) }, gappy = { ...cone, d: coneCells(true) };
+ok(L.metrics(closed).outline === 1 && !L.gate(closed).errors.some((e) => /outline/.test(e)), 'a subject with a closed outline passes the outline check');
+ok(!L.gate(gappy).ok && L.gate(gappy).errors.some((e) => /outline has gaps/.test(e)), 'a subject whose outline has gaps fails the gate');
+ok(builtIn.every((p) => L.metrics(p).outline === null), "full scenes aren't judged on an outline");
 // attacks from the adversarial review: each must fail
 const dragon = builtIn.find((p) => p.id === 'dragon-hatchling');
 const edit = (p, f) => { const q = JSON.parse(JSON.stringify(p)); const c = Array.from(q.d); f(c, q); q.d = c.join(''); return q; };
