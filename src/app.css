@@ -160,8 +160,6 @@ svg.i .f{fill:currentColor;stroke:none}
 .pring{width:28px;height:28px;transform:rotate(-90deg)}
 .pring circle{fill:none;stroke:var(--line);stroke-width:4}
 .pring circle.p{stroke:var(--accent);stroke-linecap:round;transition:stroke-dasharray .3s}
-.saved{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:800;color:var(--ink2);opacity:0;transition:opacity .4s;pointer-events:none}
-.saved svg{width:13px;height:13px;stroke-width:3}
 .dock{position:absolute;z-index:3;left:calc(12px + var(--sal));right:calc(12px + var(--sar));bottom:max(12px,var(--sab));height:200px;pointer-events:none}
 .dock>*{pointer-events:auto}
 .dock{transition:opacity .25s}

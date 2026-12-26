@@ -426,9 +426,13 @@ function compUI() {
   if (!id) { c.classList.remove('on'); c.style.display = 'none'; return; }
   c.style.display = ''; c.querySelector('img').src = mothURL(eco.wallet(id).comp, 3);
 }
+// it perches in the middle of the screen if that's clear of the buttons either side, else in the middle of the gap
+// between them, and stays hidden when the gap is too narrow (a long percentage and four-digit Moondust on a small phone)
 function compPerch() {
-  const r = $('back').getBoundingClientRect(), sr = stage.getBoundingClientRect();
-  return { x: VW / 2 - 18, y: r.top - sr.top + (r.height - 30) / 2, ok: true };
+  const r = $('back').getBoundingClientRect(), j = $('jar2').getBoundingClientRect(), sr = stage.getBoundingClientRect();
+  const left = r.right - sr.left + 6, right = j.left - sr.left - 6, w = 36;
+  const x = right - left < w ? 0 : clamp(VW / 2 - w / 2, left, right - w);
+  return { x, y: r.top - sr.top + (r.height - 30) / 2, ok: right - left >= w };
 }
 function compPlace() {
   if (!G || comp.busy || !pid()) return;
@@ -613,7 +617,6 @@ function openPicture(id, fresh) {
   rebuildArt();
   G.msg = null; $('play').classList.remove('finished'); $('play').setAttribute('aria-label', pic.name);
   buildSwatches(); updateProgressUI(); jarUI(); compUI(); findUI(); fillUI(); closePower();
-  $('saved').style.opacity = 0;
   if (G.done) { showFinish(false); return; }
   show('play');
   resize();
@@ -837,9 +840,8 @@ function flushSave() {
   clearTimeout(saveTimer); saveTimer = 0;
   if (!G || !player()) return;
   const ok = saveProgress(G.pic, G.order, G.done, helpedList());
+  // saving is silent; only a failed save says something (a toast, away from the top bar)
   if (!ok) storageFull();
-  const s = $('saved');
-  if (ok && store.ok) { s.style.opacity = 1; clearTimeout(s._t); s._t = setTimeout(() => (s.style.opacity = 0), 1400); }
 }
 
 // ============================================================ view
