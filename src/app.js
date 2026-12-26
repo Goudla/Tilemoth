@@ -912,7 +912,8 @@ function zoomAt(s, px, py) {
 // put square (cx, cy) in the middle of the free area
 function centreOn(cx, cy, s, animate) { moveTo({ s, ox: AREA.x + AREA.w / 2 - (cx + 0.5) * s, oy: AREA.y + AREA.h / 2 - (cy + 0.5) * s }, animate); }
 function moveTo(tgt, animate) {
-  if (!animate || calm()) { Object.assign(view, tgt); clampView(); requestDraw(); return; }
+  // a jump also stops any camera move still running, or the move would pull the view back
+  if (!animate || calm()) { G.cam = null; Object.assign(view, tgt); clampView(); requestDraw(); return; }
   G.cam = { from: { ...view }, to: tgt, t: now(), dur: 320 };
   requestDraw();
 }
