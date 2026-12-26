@@ -156,7 +156,7 @@ function cropFor(w, h, inset = 0) {
           const img = await loadImage(bytes);
           const id = slug(niceName(w.title)) + '-' + slug(w.museum.split(' ').map((x) => x[0]).join('')) + w.objectId;
           const def = { id, name: niceName(w.title), tier: set.tier, buffer: bytes, side: set.grid, k: t.colours[1], crop: cropFor(img.width, img.height, set.inset ?? (w.museum === 'Wikimedia Commons' ? 0 : 0.05)),
-            outlineL: set.outlineL ?? 10, minPatch: set.minPatch ?? 2, mergeDE: set.mergeDE ?? 6, minDE: set.minDE ?? 8, minColour: set.minColour ?? 6, chroma: set.chroma ?? 1.25 };
+            outlineL: set.outlineL ?? 10, minPatch: set.minPatch ?? 3, mergeDE: set.mergeDE ?? 6, minDE: set.minDE ?? 8, minColour: set.minColour ?? 6, chroma: set.chroma ?? 1.25 };
           // a set can list smaller sizes to fall back to: a single subject on a plain background is
           // often too quick for a Big picture but right for Getting good
           let p, g;
