@@ -15,9 +15,12 @@ for (const p of content) {
   ok(!ids.has(p.id) && !retired.includes(p.id), `${p.id} is used once and not retired`);
   ids.add(p.id);
 }
+// the daily schedule: at most one Quick (the picture of the day) and one bigger picture per date;
+// library pictures (museum and photo sets) come in drops and aren't counted
 const perDay = {};
-content.forEach((p) => { const k = p.date + (p.tier === 3 ? ':m' : ':d'); perDay[k] = (perDay[k] || 0) + 1; });
-ok(Object.values(perDay).every((n) => n === 1), 'one picture of the day per date (and at most one Masterpiece)');
+content.filter((p) => p.source !== 'library').forEach((p) => { const k = p.date + (p.tier === 0 ? ':q' : ':b'); perDay[k] = (perDay[k] || 0) + 1; });
+ok(Object.values(perDay).every((n) => n === 1), 'one Quick and one bigger daily picture per date at most');
+ok(content.filter((p) => p.source === 'library').every((p) => p.credit && p.credit.licence && p.credit.objectUrl && p.credit.licenceEvidence), 'every library picture records its source and licence');
 const ideas = JSON.parse(fs.readFileSync(L.IDEAS, 'utf8'));
 ok(Array.isArray(ideas) && ideas.every((i) => /^[a-z0-9][a-z0-9-]*$/.test(i.id) && !i.id.startsWith('my-') && i.name && i.prompt && [0, 1, 2, 3].includes(i.tier)), `${ideas.length} ideas are well formed`);
 ok(new Set(ideas.map((i) => i.id)).size === ideas.length, 'idea ids are unique');
