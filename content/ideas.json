@@ -3,13 +3,16 @@
     "id": "ice-cream-cone",
     "name": "Ice cream cone",
     "tier": 0,
-    "prompt": "a single scoop strawberry ice cream cone with a cherry on top"
+    "prompt": "a single scoop strawberry ice cream cone with a cherry on top",
+    "grid": 32,
+    "used": "2026-12-28"
   },
   {
     "id": "sun-hat",
     "name": "Sun hat",
     "tier": 0,
-    "prompt": "a straw sun hat with a red ribbon"
+    "prompt": "a straw sun hat with a red ribbon",
+    "grid": 32
   },
   {
     "id": "hot-air-balloon",
@@ -135,7 +138,9 @@
     "id": "lorikeet",
     "name": "Lorikeet",
     "tier": 1,
-    "prompt": "a rainbow lorikeet perched on a branch with red flowers"
+    "prompt": "a rainbow lorikeet perched on a branch with red flowers",
+    "grid": 48,
+    "used": "2026-12-29"
   },
   {
     "id": "koala-nap",
