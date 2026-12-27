@@ -508,6 +508,14 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   const touch = (type, x, y, id = 8) => page.evaluate(({ type, x, y, id }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 8, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y, id });
   const centre = (s) => page.evaluate((s) => { const T = window.__tm, G = T.G, W = G.pic.w, i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j] && j % W < W - 3 && [1, 2, 3].every((d) => G.pic.cells[j + d] === G.sel && !G.filled[j + d])); T.centreOn(i % W, (i / W) | 0, s, false); return i; }, s);
   const ox = () => page.evaluate(() => window.__tm.view.ox);
+  // a quick one-finger drag, timed inside the page: step by step from the test, a slow runner can deliver the
+  // moves after the hold time, and a finger that has been down that long rightly paints instead of moving
+  const swipe = (x, y, dx, n) => page.evaluate(({ x, y, dx, n }) => new Promise((r) => {
+    const cv = document.getElementById('cv'), ev = (type, x) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+    ev('pointerdown', x); let k = 0;
+    const step = () => { k++; ev(k <= n ? 'pointermove' : 'pointerup', x + Math.min(k, n) * dx); if (k <= n) setTimeout(step, 16); else setTimeout(r, 200); };
+    setTimeout(step, 16);
+  }), { x, y, dx, n });
   // zoomed in: a drag from a square of the chosen colour paints at once, with no hold, and the picture stays put
   let i = await centre(30), p = await cellXY(page, i), b = await state(page), o = await ox();
   await touch('pointerdown', p.x, p.y);
@@ -521,9 +529,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   expect(w).toBeGreaterThan(-1);
   await page.evaluate((w) => { const T = window.__tm; T.centreOn(w % T.G.pic.w, (w / T.G.pic.w) | 0, 30, false); }, w);
   p = await cellXY(page, w); b = await state(page); o = await ox();
-  await touch('pointerdown', p.x, p.y);
-  for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 8, p.y); await page.waitForTimeout(16); }
-  await touch('pointerup', p.x + 48, p.y); await page.waitForTimeout(200);
+  await swipe(p.x, p.y, 8, 6);
   expect((await state(page)).filled).toBe(b.filled);
   expect(await ox()).not.toBe(o);
   // a pinch whose first finger lands on the chosen colour zooms and leaves no paint
@@ -544,9 +550,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   // (on a big screen the whole picture fits, so it may only have room to move one way)
   let moved = false;
   for (const dx of [8, -8]) {
-    p = await cellXY(page, i); await touch('pointerdown', p.x, p.y);
-    for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * dx, p.y); await page.waitForTimeout(16); }
-    await touch('pointerup', p.x + 6 * dx, p.y); await page.waitForTimeout(200);
+    p = await cellXY(page, i); await swipe(p.x, p.y, dx, 6);
     if (await ox() !== o) { moved = true; break; }
   }
   expect((await state(page)).filled).toBe(b.filled);
@@ -556,6 +560,21 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);
   expect((await state(page)).filled).toBeGreaterThan(b.filled);
+});
+
+test('the Moondust count rolls to its new number without changing width, and nothing floats over the screen', async ({ page }) => {
+  await fresh(page); await page.evaluate(() => { window.__tm.settings.calm = false; }); await openPic(page, 'lift-off');
+  await page.evaluate(() => { const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')); w.dust = 10; T.earnFx(0); });
+  const widths = await page.evaluate(() => new Promise((r) => {
+    const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')), j = document.getElementById('jar2'), out = [];
+    w.dust = 19; T.earnFx(9);
+    const t0 = performance.now(); const f = () => { out.push([j.getBoundingClientRect().width, j.querySelector('.dn').dataset.v]); if (performance.now() - t0 < 900) requestAnimationFrame(f); else r(out); }; requestAnimationFrame(f);
+  }));
+  const seen = [...new Set(widths.map((x) => x[1]))];
+  expect(seen.length).toBeGreaterThan(2); // it rolled through numbers on the way
+  expect(seen.at(-1)).toBe('19');
+  expect(Math.max(...widths.map((x) => x[0])) - Math.min(...widths.map((x) => x[0]))).toBeLessThan(0.5);
+  await expect(page.locator('.earn')).toHaveCount(0);
 });
 
 test('Find puts the square in the middle of the free area from three zooms, even at the picture edge', async ({ page }) => {
@@ -692,6 +711,31 @@ test('zoomed in, the picture fades out under the top buttons and the colour bar'
   expect(await fades()).toEqual(['0', '0']);
   await page.evaluate(() => window.__tm.centreOn(30, 40, 30, false));
   await expect.poll(fades).toEqual(['1', '1']);
+});
+
+test('@ipad tapping either moth makes it fly and land back, and the companion has a 44pt tap area that takes no tap meant for a button or the picture', async ({ page }) => {
+  await fresh(page); await page.evaluate(() => { window.__tm.settings.calm = false; });
+  const logo = page.locator('#logo');
+  await logo.click(); await expect(logo).toHaveClass(/mt-/);
+  await expect(logo).not.toHaveClass(/mt/, { timeout: 3000 });
+  await openPic(page, 'lighthouse-bay');
+  await expect(page.locator('#comp')).toHaveClass(/on/);
+  const m = await rect(page, '#comp'), a = await page.evaluate(() => window.__tm.AREA()), cv = await rect(page, '#cv');
+  const hit = (x, y) => page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('#comp') ? 'comp' : (e.closest('[id]') || {}).id) : null; }, { x, y });
+  const cx = m.x + m.width / 2, cy = m.y + m.height / 2;
+  // about 44pt across and tall, all round its middle
+  for (const [dx, dy] of [[-21, 0], [21, 0], [0, -21], [0, 21], [0, 0]]) expect(await hit(cx + dx, cy + dy), `${dx},${dy}`).toBe('comp');
+  // and no further: Back, the Moondust count and the picture still get their own taps
+  for (const b of ['#back', '#jar2']) { const r = await rect(page, b); expect(await hit(r.x + r.width / 2, r.y + r.height / 2), b).not.toBe('comp'); }
+  expect(cy + 22).toBeLessThanOrEqual(cv.y + a.y);
+  await page.locator('#comp').click({ position: { x: m.width / 2, y: m.height / 2 } });
+  await expect(page.locator('#comp img')).toHaveClass(/mt-/);
+  await expect(page.locator('#comp img')).not.toHaveClass(/mt/, { timeout: 3000 });
+  // a tap while it flies to a Find does nothing, and it still lands back in its place
+  await page.locator('#find').click();
+  await page.evaluate(() => document.getElementById('comp').click());
+  await expect(page.locator('#comp img')).not.toHaveClass(/mt/);
+  await expect(page.locator('#comp')).not.toHaveClass(/fly/, { timeout: 4000 });
 });
 
 test('the moth stays off the picture and the buttons', async ({ page }) => {

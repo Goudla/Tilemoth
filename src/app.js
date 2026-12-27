@@ -401,22 +401,50 @@ const mothURL = (id, scale = 6) => {
   if (!SPRITES[key]) SPRITES[key] = { pal: Object.assign({}, SPRITES.moth.pal, m.pal), rows: SPRITES.moth.rows };
   return spriteURL(key, scale);
 };
-function jarUI() {
-  const id = pid(), n = id ? eco.wallet(id).dust : 0;
-  ['jar', 'jar2'].forEach((j) => { const b = $(j); if (!b) return; b.style.display = id ? '' : 'none'; b.querySelector('span').textContent = n.toLocaleString(); b.setAttribute('aria-label', `${n} Moondust. Moths and Finds`); });
+// The Moondust count rolls to its new value: digits roll up when it grows and down when it's spent, and
+// changes that come close together join one roll. With Calm or reduced motion the number just changes.
+// Screen readers hear one update when the count settles, never each step.
+const jarRoll = { shown: null, from: 0, to: 0, t0: 0, raf: 0, dir: 0, said: 0, sayT: 0, last: 0 };
+function jarText(el, n, dir) {
+  const span = el.querySelector('.dn'), text = n.toLocaleString(), old = span.dataset.v || '';
+  span.dataset.v = text;
+  if (!dir || old.length !== text.length) { span.innerHTML = [...text].map((c) => `<i><b>${c}</b></i>`).join(''); return; }
+  [...text].forEach((c, k) => {
+    if (c === old[k]) return;
+    const cell = span.children[k], was = cell.lastElementChild, b = document.createElement('b');
+    b.textContent = c; b.className = dir > 0 ? 'iu' : 'id'; if (was) { was.className = dir > 0 ? 'ou' : 'od'; setTimeout(() => was.remove(), 220); }
+    cell.appendChild(b);
+  });
 }
-// a little "+2" floats up to the jar
+function jarUI(rollTo) {
+  const id = pid(), n = id ? eco.wallet(id).dust : 0;
+  ['jar', 'jar2'].forEach((j) => { const b = $(j); if (!b) return; b.style.display = id ? '' : 'none'; b.setAttribute('aria-label', `${n} Moondust. Moths and Finds`); });
+  const on = $('play').classList.contains('on') ? $('jar2') : $('jar'), other = on === $('jar') ? $('jar2') : $('jar');
+  if (other) jarText(other, n, 0);
+  if (!rollTo || calm() || jarRoll.shown === null) { cancelAnimationFrame(jarRoll.raf); jarRoll.raf = 0; jarRoll.shown = n; if (on) jarText(on, n, 0); return; }
+  // join a roll that is still going: carry on from the number on screen to the new one
+  Object.assign(jarRoll, { from: jarRoll.shown, to: n, t0: now(), dir: Math.sign(n - jarRoll.shown) });
+  // digits are all one width, and the counter holds the width of the longer number until the roll ends
+  const span = on.querySelector('.dn'); span.style.minWidth = Math.max(jarRoll.from.toLocaleString().length, n.toLocaleString().length) + 'ch';
+  const dur = clamp(260 + Math.abs(n - jarRoll.from) * 30, 300, 900);
+  const step = () => {
+    const k = clamp((now() - jarRoll.t0) / dur, 0, 1), e = 1 - (1 - k) * (1 - k);
+    const v = Math.round(jarRoll.from + (jarRoll.to - jarRoll.from) * e);
+    // a step at most every 70ms, so each digit has time to roll in
+    if (v !== jarRoll.shown && (now() - jarRoll.last > 70 || k === 1)) { jarRoll.shown = v; jarRoll.last = now(); jarText(on, v, jarRoll.dir); }
+    jarRoll.raf = k < 1 || jarRoll.shown !== jarRoll.to ? requestAnimationFrame(step) : 0;
+    if (!jarRoll.raf) span.style.minWidth = '';
+  };
+  cancelAnimationFrame(jarRoll.raf); jarRoll.raf = requestAnimationFrame(step);
+}
+// Moondust earned or spent: the count rolls, the reason (if it tells you something) goes on the message line,
+// and a screen reader hears the change once, after quick changes have settled
 function earnFx(n, label) {
-  jarUI();
-  if (!n) return;
-  const j = $('play').classList.contains('on') ? $('jar2') : $('jar');
-  if (j) { j.classList.remove('bump'); void j.offsetWidth; j.classList.add('bump'); }
-  if (calm()) { if (label) toast(label); return; }
-  const f = document.createElement('div'); f.className = 'earn'; f.innerHTML = `${n > 0 ? '+' : ''}${n}${ICON('dust')}${label ? `<small>${esc(label)}</small>` : ''}`;
-  const r = j ? j.getBoundingClientRect() : { left: innerWidth / 2, bottom: 60 };
-  const stack = document.querySelectorAll('.earn').length; // several at once line up instead of overlapping
-  f.style.left = Math.min(innerWidth - 120, Math.max(8, r.left - 10)) + 'px'; f.style.top = (r.bottom + 6 + stack * 34) + 'px';
-  document.body.appendChild(f); setTimeout(() => f.remove(), 1600);
+  if (!n) { jarUI(); return; }
+  jarUI(true);
+  if (label) toast(label);
+  jarRoll.said += n; clearTimeout(jarRoll.sayT);
+  jarRoll.sayT = setTimeout(() => { const d = jarRoll.said; jarRoll.said = 0; const id = pid(); if (!d || !id) return; $('jar-live').textContent = `${d > 0 ? d + ' Moondust earned' : -d + ' Moondust spent'}. ${eco.wallet(id).dust} now.`; }, 900);
 }
 // the companion moth sits in the top bar between the buttons, off the picture, flies to whatever Find picks,
 // and hops when a colour is finished.
@@ -443,6 +471,7 @@ function compPlace() {
 function compFly(x, y, stay) {
   if (calm() || !pid() || !G) return;
   const c = $('comp'), tok = ++comp.busy;
+  mothStill(c.querySelector('img'), mothTaps.comp);
   c.classList.add('fly', 'on'); c.style.transform = `translate(${(x - 18).toFixed(1)}px,${(y - 30).toFixed(1)}px)`;
   setTimeout(() => {
     if (comp.busy !== tok || !G) return;
@@ -453,8 +482,27 @@ function compFly(x, y, stay) {
 }
 function compHop() {
   if (calm()) return; const c = $('comp'); if (!c.classList.contains('on')) return;
+  mothStill(c.querySelector('img'), mothTaps.comp);
   c.classList.remove('hop'); void c.offsetWidth; c.classList.add('hop'); setTimeout(() => c.classList.remove('hop'), 950);
 }
+// Tap a moth (the logo on Pictures, or the companion in the top bar) and it takes a little flight and lands back
+// where it was, a different move each time. A tap while it's flying waits for it to land, then it goes again
+// once; more taps than that are dropped, and a timer always lands it, so it can't get stuck. It earns nothing.
+const MOTH_MOVES = ['mt-loop', 'mt-dart', 'mt-hop'], MOTH_MS = 1150;
+const mothTaps = { logo: { n: 0 }, comp: { n: 0 } };
+function mothStill(img, st) {
+  clearTimeout(st.t); st.t = 0; st.on = st.queued = false;
+  if (img) img.classList.remove('mt', ...MOTH_MOVES);
+}
+function mothTap(img, st) {
+  if (!img || calm()) return;
+  if (st.on) { st.queued = true; return; }
+  st.on = true; img.classList.add('mt', MOTH_MOVES[st.n++ % MOTH_MOVES.length]);
+  st.t = setTimeout(() => { const again = st.queued; mothStill(img, st); if (again) mothTap(img, st); }, MOTH_MS);
+}
+$('logo').addEventListener('click', (e) => mothTap(e.currentTarget, mothTaps.logo));
+// the companion only answers while it sits in its place: never mid-flight to a Find
+$('comp').addEventListener('click', (e) => { const c = e.currentTarget; if (comp.busy || !c.classList.contains('on')) return; mothTap(c.querySelector('img'), mothTaps.comp); });
 let storageWarned = false;
 function storageFull() { if (!storageWarned && store.ok) { storageWarned = true; toast('This device is out of room to save. Back up in Settings to be safe.'); } }
 
@@ -2356,5 +2404,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale: numFull, numPx, numAlpha, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay, get cam() { return cam; } };
+window.__tm = { mothTaps, compFly, get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale: numFull, numPx, numAlpha, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay, earnFx, get jarRoll() { return jarRoll; }, get cam() { return cam; } };
 }

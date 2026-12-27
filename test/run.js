@@ -59,6 +59,24 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   ok(doc.getElementById('play').classList.contains('on') && T.G && T.G.pic.id === 'lift-off', 'opened lift-off');
   ok(doc.querySelectorAll('#sw .s').length === T.G.pic.colors.length, 'swatches match palette');
   ok(win.__calls.drawImage > 0, 'canvas drew');
+  // ---- the Moondust count rolls instead of a floating +N pill, and a screen reader hears one update
+  {
+    const w = T.eco.wallet(win.localStorage.getItem('tm:cur')), j2 = doc.getElementById('jar2'), shown = () => j2.querySelector('.dn').dataset.v;
+    const start = w.dust; T.earnFx(0);
+    w.dust += 3; T.earnFx(3); await wait(30); w.dust += 2; T.earnFx(2, 'Weekly goal done!');
+    ok(j2.getAttribute('aria-label').startsWith(`${start + 5} Moondust`), 'the button says the new count at once: ' + j2.getAttribute('aria-label'));
+    ok(!doc.querySelector('.earn'), 'no floating +N pill');
+    ok(doc.getElementById('pill').textContent === 'Weekly goal done!', 'the reason goes on the message line');
+    const mid = shown(); await wait(1100);
+    ok(shown() === String(start + 5) && j2.querySelectorAll('.dn i').length === String(start + 5).length, 'the count rolls to ' + (start + 5) + ' (on the way: ' + mid + ')');
+    ok(doc.getElementById('jar-live').textContent === `5 Moondust earned. ${start + 5} now.`, 'two quick changes are heard as one: ' + doc.getElementById('jar-live').textContent);
+    ok(!T.jarRoll.raf && !j2.querySelector('.dn').style.minWidth, 'the roll ends and lets the width go');
+    w.dust -= 1; T.earnFx(-1); await wait(1100);
+    ok(shown() === String(start + 4) && doc.getElementById('jar-live').textContent === `1 Moondust spent. ${start + 4} now.`, 'spending rolls it down and says so once');
+    w.dust = start;
+    // with Calm on, the number just changes
+    T.settings.calm = true; w.dust += 4; T.earnFx(4); ok(shown() === String(start + 4), 'with Calm on the number changes at once'); T.settings.calm = false; w.dust = start; T.earnFx(0);
+  }
   // a jump (no animation) stops a camera move that is still running, so the move can't pull the view back
   { const v0 = { ...T.view }; T.G.cam = { from: v0, to: { s: v0.s * 0.5, ox: v0.ox, oy: v0.oy }, t: win.performance.now(), dur: 1e6 };
     T.centreOn(3, 3, 24, false); T.requestDraw(); await wait(40);
@@ -77,6 +95,29 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const before = G.order.length;
   ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
   ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
+  // ---- tapping a moth makes it take a little flight and land back, a different move each time
+  {
+    const logo = doc.getElementById('logo'), c = doc.getElementById('comp'), img = c.querySelector('img'), M = T.mothTaps;
+    const moves = (el) => [...el.classList].filter((x) => x.startsWith('mt-'));
+    logo.click(); const first = moves(logo);
+    logo.click(); logo.click(); logo.click(); // quick repeat taps: one waits for the landing, the rest are dropped
+    ok(first.length === 1 && moves(logo)[0] === first[0] && M.logo.queued, 'a tap flies the logo moth (' + first + '); repeat taps wait for it to land');
+    await wait(1250);
+    const second = moves(logo);
+    ok(second.length === 1 && second[0] !== first[0], 'after landing it flies once more, with another move (' + second + ')');
+    await wait(1250);
+    ok(!logo.classList.contains('mt') && !M.logo.on && !M.logo.queued, 'then it lands and stays put: never stuck mid-flight');
+    T.settings.calm = true; logo.click(); ok(!logo.classList.contains('mt'), 'with Calm on, a tap leaves the moth still'); T.settings.calm = false;
+    // the companion in the top bar answers taps while it sits in its place
+    c.classList.add('on'); c.click();
+    ok(img.classList.contains('mt'), 'a tap flies the companion moth');
+    T.compFly(100, 300, 0);
+    ok(!img.classList.contains('mt') && !M.comp.on, 'a Find takes it straight off its tap flight to fly to the square');
+    c.click(); ok(!img.classList.contains('mt'), 'a tap while it flies for a Find is ignored');
+    await wait(1400); c.classList.add('on'); c.click(); ok(img.classList.contains('mt'), 'once it is back in place, a tap flies it again');
+    await wait(1250); ok(!img.classList.contains('mt'), 'and it lands');
+    ok(c.getAttribute('aria-hidden') === 'true' && logo.getAttribute('alt') === '', 'both moths stay decorative for screen readers');
+  }
   // ---- drag painting. Zoomed in (squares big enough to aim at), a drag that starts on an unpainted
   // square of the chosen colour paints straight away; anywhere else a drag moves the picture.
   const W = G.pic.w, at = (i) => ({ x: v.ox + (i % W + 0.5) * v.s, y: v.oy + (((i / W) | 0) + 0.5) * v.s });
