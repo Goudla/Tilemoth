@@ -66,10 +66,10 @@
 
 <div id="cam" class="screen" role="dialog" aria-modal="true" aria-label="Make a picture from a photo" aria-hidden="true" data-state="live">
   <div class="cam-top"><button class="hbtn cap" id="cam-x" aria-label="Close"><i class="cbg"></i><svg class="i"><use href="#i-close"/></svg></button><b>Make a picture</b><span class="cam-gap"></span></div>
-  <div class="cam-stage"><canvas id="cam-cv" width="128" height="128" aria-label="Preview of your picture"></canvas><div class="cam-msg" id="cam-msg" role="status"></div></div>
-  <p class="hint" id="cam-note"></p>
-  <label class="rng cam-rng"><span>How hard</span><input type="range" id="cam-lvl" min="0" max="100" step="5" value="100" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
-  <p class="cam-safe">Your photo stays on this device.</p>
+  <div class="cam-view"><div class="cam-stage"><canvas id="cam-cv" width="128" height="128" role="img" aria-label="Preview of your picture"></canvas><span class="cam-hint" id="cam-hint" aria-hidden="true" hidden>Drag or tap to choose the square</span><div class="cam-msg" id="cam-msg"><p id="cam-say" role="status"></p><div class="cam-acts" id="cam-acts"></div></div></div></div>
+  <input type="range" class="sr" id="cam-pos" min="0" max="100" step="5" value="50" aria-label="Which part of the photo" hidden>
+  <label class="cam-rng"><small aria-hidden="true">Easy</small><input type="range" id="cam-lvl" min="0" max="100" step="5" value="100" aria-label="How hard, from easy to hard"><small aria-hidden="true">Hard</small></label>
+  <p class="cam-size" id="cam-size" aria-hidden="true"></p>
   <div class="cam-bar">
     <button class="cam-side" id="cam-lib" aria-label="Choose a photo"><svg class="i"><use href="#i-photo"/></svg></button>
     <button class="shut" id="cam-shot" aria-label="Take the photo"><i></i></button>

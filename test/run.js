@@ -330,10 +330,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   win.__tm.saveUserPic(mp); win.__tm.go(mp.id); await wait(80);
   ok(win.__tm.G && win.__tm.G.pic.id === mp.id, 'photo picture opens');
   win.__tm.go(''); await wait(80);
-  ok(doc.querySelector('.card[data-id="' + mp.id + '"]'), 'photo picture in gallery');
+  ok(doc.querySelector('.tile[data-id="' + mp.id + '"]'), 'photo picture in Your pictures, in its row');
   win.location.hash = mp.id; await wait(80);
   doc.getElementById('gear2').click(); const dp = doc.getElementById('s-delpic'); dp.click(); dp.click(); await wait(80);
-  ok(!doc.querySelector('.card[data-id="' + mp.id + '"]') && doc.getElementById('home').classList.contains('on'), 'photo picture deleted');
+  ok(!doc.querySelector('[data-id="' + mp.id + '"]') && doc.getElementById('home').classList.contains('on'), 'photo picture deleted');
   // a player keeps up to 24 photo pictures; a 25th is refused and the oldest is never dropped
   {
     const T = win.__tm, ids = [];

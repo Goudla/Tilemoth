@@ -520,13 +520,14 @@ function thumb(pic, order, w = pic.w, h = pic.h) {
   }
   x.putImageData(img, 0, 0); return c;
 }
-// sections of the pictures screen: quick ones and the next step up as rows of tiles, the big ones as cards
+// sections of the pictures screen: quick ones and the next step up as rows of tiles, the big ones as cards.
+// No time estimates: Fill and hold to drag make them wrong, so each line says what sets the section apart.
 const SECTIONS = [
-  { tier: 0, name: 'Quick ones', sub: '5 minutes or so', row: true },
-  { tier: 1, name: 'Getting good', sub: '15 minutes or so', row: true },
-  { tier: 2, name: 'Big ones', sub: 'Half an hour or so' },
-  { tier: 3, name: 'Masterpieces', sub: 'An hour or so' },
-  { tier: 4, name: 'Your pictures', sub: 'Made from photos' },
+  { tier: 0, name: 'Quick ones', sub: 'Small and simple', row: true },
+  { tier: 1, name: 'Getting good', sub: 'A bit more detail', row: true },
+  { tier: 2, name: 'Big ones', sub: 'Lots of detail' },
+  { tier: 3, name: 'Masterpieces', sub: 'The most detail' },
+  { tier: 4, name: 'Your pictures', sub: 'Made from your photos', row: true },
 ];
 const allCells = (pic) => [...Array(pic.cells.length).keys()];
 let homeTab = 'pictures';
@@ -569,14 +570,17 @@ function renderPictures(p, prog) {
   // once, after Fills changed: say what came back
   if (p) { const back = eco.takeFillRefund(p.id); if (back) toast(`Fills are now ${ER.fillFree} free a day, then ${ER.fill} Moondust each. ${back} Moondust back for your extra Fills`, 4200); }
   const gal = $('gal'); gal.innerHTML = '';
-  SECTIONS.forEach((sec) => {
+  // your own pictures always come first, in one row, so the way to make one never moves
+  const order = [SECTIONS[4], ...SECTIONS.slice(0, 4)];
+  order.forEach((sec) => {
     const pics = PICS.filter((x) => x.tier === sec.tier);
     if (sec.tier === 4 && !p) return;
     if (!pics.length && sec.tier !== 4) return;
     const el = document.createElement('section');
-    el.innerHTML = `<div class="tier"><h2>${sec.name}</h2><span>${sec.sub}</span></div><div class="${sec.row ? 'row' : 'grid'}"></div>`;
+    el.innerHTML = `<div class="tier"><h2>${sec.name}</h2><span>${sec.sub}</span></div><div class="${sec.row ? 'row' : 'grid'}${sec.tier === 4 ? ' mine' : ''}"></div>`;
     const box = el.lastChild;
-    if (sec.tier === 4 && !pics.length) box.insertAdjacentHTML('beforeend', `<button class="card make" id="mk3" aria-label="Make a picture from a photo"><div class="th">${ICON('photo')}</div><div class="meta"><b>From a photo</b><small>Turn any photo into a picture</small></div></button>`);
+    // the way to make another is always the first card, not only while there are none
+    if (sec.tier === 4) box.insertAdjacentHTML('beforeend', `<button class="tile make" id="mk3" aria-label="From a photo: make a picture from a photo"><div class="th">${ICON('photo')}</div><b>From a photo</b></button>`);
     pics.forEach((pic) => {
       const g = prog[pic.id], n = g.order.length, tot = paintable(pic), pct = Math.floor((n / tot) * 100);
       const status = g.done ? 'Finished' : n ? `${pct}% done` : `${pic.colors.length} colours`;
@@ -2086,7 +2090,7 @@ $('photo').addEventListener('change', () => {
         // keep the photo's shape: as wide as fits, but never taller than the cap, so a portrait photo isn't squashed
         const a = made.w / made.h; prev.style.aspectRatio = `${made.w} / ${made.h}`; prev.style.width = `min(100%, 320px, calc(38dvh * ${a.toFixed(4)}))`;
       }
-      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours · ${roughTime(paintable(made))}`;
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares · ${made.colors.length} colours`;
     };
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
@@ -2094,7 +2098,7 @@ $('photo').addEventListener('change', () => {
       <div class="seg mk-shape" role="radiogroup" aria-label="Shape"><button role="radio" aria-checked="${!opt.square}" data-sq="0">Whole photo</button><button role="radio" aria-checked="${opt.square}" data-sq="1">Square</button></div>
       <canvas class="mk-prev${opt.square && img.naturalWidth !== img.naturalHeight ? ' drag' : ''}"></canvas>
       <p class="hint" id="mk-note"></p>
-      <label class="rng"><span>How hard</span><input type="range" id="mk-lvl" min="0" max="100" step="5" value="${START * 100}" aria-label="How hard, from easy to hard"><small>Easy</small><small>Hard</small></label>
+      <label class="cam-rng mk-rng"><small aria-hidden="true">Easy</small><input type="range" id="mk-lvl" min="0" max="100" step="5" value="${START * 100}" aria-label="How hard, from easy to hard"><small aria-hidden="true">Hard</small></label>
       <details class="fine"><summary>Fine tune</summary>
         <label class="rng"><span>Detail</span><input type="range" id="mk-long" min="24" max="128" step="8" value="${opt.long}" aria-label="Detail"><small>Less</small><small>More</small></label>
         <label class="rng"><span>Colours</span><input type="range" id="mk-k" min="4" max="32" step="1" value="${opt.k}" aria-label="Colours"><small>Fewer</small><small>More</small></label>
@@ -2173,7 +2177,10 @@ function camClose(fromBack) {
 function camMsg(text, retry) {
   const m = $('cam-msg'); m.classList.toggle('on', !!text);
   const off = cam.state === 'off' || retry !== undefined;
-  m.innerHTML = text ? `<span>${esc(text)}</span>${off ? `<button class="btn pri" id="cam-pick">${ICON('photo')}Choose a photo</button>` : ''}${retry ? '<button class="btn" id="cam-retry">Try again</button>' : ''}` : '';
+  // the words go in a steady live region, so a screen reader hears only them, not the buttons again;
+  // the privacy line shows here, before the camera is allowed and when it's off, where it answers the worry
+  $('cam-say').textContent = text ? `${text} Your photo stays on this device.` : '';
+  $('cam-acts').innerHTML = text && off ? `<button class="btn pri" id="cam-pick">${ICON('photo')}Choose a photo</button>${retry ? '<button class="btn" id="cam-retry">Try again</button>' : ''}` : '';
 }
 async function camStart() {
   if (!camOK()) { camOff('This browser can’t open the camera here. You can choose a photo instead.'); return; }
@@ -2228,14 +2235,19 @@ function camBuild() {
   cam.made = photoPic(img, w, h, Object.assign(photoLevel(cam.t), { square: true, cx: cam.cx, cy: cam.cy }), cam.name);
   const cv = $('cam-cv'), made = cam.made; if (!made) return;
   const t = thumb(made, [...Array(made.cells.length).keys()]); cv.width = t.width; cv.height = t.height; cv.getContext('2d').drawImage(t, 0, 0);
-  camNote();
+  camNote(true);
 }
 function camRebuild() { clearTimeout(cam.buildT); cam.buildT = setTimeout(() => { try { camBuild(); } catch (e) {} }, 90); }
-function camNote() {
-  const n = $('cam-note');
-  if (cam.state === 'still' && cam.made) { n.textContent = `${cam.made.w} × ${cam.made.h} squares, ${cam.made.colors.length} colours · ${roughTime(paintable(cam.made))}`; return; }
-  const { long, k } = photoLevel(cam.t);
-  n.textContent = cam.state === 'off' ? '' : `${long} × ${long} squares, about ${k} colours · ${roughTime(long * long)}`;
+// the size, under the slider and spoken with it: exact once a still picture is made (exact), otherwise
+// what the slider asks for, so it never speaks the size of the step before
+function camNote(exact) {
+  const { long, k } = photoLevel(cam.t), m = exact && cam.state === 'still' && cam.made;
+  const [w, h, n, about] = m ? [m.w, m.h, m.colors.length, ''] : [long, long, k, 'about '];
+  $('cam-lvl').setAttribute('aria-valuetext', `${w} by ${h} squares, ${about}${n} colours`);
+  $('cam-size').textContent = `${w} × ${h} squares · ${about}${n} colours`;
+  const pick = cam.state === 'still' && cam.still && cam.still.w !== cam.still.h;
+  $('cam-hint').hidden = !pick; $('cam-pos').hidden = !pick;
+  if (pick) { const wide = cam.still.w > cam.still.h, v = Math.round((wide ? cam.cx : cam.cy) * 100); $('cam-pos').value = v; $('cam-pos').setAttribute('aria-valuetext', v < 34 ? (wide ? 'Left' : 'Top') : v > 66 ? (wide ? 'Right' : 'Bottom') : 'Middle'); }
 }
 function camUI() {
   const el = $('cam'), st = cam.state;
@@ -2247,7 +2259,7 @@ function camUI() {
   back.hidden = !(st === 'still' && cam.hadLive);
   $('cam-flip').hidden = st !== 'live' || cam.oneCam === true;
   $('cam-cv').classList.toggle('drag', st === 'still' && cam.still && cam.still.w !== cam.still.h);
-  camNote();
+  camNote(true);
 }
 async function camFlipCheck() {
   try { const d = await navigator.mediaDevices.enumerateDevices(); cam.oneCam = d.filter((x) => x.kind === 'videoinput').length < 2; } catch (e) { cam.oneCam = false; }
@@ -2267,34 +2279,39 @@ $('cam-shot').addEventListener('click', () => { if (cam.state === 'live') camSho
 $('cam-lib').addEventListener('click', () => { $('photo').value = ''; $('photo').click(); });
 $('cam-again').addEventListener('click', () => { cam.still = null; cam.made = null; camStart(); });
 $('cam-flip').addEventListener('click', () => { cam.facing = cam.facing === 'user' ? 'environment' : 'user'; camStop(); camStart(); });
-$('cam-lvl').addEventListener('input', (e) => { cam.t = +e.target.value / 100; camNote(); if (cam.state === 'still') camRebuild(); });
+$('cam-lvl').addEventListener('input', (e) => { cam.t = +e.target.value / 100; camNote(false); if (cam.state === 'still') camRebuild(); });
+// which part of a photo that isn't square: for keyboards and screen readers, beside dragging and tapping
+$('cam-pos').addEventListener('input', (e) => { if (!cam.still) return; const v = +e.target.value / 100; if (cam.still.w > cam.still.h) cam.cx = v; else cam.cy = v; camNote(false); camRebuild(); });
 $('cam-msg').addEventListener('click', (e) => { if (e.target.closest('#cam-retry')) camStart(); else if (e.target.closest('#cam-pick')) { $('photo').value = ''; $('photo').click(); } });
-// in a still library photo that isn't square, drag to choose which square of it to colour
+// in a still library photo that isn't square, drag to choose which square of it to colour, or tap where it should centre
 (() => {
   const cv = $('cam-cv'); let at = null;
-  cv.addEventListener('pointerdown', (e) => { if (cam.state !== 'still' || !cam.still || cam.still.w === cam.still.h) return; at = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+  cv.addEventListener('pointerdown', (e) => { if (cam.state !== 'still' || !cam.still || cam.still.w === cam.still.h) return; at = { x: e.clientX, y: e.clientY, cx: cam.cx, cy: cam.cy, moved: false }; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
   cv.addEventListener('pointermove', (e) => {
     if (!at) return;
+    if (!at.moved && Math.hypot(e.clientX - at.x, e.clientY - at.y) < 6) return;
+    at.moved = true;
     const r = cv.getBoundingClientRect(), { w, h } = cam.still, side = Math.min(w, h);
     if (w > h) cam.cx = clamp(at.cx - ((e.clientX - at.x) / r.width) * (side / (w - side)), 0, 1);
     if (h > w) cam.cy = clamp(at.cy - ((e.clientY - at.y) / r.height) * (side / (h - side)), 0, 1);
     camRebuild();
   });
-  ['pointerup', 'pointercancel'].forEach((ev) => cv.addEventListener(ev, () => { at = null; }));
+  cv.addEventListener('pointerup', (e) => {
+    if (at && !at.moved) {
+      // a tap: the tapped point becomes the middle of the square
+      const r = cv.getBoundingClientRect(), { w, h } = cam.still, side = Math.min(w, h);
+      if (w > h) cam.cx = clamp((at.cx * (w - side) + ((e.clientX - r.left) / r.width) * side - side / 2) / (w - side), 0, 1);
+      if (h > w) cam.cy = clamp((at.cy * (h - side) + ((e.clientY - r.top) / r.height) * side - side / 2) / (h - side), 0, 1);
+      camRebuild();
+    }
+    at = null;
+  });
+  cv.addEventListener('pointercancel', () => { at = null; });
 })();
 addEventListener('popstate', () => { if (cam.on) camClose(true); });
 document.addEventListener('visibilitychange', () => { if (!cam.on) return; if (document.hidden) camStop(); else if (cam.state === 'live' && !cam.stream) camStart(); });
 addEventListener('pagehide', () => { if (cam.on) camStop(); });
 addEventListener('keydown', (e) => { if (cam.on && e.key === 'Escape') camClose(false); });
-
-// about 0.6 seconds a square, from timing the built-in pictures (5 minutes for 480 squares)
-function roughTime(squares) {
-  const m = (squares * 0.6) / 60;
-  if (m < 2) return 'a minute or two';
-  if (m < 50) return `${m < 10 ? Math.round(m) : Math.round(m / 5) * 5} minutes or so`;
-  const h = Math.round(m / 30) / 2;
-  return h <= 1 ? 'an hour or so' : `${h} hours or so`;
-}
 
 // ============================================================ routing
 function show(id) { ['home', 'play', 'done', 'view'].forEach((s) => $(s).classList.toggle('on', s === id)); updShow(); }

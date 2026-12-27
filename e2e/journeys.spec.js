@@ -138,7 +138,7 @@ test('a new photo starts square at full detail, and gets a name no other photo p
   await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(20 * 20 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); ['Photo 1', 'Photo 3'].forEach((n) => T.saveUserPic(T.makeFromPixels(d, 20, 20, 6, n))); });
   await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
   const note = page.locator('#mk-note');
-  await expect(note).toContainText('128 × 128 squares, 30 colours');
+  await expect(note).toContainText('128 × 128 squares · 30 colours');
   await expect(page.locator('.mk-shape [data-sq="1"]')).toHaveAttribute('aria-checked', 'true');
   expect(await page.locator('#mk-lvl').inputValue()).toBe('100');
   await expect(page.locator('.mk-prev')).toHaveClass(/drag/);
@@ -158,16 +158,35 @@ test('with the camera turned off, the camera screen says so plainly and a librar
   await expect(page.locator('#cam')).toHaveClass(/on/);
   await expect(page.locator('#cam-msg')).toContainText('The camera is off for Tilemoth');
   await expect(page.locator('#cam-shot')).toBeDisabled();
+  // with the camera off, the shutter and the slider do nothing, so they're not shown; the message's buttons lead on
+  for (const s of ['#cam-shot', '#cam-lvl', '#cam-lib']) await expect(page.locator(s), s).toBeHidden();
   await expect(page.locator('#cam-retry')).toBeVisible();
   await expect(page.locator('#cam-pick')).toBeVisible();
   // a portrait photo from the library: shown as the picture it will be, square, at full detail
   await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
   await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');
-  await expect(page.locator('#cam-note')).toContainText('128 × 128 squares');
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^128 by 128 squares/);
   await expect(page.locator('#cam-shot')).toHaveAttribute('aria-label', 'Start colouring this picture');
-  // the slider still works, and the picture follows it
-  await page.locator('#cam-lvl').fill('0'); await page.waitForTimeout(300);
-  await expect(page.locator('#cam-note')).toContainText('32 × 32 squares');
+  await expect(page.locator('#cam-size')).toHaveText(/^128 × 128 squares · \d+ colours$/);
+  // the slider still works, and the picture follows it; while the picture is being made the slider speaks the
+  // size it asks for, never the size of the step before
+  await page.locator('#cam-lvl').fill('0');
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^32 by 32 squares/);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^32 by 32 squares, \d+ colours$/);
+  await expect(page.locator('#cam-size')).toHaveText(/^32 × 32 squares · \d+ colours$/);
+  // which part of the photo: a tap puts the square's middle where you tap, and a slider does the same for a
+  // keyboard or a screen reader (this photo is tall, so it moves up and down)
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-label', 'Which part of the photo');
+  const t = await page.locator('#cam-cv').boundingBox();
+  await page.locator('#cam-cv').dispatchEvent('pointerdown', { clientX: t.x + t.width / 2, clientY: t.y + 4, pointerId: 5 });
+  await page.locator('#cam-cv').dispatchEvent('pointerup', { clientX: t.x + t.width / 2, clientY: t.y + 4, pointerId: 5 }); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__tm.cam.cy)).toBeLessThan(0.5);
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-valuetext', /Top|Middle/);
+  await page.locator('#cam-pos').fill('100'); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__tm.cam.cy)).toBe(1);
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-valuetext', 'Bottom');
+  await page.locator('#cam-pos').fill('50'); await page.waitForTimeout(300);
   // dragging the photo picks which square of it to colour
   const before = await page.evaluate(() => document.getElementById('cam-cv').toDataURL());
   const b = await page.locator('#cam-cv').boundingBox();
@@ -185,6 +204,48 @@ test('with the camera turned off, the camera screen says so plainly and a librar
   await expect(page.locator('#cam')).not.toHaveClass(/on/);
 });
 
+test('@ipad the camera screen is one tidy column: the square fills the room, the slider lines up, the shutter is in thumb reach', async ({ page }) => {
+  await fresh(page); await noCamera(page);
+  await page.locator('#mk').click();
+  await expect(page.locator('#cam-msg')).toContainText('The camera is off for Tilemoth');
+  // the privacy line is in the message, where it answers the worry, not a line of its own
+  await expect(page.locator('#cam-msg')).toContainText('Your photo stays on this device');
+  await expect(page.locator('#cam > .cam-safe, #cam-note')).toHaveCount(0);
+  for (const photo of [false, true]) {
+    if (photo) { await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) }); await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still'); await expect(page.locator('#cam-hint')).toBeVisible(); }
+    const vh = page.viewportSize().height, box = async (s) => page.locator(s).boundingBox();
+    const stage = await box('.cam-stage'), track = await box('#cam-lvl'), easy = await box('.cam-rng small >> nth=0'), hard = await box('.cam-rng small >> nth=1'), shot = await box('#cam-shot');
+    // Easy, the track and Hard sit on one line
+    for (const b of [easy, hard]) expect(Math.abs(b.y + b.height / 2 - (track.y + track.height / 2))).toBeLessThan(3);
+    // the picture sits in the middle of its room, close to the controls, and the shutter is near the bottom
+    const top = await box('.cam-top'), above = stage.y - (top.y + top.height), below = track.y - (stage.y + stage.height);
+    expect(below).toBeLessThan(Math.max(80, vh * 0.15)); expect(Math.abs(above - below)).toBeLessThan(40);
+    expect(shot.y + shot.height).toBeGreaterThan(vh * 0.8);
+    expect(shot.y + shot.height).toBeLessThanOrEqual(vh);
+  }
+});
+test('@ipad Your pictures always comes first, in one row that starts with a way to make another', async ({ page }) => {
+  await fresh(page);
+  const order = () => page.evaluate(() => [...document.querySelectorAll('#gal section h2')].map((h) => h.textContent));
+  // in the same place with no photo pictures yet, so it never moves when the first one is made
+  expect((await order())[0]).toBe('Your pictures');
+  await expect(page.locator('#gal section').first().locator('button')).toHaveCount(1);
+  await expect(page.locator('#gal section').first().locator('button').first()).toHaveAttribute('id', 'mk3');
+  for (const n of [1, 2, 5]) {
+    await page.evaluate((k) => { const T = window.__tm, d = new Uint8ClampedArray(20 * 20 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); for (let j = 0; j < k; j++) T.saveUserPic(T.makeFromPixels(d, 20, 20, 6, 'Photo')); T.go(''); }, n - (await page.locator('#gal section').first().locator('[data-id^="my-"]').count()));
+    await page.waitForTimeout(150);
+    expect((await order())[0]).toBe('Your pictures');
+    const sec = page.locator('#gal section').first();
+    await expect(sec.locator('button').first()).toHaveAttribute('id', 'mk3');
+    await expect(sec.locator('[data-id^="my-"]')).toHaveCount(n);
+    // one row, however many: the pictures below don't get pushed down
+    await expect(sec.locator('.row')).toHaveCount(1);
+    expect((await sec.boundingBox()).height).toBeLessThan(260);
+  }
+  // section lines say what sets them apart, never a time
+  for (const t of await page.locator('#gal .tier span').allTextContents()) expect(t).not.toMatch(/minute|hour|or so/);
+  await page.locator('#mk3').click(); await expect(page.locator('#cam')).toHaveClass(/on/);
+});
 test('@cam the camera shows a live view made of squares, and the shutter makes the picture on screen', async ({ page }) => {
   await fresh(page);
   await page.locator('#mk').click();
@@ -194,7 +255,7 @@ test('@cam the camera shows a live view made of squares, and the shutter makes t
   await expect.poll(() => page.evaluate(() => { const c = document.getElementById('cam-cv'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let s = new Set(); for (let i = 0; i < d.length; i += 16) s.add(d[i] + ',' + d[i + 1] + ',' + d[i + 2]); return c.width === 128 && s.size > 8; })).toBe(true);
   await page.locator('#cam-lvl').fill('0');
   await expect.poll(() => page.evaluate(() => document.getElementById('cam-cv').width)).toBe(32);
-  await expect(page.locator('#cam-note')).toContainText('32 × 32 squares');
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^32 by 32 squares/);
   // smooth enough: count frames for a second at Hard
   await page.locator('#cam-lvl').fill('100');
   const fps = await page.evaluate(() => new Promise((r) => { let n = 0; const t0 = performance.now(); const f = () => { n++; if (performance.now() - t0 < 1000) requestAnimationFrame(f); else r(n); }; requestAnimationFrame(f); }));
@@ -204,7 +265,7 @@ test('@cam the camera shows a live view made of squares, and the shutter makes t
   await page.locator('#cam-shot').click();
   await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');
   expect(await page.evaluate(() => [!!window.__tm.cam.stream, document.getElementById('cam-v').srcObject])).toEqual([false, null]);
-  await expect(page.locator('#cam-note')).toContainText('128 × 128 squares');
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^128 by 128 squares/);
   await expect(page.locator('#cam-again')).toBeVisible();
   // the picture you colour is the one that was on screen
   const shown = await page.evaluate(() => document.getElementById('cam-cv').toDataURL());
@@ -323,8 +384,9 @@ test('a photo becomes a picture, with one slider from Easy to Hard', async ({ pa
   // the fine-tune sliders follow the main one
   expect(await page.locator('#mk-long').inputValue()).toBe('128');
   await page.locator('#mk-lvl').fill('30'); await page.waitForTimeout(300);
-  // it says roughly how long the picture takes
-  await expect(note).toContainText('or so');
+  // no time estimate: Fill and hold to drag make any guess wrong
+  await expect(note).not.toContainText('or so');
+  await expect(note).not.toContainText('minute');
   await page.locator('#mk-go').click();
   await expect(page.locator('#play')).toHaveClass(/on/);
   expect(await page.evaluate(() => window.__tm.G.pic.user)).toBeTruthy();
@@ -344,10 +406,10 @@ test('the week cards: one countdown; the photo button sits in the header, clear 
   // the photo button is in the top bar and opens the photo picker
   const mk = page.locator('#mk'), top = await page.locator('#home .top').boundingBox(), b = await mk.boundingBox();
   expect(b.y + b.height).toBeLessThanOrEqual(top.y + top.height);
-  // it opens the camera screen, whose library button opens the photo picker
+  // it opens the camera screen; with the camera off, its Choose a photo button opens the photo picker
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); });
   await mk.click(); await expect(page.locator('#cam')).toHaveClass(/on/);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#cam-lib').click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#cam-pick').click()]);
   expect(chooser).toBeTruthy();
 });
 
@@ -508,11 +570,12 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   const touch = (type, x, y, id = 8) => page.evaluate(({ type, x, y, id }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 8, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y, id });
   const centre = (s) => page.evaluate((s) => { const T = window.__tm, G = T.G, W = G.pic.w, i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j] && j % W < W - 3 && [1, 2, 3].every((d) => G.pic.cells[j + d] === G.sel && !G.filled[j + d])); T.centreOn(i % W, (i / W) | 0, s, false); return i; }, s);
   const ox = () => page.evaluate(() => window.__tm.view.ox);
-  // a quick one-finger drag, timed inside the page: step by step from the test, a slow runner can deliver the
-  // moves after the hold time, and a finger that has been down that long rightly paints instead of moving
+  // a quick one-finger drag, run inside the page. A real finger's first moves come within a few milliseconds,
+  // so they go in with the press: on CI a frame can take most of a second, and a finger that seems to have been
+  // still that long rightly paints instead of moving the picture
   const swipe = (x, y, dx, n) => page.evaluate(({ x, y, dx, n }) => new Promise((r) => {
     const cv = document.getElementById('cv'), ev = (type, x) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
-    ev('pointerdown', x); let k = 0;
+    ev('pointerdown', x); ev('pointermove', x + dx); ev('pointermove', x + 2 * dx); let k = 2;
     const step = () => { k++; ev(k <= n ? 'pointermove' : 'pointerup', x + Math.min(k, n) * dx); if (k <= n) setTimeout(step, 16); else setTimeout(r, 200); };
     setTimeout(step, 16);
   }), { x, y, dx, n });
@@ -919,6 +982,21 @@ test.describe('screens look as expected', () => {
     await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG() });
     await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still'); await page.waitForTimeout(300);
     await expect(page).toHaveScreenshot('camera-photo.png');
+  });
+  test('the pictures with photo pictures, and the camera screen on a small phone', async ({ page }) => {
+    await fresh(page);
+    await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(48 * 48 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); T.saveUserPic(T.makeFromPixels(d, 48, 48, 8, 'Photo 1')); T.go(''); });
+    await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('pictures-with-photos.png');
+    // iPhone SE (first generation) size, the smallest phone we design for
+    await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('small-pictures.png');
+    await noCamera(page);
+    await page.locator('#mk').click(); await expect(page.locator('#cam-msg')).toContainText('camera is off'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('small-camera-off.png');
+    await page.locator('#photo').setInputFiles({ name: 'garden.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
+    await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still'); await page.waitForTimeout(300);
+    await expect(page).toHaveScreenshot('small-camera-photo.png');
   });
   test('@ipad-only pictures and colouring on the iPad', async ({ page }) => {
     await fresh(page);
