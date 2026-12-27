@@ -504,7 +504,9 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   expect((await state(page)).filled).toBeGreaterThanOrEqual(b.filled + 3);
   expect(await ox()).toBe(o);
   // a drag from another colour moves the picture and paints nothing
-  const w = await page.evaluate(() => { const G = window.__tm.G; return [...G.pic.cells].findIndex((k, j) => k >= 0 && k !== G.sel && !G.filled[j]); });
+  // (a square away from the picture's edges, so the picture has room to move either way)
+  const w = await page.evaluate(() => { const G = window.__tm.G, W = G.pic.w, H = G.pic.h; return [...G.pic.cells].findIndex((k, j) => k >= 0 && k !== G.sel && !G.filled[j] && j % W > W / 4 && j % W < (3 * W) / 4 && j / W > H / 4 && j / W < (3 * H) / 4); });
+  expect(w).toBeGreaterThan(-1);
   await page.evaluate((w) => { const T = window.__tm; T.centreOn(w % T.G.pic.w, (w / T.G.pic.w) | 0, 30, false); }, w);
   p = await cellXY(page, w); b = await state(page); o = await ox();
   await touch('pointerdown', p.x, p.y);
