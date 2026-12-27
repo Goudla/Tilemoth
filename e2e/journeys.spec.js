@@ -138,7 +138,7 @@ test('a new photo starts square at full detail, and gets a name no other photo p
   await page.evaluate(() => { const T = window.__tm, d = new Uint8ClampedArray(20 * 20 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); ['Photo 1', 'Photo 3'].forEach((n) => T.saveUserPic(T.makeFromPixels(d, 20, 20, 6, n))); });
   await page.locator('#photo').setInputFiles({ name: 'dog.png', mimeType: 'image/png', buffer: photoPNG(900, 1600) });
   const note = page.locator('#mk-note');
-  await expect(note).toContainText('128 × 128 squares, 30 colours');
+  await expect(note).toContainText('128 × 128 squares · 30 colours');
   await expect(page.locator('.mk-shape [data-sq="1"]')).toHaveAttribute('aria-checked', 'true');
   expect(await page.locator('#mk-lvl').inputValue()).toBe('100');
   await expect(page.locator('.mk-prev')).toHaveClass(/drag/);

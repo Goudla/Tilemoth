@@ -2090,7 +2090,7 @@ $('photo').addEventListener('change', () => {
         // keep the photo's shape: as wide as fits, but never taller than the cap, so a portrait photo isn't squashed
         const a = made.w / made.h; prev.style.aspectRatio = `${made.w} / ${made.h}`; prev.style.width = `min(100%, 320px, calc(38dvh * ${a.toFixed(4)}))`;
       }
-      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares, ${made.colors.length} colours`;
+      const note = $('sheet').querySelector('#mk-note'); if (note && made) note.textContent = `${made.w} × ${made.h} squares · ${made.colors.length} colours`;
     };
     const rebuild = () => { clearTimeout(buildT); buildT = setTimeout(() => { try { build(); } catch (e) {} }, 90); };
     openSheet(`
