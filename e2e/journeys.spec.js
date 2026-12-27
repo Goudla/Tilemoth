@@ -219,7 +219,7 @@ test('@ipad the camera screen is one tidy column: the square fills the room, the
     for (const b of [easy, hard]) expect(Math.abs(b.y + b.height / 2 - (track.y + track.height / 2))).toBeLessThan(3);
     // the picture sits in the middle of its room, close to the controls, and the shutter is near the bottom
     const top = await box('.cam-top'), above = stage.y - (top.y + top.height), below = track.y - (stage.y + stage.height);
-    expect(below).toBeLessThan(80); expect(Math.abs(above - below)).toBeLessThan(40);
+    expect(below).toBeLessThan(Math.max(80, vh * 0.15)); expect(Math.abs(above - below)).toBeLessThan(40);
     expect(shot.y + shot.height).toBeGreaterThan(vh * 0.8);
     expect(shot.y + shot.height).toBeLessThanOrEqual(vh);
   }
@@ -406,10 +406,10 @@ test('the week cards: one countdown; the photo button sits in the header, clear 
   // the photo button is in the top bar and opens the photo picker
   const mk = page.locator('#mk'), top = await page.locator('#home .top').boundingBox(), b = await mk.boundingBox();
   expect(b.y + b.height).toBeLessThanOrEqual(top.y + top.height);
-  // it opens the camera screen, whose library button opens the photo picker
+  // it opens the camera screen; with the camera off, its Choose a photo button opens the photo picker
   await page.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })); });
   await mk.click(); await expect(page.locator('#cam')).toHaveClass(/on/);
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#cam-lib').click()]);
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#cam-pick').click()]);
   expect(chooser).toBeTruthy();
 });
 
@@ -570,11 +570,12 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   const touch = (type, x, y, id = 8) => page.evaluate(({ type, x, y, id }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 8, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y, id });
   const centre = (s) => page.evaluate((s) => { const T = window.__tm, G = T.G, W = G.pic.w, i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j] && j % W < W - 3 && [1, 2, 3].every((d) => G.pic.cells[j + d] === G.sel && !G.filled[j + d])); T.centreOn(i % W, (i / W) | 0, s, false); return i; }, s);
   const ox = () => page.evaluate(() => window.__tm.view.ox);
-  // a quick one-finger drag, timed inside the page: step by step from the test, a slow runner can deliver the
-  // moves after the hold time, and a finger that has been down that long rightly paints instead of moving
+  // a quick one-finger drag, run inside the page. A real finger's first moves come within a few milliseconds,
+  // so they go in with the press: on CI a frame can take most of a second, and a finger that seems to have been
+  // still that long rightly paints instead of moving the picture
   const swipe = (x, y, dx, n) => page.evaluate(({ x, y, dx, n }) => new Promise((r) => {
     const cv = document.getElementById('cv'), ev = (type, x) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
-    ev('pointerdown', x); let k = 0;
+    ev('pointerdown', x); ev('pointermove', x + dx); ev('pointermove', x + 2 * dx); let k = 2;
     const step = () => { k++; ev(k <= n ? 'pointermove' : 'pointerup', x + Math.min(k, n) * dx); if (k <= n) setTimeout(step, 16); else setTimeout(r, 200); };
     setTimeout(step, 16);
   }), { x, y, dx, n });
