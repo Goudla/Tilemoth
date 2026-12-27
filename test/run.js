@@ -146,15 +146,30 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ptr(win, 'pointermove', b.x + v.s, b.y); ptr(win, 'pointerup', b.x + v.s, b.y);
     ok(G.order.length > n0, 'hold then drag onto the chosen colour paints it: +' + (G.order.length - n0));
   }
-  // ---- zoomed right out, squares are too small to aim at, so a drag moves the picture and a hold starts painting
   {
-    const i = runAt(10); const a = at(i), cx2 = a.x, cy2 = a.y;
+    // one rule for aiming: wherever the numbers can be read (8px squares and up), a drag from your colour paints
+    const i = runAt(9); const a = at(i), b = { x: a.x + v.s * 2, y: a.y };
+    n0 = G.order.length; ox0 = v.ox; await wait(20);
+    await drag(a, b, 6, 180);
+    ok(T.numAlpha(v.s) === 1 && G.order.length >= n0 + 1 && v.ox === ox0, 'at 9px squares the numbers show in full and a drag from your colour paints: +' + (G.order.length - n0));
+  }
+  // numbers fade out gradually below 8px a square, and are gone by about 4.5px
+  {
+    const f = [9, 8, 7, 6, 5, 4.5, 4].map((sc) => T.numAlpha(sc));
+    ok(f[0] === 1 && f[1] === 1 && f[2] > f[3] && f[3] > f[4] && f[4] > 0 && f[5] === 0 && f[6] === 0, 'numbers fade out gradually below 8px: ' + f.map((x) => x.toFixed(2)).join(' '));
+    T.settings.big = true; const bigF = T.numAlpha(9); T.settings.big = false;
+    ok(bigF < 1 && T.numAlpha(9) === 1, 'Big numbers need bigger squares before they show in full (' + bigF.toFixed(2) + ' at 9px)');
+    ok(T.numPx(5, 8) >= 4.4, 'at 8px a square a number is drawn ' + T.numPx(5, 8) + 'px tall');
+  }
+  // ---- zoomed right out, below where numbers can be read, a finger can't aim at a square, so a drag moves the picture and a hold starts painting
+  {
+    const i = runAt(6); const a = at(i), cx2 = a.x, cy2 = a.y;
     n0 = G.order.length; ox0 = v.ox;
     ptr(win, 'pointerdown', cx2, cy2); for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', cx2 + k * 6, cy2); ptr(win, 'pointerup', cx2 + 36, cy2);
     ok(G.order.length === n0 && v.ox !== ox0, 'zoomed out, a quick drag moves the picture and paints nothing (squares ' + v.s.toFixed(0) + 'px)');
   }
   {
-    const i = runAt(10); const { y: cy2 } = at(i);
+    const i = runAt(6); const { y: cy2 } = at(i);
     n0 = G.order.length;
     ptr(win, 'pointerdown', at(i).x, cy2); await wait(460);
     ok(G.brush && !G.brush.up, 'zoomed out, holding starts drag painting');
@@ -165,14 +180,14 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
   }
   // holding without moving paints just the square under the finger (it never fills a patch for free)
-  const t2 = runAt(10);
+  const t2 = runAt(6);
   if (t2 >= 0) {
     const { x: hx, y: hy } = at(t2);
     n0 = G.order.length; ptr(win, 'pointerdown', hx, hy); await wait(520); ptr(win, 'pointerup', hx, hy);
     ok(G.order.length - n0 === 1, 'hold paints one square: +' + (G.order.length - n0));
   }
   // a busy phone can run the hold timer late: once the finger has been down long enough, a drag paints, not pans
-  const t4 = runAt(10);
+  const t4 = runAt(6);
   if (t4 >= 0) {
     const { x: lx, y: ly } = at(t4), real = win.performance.now.bind(win.performance), ox1 = v.ox;
     n0 = G.order.length; ptr(win, 'pointerdown', lx, ly);
@@ -182,7 +197,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(G.order.length > n0 && v.ox === ox1, 'a hold whose timer runs late still paints when the drag starts: +' + (G.order.length - n0));
   }
   // a tap that lasts longer than 0.1s (the hold ring shows) but lifts before the hold leaves no ring behind
-  const t5 = runAt(10);
+  const t5 = runAt(6);
   if (t5 >= 0) {
     const { x: rx, y: ry } = at(t5);
     ptr(win, 'pointerdown', rx, ry); await wait(220);

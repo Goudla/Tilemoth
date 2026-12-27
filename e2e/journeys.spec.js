@@ -539,8 +539,8 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   await touch('pointerup', p.x + 180, p.y + 70, 9); await touch('pointerup', p.x + 18, p.y, 8); await page.waitForTimeout(250);
   expect((await state(page)).filled).toBe(b.filled);
   expect(await page.evaluate(() => window.__tm.view.s)).not.toBe(s0);
-  // zoomed right out the squares are too small to aim at: a quick drag moves the picture, a hold then drag paints
-  i = await centre(10); p = await cellXY(page, i); b = await state(page); o = await ox();
+  // zoomed right out, below where numbers read (8pt), squares are too small to aim at: a quick drag moves the picture, a hold then drag paints
+  i = await centre(6); p = await cellXY(page, i); b = await state(page); o = await ox();
   // (on a big screen the whole picture fits, so it may only have room to move one way)
   let moved = false;
   for (const dx of [8, -8]) {
@@ -551,7 +551,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   }
   expect((await state(page)).filled).toBe(b.filled);
   expect(moved).toBe(true);
-  i = await centre(10); p = await cellXY(page, i); b = await state(page);
+  i = await centre(6); p = await cellXY(page, i); b = await state(page);
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 30, p.y); await page.waitForTimeout(300);

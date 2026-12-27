@@ -1200,8 +1200,10 @@ function draw() {
   // only the squares on screen are drawn from the picture (and its white wash, for a photo picture at the numbers)
   const art = (src) => { if (x1 > x0 && y1 > y0) ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, ox + x0 * s, oy + y0 * s, (x1 - x0) * s, (y1 - y0) * s); };
   art(G.art);
-  // a photo picture zoomed in to its numbers: unpainted squares wash to white so dark greys don't hide the numbers
-  if (G.wash && G.left > 0 && s >= numScale() && G.gridA > 0) { ctx.globalAlpha = G.gridA; art(G.wash); ctx.globalAlpha = 1; }
+  // how strongly the numbers show: fully from numFull() pixels a square, fading out to nothing by NUM_GONE
+  const na = G.left > 0 ? numAlpha(s) * G.gridA : 0;
+  // a photo picture at its numbers: unpainted squares wash to white so dark greys don't hide the numbers
+  if (G.wash && na > 0) { ctx.globalAlpha = na; art(G.wash); ctx.globalAlpha = 1; }
   // pop animation for freshly filled cells
   if (G.anims.length) {
     G.anims = G.anims.filter((a) => t - a.t < 220);
@@ -1216,8 +1218,9 @@ function draw() {
     if (G.anims.length) more = true;
   }
   if (G.left > 0) {
-    // the squares of the chosen number get a violet tint
-    ctx.fillStyle = '#dcd4ff';
+    // the squares of the chosen number get a violet tint; as the numbers fade out it deepens, so the squares
+    // still to paint stand out on the grey picture when the numbers are too small to read
+    ctx.fillStyle = na >= 1 ? '#dcd4ff' : mix('#7a62f3', '#dcd4ff', na);
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) ctx.fillRect(ox + x * s - 0.25, oy + y * s - 0.25, s + 0.5, s + 0.5); }
   }
   // the Lantern: every square left in its colour pulses violet for a few seconds
@@ -1233,22 +1236,22 @@ function draw() {
     }
   }
   // a fine outline round each square still to paint; painted colour reads as one flat area
-  if (s >= numScale() && G.gridA > 0) {
-    ctx.globalAlpha = G.gridA; ctx.strokeStyle = 'rgba(42,36,51,.07)'; ctx.lineWidth = 1; ctx.beginPath();
+  if (na > 0) {
+    ctx.globalAlpha = na; ctx.strokeStyle = 'rgba(42,36,51,.07)'; ctx.lineWidth = 1; ctx.beginPath();
     for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.rect(ox + x * s + 0.5, oy + y * s + 0.5, s - 1, s - 1); }
     ctx.stroke(); ctx.globalAlpha = 1;
   }
-  if (G.left > 0) {
-    // numbers
-    if (s >= numScale()) {
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
-        const px = numPx(k + 1, s);
-        const g = glyph(k + 1, Math.round(px * dpr), k === G.sel ? 'hl' : 'n');
-        const sz = g.width / dpr;
-        ctx.drawImage(g, ox + x * s + (s - sz) / 2, oy + y * s + (s - sz) / 2, sz, sz);
-      }
+  if (na > 0) {
+    // numbers: each drawn once per size and reused, as there can be thousands on screen; placed on whole
+    // device pixels so small digits stay sharp
+    const gs = pic.colors.map((_, k) => glyph(k + 1, Math.round(numPx(k + 1, s) * dpr), k === G.sel ? 'hl' : 'n'));
+    ctx.globalAlpha = na;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
+      const g = gs[k], sz = g.width / dpr;
+      ctx.drawImage(g, Math.round((ox + x * s + (s - sz) / 2) * dpr) / dpr, Math.round((oy + y * s + (s - sz) / 2) * dpr) / dpr, sz, sz);
     }
+    ctx.globalAlpha = 1;
   }
   // sparkles over freshly painted cells
   if (G.sparks.length) {
@@ -1310,15 +1313,20 @@ function draw() {
 let backdropC = '';
 const backdrop = () => backdropC || (backdropC = getComputedStyle(document.documentElement).getPropertyValue('--backdrop').trim() || '#ede6da');
 if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); if (mq.addEventListener) mq.addEventListener('change', () => { backdropC = ''; requestDraw(); }); }
-// Numbers show once a square is big enough for them to read clearly with room round them.
-// Pictures with 10 or more colours have two-digit numbers, so they need bigger squares.
-function numScale() { return (G && G.pic.colors.length > 9 ? 20 : 14) + (settings.big ? 4 : 0); }
-// how big a number is drawn: about half the square tall, and never wider than 70% of it
+// Numbers read clearly from 8 pixels a square (11 with Big numbers, which draws them larger), as small as
+// a phone's colour-by-number shows them, so a detailed photo picture can be coloured without zooming in
+// square by square. Below that they fade out, and are gone by NUM_GONE, where they'd only be texture.
+const NUM_GONE = 4.5;
+const numFull = () => (settings.big ? 11 : 8);
+const numAlpha = (s) => clamp((s - NUM_GONE) / (numFull() - NUM_GONE), 0, 1);
+// how big a number is drawn: about half the square tall (more on small squares), and never wider than 74% of it
 const glyphW = new Map();
 function numPx(num, s) {
   const d = String(num).length;
   if (!glyphW.has(d)) { const c = document.createElement('canvas').getContext('2d'); let w = 0.62 * d; if (c) { c.font = `800 100px ${glyphFont || 'system-ui'}`; const m = c.measureText('8'.repeat(d)).width; if (m > 0) w = m / 100; } glyphW.set(d, w); }
-  const px = Math.min(s * (settings.big ? 0.62 : 0.52), (s * 0.7) / glyphW.get(d), settings.big ? 24 : 20);
+  // small squares give the number a larger share of the square, so it still reads at 8px
+  const share = (settings.big ? 0.62 : 0.52) + 0.1 * clamp((14 - s) / 6, 0, 1);
+  const px = Math.min(s * share, (s * 0.74) / glyphW.get(d), settings.big ? 24 : 20);
   return Math.round(px * dpr) / dpr;
 }
 function roundRect(x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
@@ -1359,13 +1367,12 @@ function paintLine(a, b) {
 }
 const HOLD_PAINT = 400; // the ring under the finger fills in the same time
 // A finger that lands on an unpainted square of the chosen colour paints as soon as it drags: no hold.
-// Only where squares are big enough to aim at; smaller than this, a fingertip covers several squares,
-// so landing on your colour is luck, and press and hold is still how painting starts.
-const AIM_PX = 14;
+// One rule for when: wherever the numbers can be read. Smaller than that, a fingertip covers many squares
+// you can't read, so landing on your colour is luck, and press and hold is still how painting starts.
 // a pinch's second finger usually lands within this time of the first, so a drag waits this long
 // before it paints, and a pinch never leaves paint behind
 const PINCH_GRACE = 150;
-const canAim = () => view.s >= AIM_PX;
+const canAim = () => view.s >= numFull();
 // drag painting from a finger that landed on its colour: paint the way it has come so far, then follow it
 function startDirectPaint() {
   if (mode !== 'pending' || !G || !gest || !gest.direct || ptrs.size > 1) return;
@@ -2307,5 +2314,5 @@ const hot = window.claude && window.claude.hot;
 if (hot && hot.ready) hot.ready((d) => { if (d && d.route && !location.hash) location.hash = d.route; safeBoot(); });
 else safeBoot();
 // test hook
-window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale, numPx, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay, get cam() { return cam; } };
+window.__tm = { get G() { return G; }, view, requestDraw, feedPictures, dailyPicture, AREA: () => AREA, numScale: numFull, numPx, numAlpha, get PICS() { return PICS; }, makeFromPixels, saveUserPic, store, openPicture, findNext, go, fillCell, afterFill, settings, centreOn, clampView, fitView, VW: () => VW, VH: () => VH, updateSwatches, eco, pay, get cam() { return cam; } };
 }
