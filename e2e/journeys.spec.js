@@ -224,7 +224,7 @@ test('@ipad the camera screen is one tidy column: the square fills the room, the
     expect(shot.y + shot.height).toBeLessThanOrEqual(vh);
   }
 });
-test('Your pictures always comes first, in one row that starts with a way to make another', async ({ page }) => {
+test('@ipad Your pictures always comes first, in one row that starts with a way to make another', async ({ page }) => {
   await fresh(page);
   const order = () => page.evaluate(() => [...document.querySelectorAll('#gal section h2')].map((h) => h.textContent));
   // in the same place with no photo pictures yet, so it never moves when the first one is made

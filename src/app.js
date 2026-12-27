@@ -577,7 +577,7 @@ function renderPictures(p, prog) {
     if (sec.tier === 4 && !p) return;
     if (!pics.length && sec.tier !== 4) return;
     const el = document.createElement('section');
-    el.innerHTML = `<div class="tier"><h2>${sec.name}</h2><span>${sec.sub}</span></div><div class="${sec.row ? 'row' : 'grid'}"></div>`;
+    el.innerHTML = `<div class="tier"><h2>${sec.name}</h2><span>${sec.sub}</span></div><div class="${sec.row ? 'row' : 'grid'}${sec.tier === 4 ? ' mine' : ''}"></div>`;
     const box = el.lastChild;
     // the way to make another is always the first card, not only while there are none
     if (sec.tier === 4) box.insertAdjacentHTML('beforeend', `<button class="tile make" id="mk3" aria-label="From a photo: make a picture from a photo"><div class="th">${ICON('photo')}</div><b>From a photo</b></button>`);
