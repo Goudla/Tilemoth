@@ -625,6 +625,9 @@ function openPicture(id, fresh) {
     pic, filled, helped, order: prog.order.slice(), remain, left: remain.reduce((a, b) => a + b, 0), done: prog.done || false,
     sel: 0, greys: greysFor(pic), anims: [], ring: null, hold: null, gridA: 1, brush: null, sparks: [], stroke: [],
     art: document.createElement('canvas'), dirty: true, lastFind: -1,
+    // the chosen colour's squares, one pixel each, light and deep violet; and the number tiles (see draw)
+    selL: document.createElement('canvas'), selD: document.createElement('canvas'), selK: -1,
+    nt: { s: 0, key: '', tc: 0, tiles: new Map(), seenS: 0, zoomT: 0 },
   };
   if (G.left === 0) G.done = true;
   G.daily = !!(player() && !pic.user && dailyPicture(player().id).id === pic.id);
@@ -646,7 +649,7 @@ function openPicture(id, fresh) {
   if (!G.coached && (settings.fillTips || 0) < 3) { G.coached = true; settings.fillTips = (settings.fillTips || 0) + 1; saveSettings(); tipUI(2600); }
 }
 function rebuildArt() {
-  const { pic, actx } = G; if (!actx) return;
+  const { pic, actx } = G; G.selK = -1; G.nt.tiles.clear(); if (!actx) return;
   const img = actx.createImageData(pic.w, pic.h);
   const full = pic.colors.map(rgb), gr = G.greys.map(rgb);
   for (let i = 0; i < pic.cells.length; i++) {
@@ -665,7 +668,44 @@ function paintArtCell(i, filled) {
   const { pic, actx } = G; if (!actx) return;
   actx.fillStyle = filled ? pic.colors[pic.cells[i]] : G.greys[pic.cells[i]];
   actx.fillRect(i % pic.w, (i / pic.w) | 0, 1, 1);
-  if (G.wctx) { const x = i % pic.w, y = (i / pic.w) | 0; if (filled) G.wctx.clearRect(x, y, 1, 1); else { G.wctx.fillStyle = 'rgba(255,255,255,.86)'; G.wctx.fillRect(x, y, 1, 1); } }
+  const x = i % pic.w, y = (i / pic.w) | 0;
+  if (G.wctx) { if (filled) G.wctx.clearRect(x, y, 1, 1); else { G.wctx.fillStyle = 'rgba(255,255,255,.86)'; G.wctx.fillRect(x, y, 1, 1); } }
+  if (pic.cells[i] === G.selK) [[G.selL, SEL_LIGHT], [G.selD, SEL_DEEP]].forEach(([c, col]) => { const m = c.getContext('2d'); if (!m) return; if (filled) m.clearRect(x, y, 1, 1); else { m.fillStyle = col; m.fillRect(x, y, 1, 1); } });
+  if (G.nt.tc) G.nt.tiles.delete(`${(x / G.nt.tc) | 0},${(y / G.nt.tc) | 0}`);
+}
+// the chosen colour's unpainted squares, as two one-pixel-a-square layers (light, and deep for when numbers fade)
+const SEL_LIGHT = '#dcd4ff', SEL_DEEP = '#7a62f3';
+function buildSelMask() {
+  const { pic } = G; G.selK = G.sel;
+  for (const [c, col] of [[G.selL, SEL_LIGHT], [G.selD, SEL_DEEP]]) {
+    c.width = pic.w; c.height = pic.h; const m = c.getContext('2d'); if (!m) continue;
+    const img = m.createImageData(pic.w, pic.h), v = rgb(col);
+    for (let i = 0; i < pic.cells.length; i++) if (pic.cells[i] === G.sel && !G.filled[i]) img.data.set([v[0], v[1], v[2], 255], i * 4);
+    m.putImageData(img, 0, 0);
+  }
+}
+// Numbers and the grid are drawn into tiles of squares, each tile once, then reused as the picture moves: there can
+// be thousands of numbers on screen, and drawing each every frame made panning slow. Painting a square redraws only
+// its tile. While the picture zooms, the tiles from the last size are stretched to fit, and redrawn sharp at the
+// new size once it holds still for a moment.
+const NT_PX = 256, NT_SETTLE = 150;
+function numTile(tx, ty) {
+  const { pic } = G, nt = G.nt, s = nt.s, tc = nt.tc, c = document.createElement('canvas');
+  c.width = c.height = Math.ceil(tc * s * dpr); const x = c.getContext('2d'); if (!x) return c;
+  x.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cx0 = tx * tc, cy0 = ty * tc, cx1 = Math.min(pic.w, cx0 + tc), cy1 = Math.min(pic.h, cy0 + tc);
+  // a fine outline round each square still to paint; painted colour reads as one flat area
+  x.strokeStyle = 'rgba(42,36,51,.07)'; x.lineWidth = 1; x.beginPath();
+  for (let y = cy0; y < cy1; y++) for (let X = cx0; X < cx1; X++) { const i = y * pic.w + X; if (!G.filled[i] && pic.cells[i] >= 0) x.rect((X - cx0) * s + 0.5, (y - cy0) * s + 0.5, s - 1, s - 1); }
+  x.stroke();
+  // each number is drawn once per size, then copied onto whole device pixels so small digits stay sharp
+  const gs = pic.colors.map((_, k) => glyph(k + 1, Math.round(numPx(k + 1, s) * dpr), k === G.sel ? 'hl' : 'n'));
+  for (let y = cy0; y < cy1; y++) for (let X = cx0; X < cx1; X++) {
+    const i = y * pic.w + X, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
+    const g = gs[k], sz = g.width / dpr;
+    x.drawImage(g, Math.round(((X - cx0) * s + (s - sz) / 2) * dpr) / dpr, Math.round(((y - cy0) * s + (s - sz) / 2) * dpr) / dpr, sz, sz);
+  }
+  return c;
 }
 
 // ============================================================ colour bar, label and buttons
@@ -1220,8 +1260,9 @@ function draw() {
   if (G.left > 0) {
     // the squares of the chosen number get a violet tint; as the numbers fade out it deepens, so the squares
     // still to paint stand out on the grey picture when the numbers are too small to read
-    ctx.fillStyle = na >= 1 ? '#dcd4ff' : mix('#7a62f3', '#dcd4ff', na);
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] === G.sel) ctx.fillRect(ox + x * s - 0.25, oy + y * s - 0.25, s + 0.5, s + 0.5); }
+    if (G.selK !== G.sel) buildSelMask();
+    art(G.selL);
+    if (na < 1) { ctx.globalAlpha = 1 - na; art(G.selD); ctx.globalAlpha = 1; }
   }
   // the Lantern: every square left in its colour pulses violet for a few seconds
   if (G.lantern) {
@@ -1235,23 +1276,24 @@ function draw() {
       more = true;
     }
   }
-  // a fine outline round each square still to paint; painted colour reads as one flat area
+  // the grid and the numbers, from tiles (see numTile)
   if (na > 0) {
-    ctx.globalAlpha = na; ctx.strokeStyle = 'rgba(42,36,51,.07)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = y * W + x; if (!G.filled[i] && pic.cells[i] >= 0) ctx.rect(ox + x * s + 0.5, oy + y * s + 0.5, s - 1, s - 1); }
-    ctx.stroke(); ctx.globalAlpha = 1;
-  }
-  if (na > 0) {
-    // numbers: each drawn once per size and reused, as there can be thousands on screen; placed on whole
-    // device pixels so small digits stay sharp
-    const gs = pic.colors.map((_, k) => glyph(k + 1, Math.round(numPx(k + 1, s) * dpr), k === G.sel ? 'hl' : 'n'));
-    ctx.globalAlpha = na;
-    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-      const i = y * W + x, k = pic.cells[i]; if (k < 0 || G.filled[i]) continue;
-      const g = gs[k], sz = g.width / dpr;
-      ctx.drawImage(g, Math.round((ox + x * s + (s - sz) / 2) * dpr) / dpr, Math.round((oy + y * s + (s - sz) / 2) * dpr) / dpr, sz, sz);
+    const nt = G.nt, key = `${pic.id}|${G.sel}|${settings.big ? 1 : 0}|${dpr}`;
+    if (key !== nt.key) { nt.key = key; nt.tiles.clear(); nt.s = 0; }
+    if (s !== nt.seenS) { nt.seenS = s; nt.zoomT = t; }
+    const zooming = t - nt.zoomT < NT_SETTLE, r = nt.s ? s / nt.s : 0;
+    if (s !== nt.s && !(zooming && r > 0.6 && r < 1.6)) { nt.s = s; nt.tc = Math.max(4, Math.round(NT_PX / s)); nt.tiles.clear(); }
+    if (s !== nt.s) more = true; // redraw sharp once the zoom holds still
+    const k = s / nt.s, ts = nt.tc * s, tx0 = (x0 / nt.tc) | 0, tx1 = Math.ceil(x1 / nt.tc), ty0 = (y0 / nt.tc) | 0, ty1 = Math.ceil(y1 / nt.tc);
+    ctx.globalAlpha = na; if (k !== 1) ctx.imageSmoothingEnabled = true;
+    for (let ty = ty0; ty < ty1; ty++) for (let tx = tx0; tx < tx1; tx++) {
+      const id = `${tx},${ty}`; let c = nt.tiles.get(id);
+      if (!c) { c = numTile(tx, ty); nt.tiles.set(id, c); }
+      ctx.drawImage(c, Math.round((ox + tx * ts) * dpr) / dpr, Math.round((oy + ty * ts) * dpr) / dpr, (c.width / dpr) * k, (c.height / dpr) * k);
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.imageSmoothingEnabled = false;
+    // keep only the tiles near the screen
+    if (nt.tiles.size > 60) for (const id of nt.tiles.keys()) { const [a, b] = id.split(',').map(Number); if (a < tx0 - 1 || a > tx1 || b < ty0 - 1 || b > ty1) nt.tiles.delete(id); }
   }
   // sparkles over freshly painted cells
   if (G.sparks.length) {

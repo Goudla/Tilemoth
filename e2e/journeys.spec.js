@@ -720,8 +720,12 @@ test('zoomed out, numbers read from 8pt squares and fade out below that', async 
   await openPic(page, id);
   const at = (sc) => page.evaluate(async (s) => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, s, false); T.requestDraw(); await new Promise((r) => setTimeout(r, 400)); }, sc);
   for (const sc of [9, 6]) { await at(sc); await expect(page).toHaveScreenshot(`numbers-photo-${sc}.png`); }
+  // up close at the phone's own pixels, to check that the smallest digits are sharp
+  const cv = await rect(page, '#cv'), close = { x: cv.x + cv.width / 2 - 60, y: cv.y + cv.height / 2 - 60, width: 120, height: 120 };
+  await at(8); await expect(page).toHaveScreenshot('numbers-photo-8-close.png', { clip: close, scale: 'device' });
   await openPic(page, 'lighthouse-bay'); await at(9);
   await expect(page).toHaveScreenshot('numbers-lighthouse-9.png');
+  await at(8); await expect(page).toHaveScreenshot('numbers-lighthouse-8-close.png', { clip: close, scale: 'device' });
   await page.emulateMedia({ colorScheme: 'dark' }); await at(9);
   await expect(page).toHaveScreenshot('numbers-dark-9.png');
 });
