@@ -641,7 +641,7 @@ function openPicture(id, fresh) {
   resize();
   openView();
   // first time: say how colouring works; the first three pictures: say whether Fill is on (it sits beside the picture, so not every time)
-  if (!settings.seenColour) { settings.seenColour = true; saveSettings(); toast(`Tap every ${G.sel + 1} to paint it`, 3200); }
+  if (!settings.seenColour) { settings.seenColour = true; saveSettings(); toast(`Tap or drag across every ${G.sel + 1} to paint it`, 3200); }
   $('tip').classList.remove('on');
   if (!G.coached && (settings.fillTips || 0) < 3) { G.coached = true; settings.fillTips = (settings.fillTips || 0) + 1; saveSettings(); tipUI(2600); }
 }
@@ -751,13 +751,13 @@ $('bucket').addEventListener('click', () => {
   // with no free Fills and no Moondust, Fill stays off and says how to get more; otherwise turning it on is the
   // person's agreement to spend 1 Moondust a patch once the free ones are gone
   if (!fillOn() && id && eco.fillCost(id).short) {
-    toast(`Fill costs ${ER.fill} Moondust now. ${ER.fillFree} free Fills come tomorrow; tap or hold and drag to paint`, 3400);
+    toast(`Fill costs ${ER.fill} Moondust now. ${ER.fillFree} free Fills come tomorrow; tap or drag across your colour to paint`, 3400);
     const bb = $('bucket'); bb.classList.remove('wiggle'); void bb.offsetWidth; bb.classList.add('wiggle');
     return;
   }
   settings.fill = !fillOn(); saveSettings(); fillUI(); tipUI(1400);
   if (fillOn() && id && eco.fillsLeft(id) <= 0 && !settings.toldFillCost) { settings.toldFillCost = true; saveSettings(); toast(`Each Fill costs ${ER.fill} Moondust until tomorrow's free ones`, 3000); }
-  if (!fillOn() && !settings.toldHold) { settings.toldHold = true; saveSettings(); toast('Fill off. Tap paints one square, or hold one, then drag', 3200); }
+  if (!fillOn() && !settings.toldHold) { settings.toldHold = true; saveSettings(); toast('Fill off. Tap paints one square, or drag across your colour', 3200); }
 });
 // a Fill tap paints the whole patch and uses a free Fill, or 1 Moondust; a patch of one square needs neither.
 // With neither, Fill turns itself off and the tap paints the one square, so the picture never stops.
@@ -767,7 +767,7 @@ function fillTap(i) {
   const r = eco.useFill(id);
   if (r.ok) { if (r.via === 'dust') { earnFx(-r.dust); jarUI(); } const n = floodFrom(i); fillUI(); return n; }
   settings.fill = false; saveSettings(); fillUI();
-  toast('Out of Moondust for Fill. Tap or hold and drag to paint', 3200);
+  toast('Out of Moondust for Fill. Tap or drag across your colour to paint', 3200);
   return fillCell(i) ? 1 : 0;
 }
 fillUI();
@@ -1358,6 +1358,24 @@ function paintLine(a, b) {
   return any;
 }
 const HOLD_PAINT = 400; // the ring under the finger fills in the same time
+// A finger that lands on an unpainted square of the chosen colour paints as soon as it drags: no hold.
+// Only where squares are big enough to aim at; smaller than this, a fingertip covers several squares,
+// so landing on your colour is luck, and press and hold is still how painting starts.
+const AIM_PX = 14;
+// a pinch's second finger usually lands within this time of the first, so a drag waits this long
+// before it paints, and a pinch never leaves paint behind
+const PINCH_GRACE = 150;
+const canAim = () => view.s >= AIM_PX;
+// drag painting from a finger that landed on its colour: paint the way it has come so far, then follow it
+function startDirectPaint() {
+  if (mode !== 'pending' || !G || !gest || !gest.direct || ptrs.size > 1) return;
+  clearTimeout(gest.graceT); clearTimeout(gest.holdT); gest.graceT = gest.holdT = 0;
+  mode = 'paint'; gest.n = 0; G.brush = { x: gest.last.x, y: gest.last.y, k: G.sel, up: 0 };
+  if (!G.toldDrag) { G.toldDrag = true; toast(`Painting ${G.sel + 1}s: drag over them`, 1800); }
+  const path = gest.path; let a = path[0];
+  for (const b of path) { if (paintLine(a, b)) gest.n++; a = b; }
+  gest.path = null; updateProgressUI(); requestDraw();
+}
 // the hold has lasted long enough: drag painting starts where the finger is
 function startHoldPaint() {
   if (mode !== 'pending' || !G || !gest) { if (G) G.hold = null; return; }
@@ -1370,7 +1388,7 @@ function startHoldPaint() {
   if (paintLine(gest.last, gest.last)) { gest.n++; updateProgressUI(); }
   requestDraw();
 }
-function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (G) G.hold = null; }
+function cancelHold() { if (gest && gest.holdT) { clearTimeout(gest.holdT); gest.holdT = 0; } if (gest && gest.graceT) { clearTimeout(gest.graceT); gest.graceT = 0; } if (G) G.hold = null; }
 function startPinch() {
   cancelHold();
   const [a, b] = [...ptrs.values()];
@@ -1394,14 +1412,25 @@ cv.addEventListener('pointerdown', (e) => {
     return;
   }
   if (G.armed === 'bomb') { mode = 'pending'; gest = { start: p, last: p, i }; return; }
-  // One finger: a tap paints (the whole patch with Fill on, one square with it off) and a drag pans.
-  // Press and hold starts drag painting: every square of the chosen colour the finger then passes over.
-  // Drag painting is free, like tapping: it is your own painting, one colour, square by square.
+  // One finger: a tap paints (the whole patch with Fill on, one square with it off).
+  // A drag that starts on an unpainted square of the chosen colour paints every square of that colour it
+  // passes over; a drag from anywhere else moves the picture, and press and hold starts painting there.
+  // Two fingers always move and zoom the picture. Drag painting is free, like tapping.
+  if (G.left > 0 && e.button !== 2 && canAim() && matches(i)) {
+    mode = 'pending'; gest = { start: p, last: p, i, t0: now(), direct: true, path: [p] };
+    const g = gest;
+    gest.graceT = setTimeout(() => { if (gest === g && gest.moved) startDirectPaint(); }, PINCH_GRACE);
+    // held still, it paints just that square, never a whole patch, as a hold does anywhere
+    gest.holdT = setTimeout(() => { if (gest === g) startDirectPaint(); }, HOLD_PAINT);
+    return;
+  }
   if (G.left > 0 && e.button !== 2) {
     mode = 'pending'; gest = { start: p, last: p, i, t0: now() };
     gest.holdT = setTimeout(startHoldPaint, HOLD_PAINT);
     // a ring fills under the finger while you hold, so you can see the hold working
-    setTimeout(() => { if (mode === 'pending' && gest && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 100);
+    // (only for this touch: a quick tap followed by another touch must not show the ring at the old place)
+    const g = gest;
+    setTimeout(() => { if (mode === 'pending' && gest === g && gest.holdT && G) { G.hold = { x: p.x, y: p.y, t: now() - 150, show: true }; requestDraw(); } }, 100);
     return;
   }
   mode = 'pending'; gest = { start: p, last: p, i };
@@ -1424,6 +1453,10 @@ cv.addEventListener('pointermove', (e) => {
     if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); }
     if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } requestDraw();
     gest.last = p;
+  } else if (mode === 'pending' && gest.direct) {
+    gest.path.push(p); gest.last = p;
+    if (!gest.moved && Math.hypot(p.x - gest.start.x, p.y - gest.start.y) > 6) gest.moved = true;
+    if (gest.moved && now() - gest.t0 >= PINCH_GRACE) startDirectPaint();
   } else if (mode === 'pending') {
     // a busy phone can run the hold timer late: if the finger has been down long enough, the hold wins over a pan
     if (gest.holdT && now() - gest.t0 >= HOLD_PAINT) { startHoldPaint(); if (paintLine(gest.last, p)) { gest.n++; updateProgressUI(); } if (G.brush) { G.brush.x = p.x; G.brush.y = p.y; } gest.last = p; requestDraw(); }
@@ -1447,6 +1480,8 @@ function endPointer(e, cancelled) {
     return;
   }
   if (ptrs.size) return;
+  // a quick swipe across your colour, lifted before the pinch wait was up, still paints
+  if (mode === 'pending' && gest.direct && gest.moved && !cancelled) startDirectPaint();
   cancelHold(); // a tap that lifts before the hold time leaves no ring behind
   if (mode === 'paint') { if (G.brush) G.brush.up = now(); if (gest.n) afterFill(); else requestDraw(); }
   else if (mode === 'brush') { if (G.brush) G.brush.up = now(); if (gest.brush.n) { disarm(); afterFill(); } else requestDraw(); }
@@ -1692,7 +1727,7 @@ function shopSheet() {
       <li>${ER.moth} for a hidden moth (${ER.mothMaster} in a Masterpiece)</li>
       <li>${ER.daily} for today’s picture, ${ER.weekDust} for colouring on ${goal} days in a week, ${ER.week7Dust} more for all 7</li>
       <li>${ER.huntDust} for finding ${ER.huntGoal} hidden moths yourself in a week</li>
-      <li>${ER.fillFree} free Fills a day (saved up to ${ER.fillCap}), then ${ER.fill} Moondust a Fill. Tapping single squares and hold and drag are always free</li>
+      <li>${ER.fillFree} free Fills a day (saved up to ${ER.fillCap}), then ${ER.fill} Moondust a Fill. Tapping single squares and dragging across your colour are always free</li>
       <li>${perDay} free Finds a day, then ${ER.find} each. Brush ${ER.brush}. Bomb ${ER.bomb}. Lantern ${ER.lantern}. Wand ${ER.wandBase} plus 1 per patch it paints (${ER.wandMin} to ${ER.wandMax})</li>
     </ul><p>Squares a power-up showed or painted don’t earn Moondust, and bonuses count only what you painted yourself. Moondust can’t be bought, and nothing is random.</p></details>
   `, (s) => {
