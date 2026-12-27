@@ -508,6 +508,14 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   const touch = (type, x, y, id = 8) => page.evaluate(({ type, x, y, id }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 8, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y, id });
   const centre = (s) => page.evaluate((s) => { const T = window.__tm, G = T.G, W = G.pic.w, i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j] && j % W < W - 3 && [1, 2, 3].every((d) => G.pic.cells[j + d] === G.sel && !G.filled[j + d])); T.centreOn(i % W, (i / W) | 0, s, false); return i; }, s);
   const ox = () => page.evaluate(() => window.__tm.view.ox);
+  // a quick one-finger drag, timed inside the page: step by step from the test, a slow runner can deliver the
+  // moves after the hold time, and a finger that has been down that long rightly paints instead of moving
+  const swipe = (x, y, dx, n) => page.evaluate(({ x, y, dx, n }) => new Promise((r) => {
+    const cv = document.getElementById('cv'), ev = (type, x) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 8, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true }));
+    ev('pointerdown', x); let k = 0;
+    const step = () => { k++; ev(k <= n ? 'pointermove' : 'pointerup', x + Math.min(k, n) * dx); if (k <= n) setTimeout(step, 16); else setTimeout(r, 200); };
+    setTimeout(step, 16);
+  }), { x, y, dx, n });
   // zoomed in: a drag from a square of the chosen colour paints at once, with no hold, and the picture stays put
   let i = await centre(30), p = await cellXY(page, i), b = await state(page), o = await ox();
   await touch('pointerdown', p.x, p.y);
@@ -521,9 +529,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   expect(w).toBeGreaterThan(-1);
   await page.evaluate((w) => { const T = window.__tm; T.centreOn(w % T.G.pic.w, (w / T.G.pic.w) | 0, 30, false); }, w);
   p = await cellXY(page, w); b = await state(page); o = await ox();
-  await touch('pointerdown', p.x, p.y);
-  for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 8, p.y); await page.waitForTimeout(16); }
-  await touch('pointerup', p.x + 48, p.y); await page.waitForTimeout(200);
+  await swipe(p.x, p.y, 8, 6);
   expect((await state(page)).filled).toBe(b.filled);
   expect(await ox()).not.toBe(o);
   // a pinch whose first finger lands on the chosen colour zooms and leaves no paint
@@ -544,9 +550,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   // (on a big screen the whole picture fits, so it may only have room to move one way)
   let moved = false;
   for (const dx of [8, -8]) {
-    p = await cellXY(page, i); await touch('pointerdown', p.x, p.y);
-    for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * dx, p.y); await page.waitForTimeout(16); }
-    await touch('pointerup', p.x + 6 * dx, p.y); await page.waitForTimeout(200);
+    p = await cellXY(page, i); await swipe(p.x, p.y, dx, 6);
     if (await ox() !== o) { moved = true; break; }
   }
   expect((await state(page)).filled).toBe(b.filled);
@@ -559,7 +563,7 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
 });
 
 test('the Moondust count rolls to its new number without changing width, and nothing floats over the screen', async ({ page }) => {
-  await fresh(page); await openPic(page, 'lift-off');
+  await fresh(page); await page.evaluate(() => { window.__tm.settings.calm = false; }); await openPic(page, 'lift-off');
   await page.evaluate(() => { const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')); w.dust = 10; T.earnFx(0); });
   const widths = await page.evaluate(() => new Promise((r) => {
     const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')), j = document.getElementById('jar2'), out = [];
