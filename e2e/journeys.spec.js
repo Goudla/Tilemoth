@@ -158,6 +158,8 @@ test('with the camera turned off, the camera screen says so plainly and a librar
   await expect(page.locator('#cam')).toHaveClass(/on/);
   await expect(page.locator('#cam-msg')).toContainText('The camera is off for Tilemoth');
   await expect(page.locator('#cam-shot')).toBeDisabled();
+  // with the camera off, the shutter and the slider do nothing, so they're not shown; the message's buttons lead on
+  for (const s of ['#cam-shot', '#cam-lvl', '#cam-lib']) await expect(page.locator(s), s).toBeHidden();
   await expect(page.locator('#cam-retry')).toBeVisible();
   await expect(page.locator('#cam-pick')).toBeVisible();
   // a portrait photo from the library: shown as the picture it will be, square, at full detail
@@ -165,9 +167,26 @@ test('with the camera turned off, the camera screen says so plainly and a librar
   await expect(page.locator('#cam')).toHaveAttribute('data-state', 'still');
   await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^128 by 128 squares/);
   await expect(page.locator('#cam-shot')).toHaveAttribute('aria-label', 'Start colouring this picture');
-  // the slider still works, and the picture follows it
-  await page.locator('#cam-lvl').fill('0'); await page.waitForTimeout(300);
+  await expect(page.locator('#cam-size')).toHaveText(/^128 × 128 squares · \d+ colours$/);
+  // the slider still works, and the picture follows it; while the picture is being made the slider speaks the
+  // size it asks for, never the size of the step before
+  await page.locator('#cam-lvl').fill('0');
   await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^32 by 32 squares/);
+  await page.waitForTimeout(300);
+  await expect(page.locator('#cam-lvl')).toHaveAttribute('aria-valuetext', /^32 by 32 squares, \d+ colours$/);
+  await expect(page.locator('#cam-size')).toHaveText(/^32 × 32 squares · \d+ colours$/);
+  // which part of the photo: a tap puts the square's middle where you tap, and a slider does the same for a
+  // keyboard or a screen reader (this photo is tall, so it moves up and down)
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-label', 'Which part of the photo');
+  const t = await page.locator('#cam-cv').boundingBox();
+  await page.locator('#cam-cv').dispatchEvent('pointerdown', { clientX: t.x + t.width / 2, clientY: t.y + 4, pointerId: 5 });
+  await page.locator('#cam-cv').dispatchEvent('pointerup', { clientX: t.x + t.width / 2, clientY: t.y + 4, pointerId: 5 }); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__tm.cam.cy)).toBeLessThan(0.5);
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-valuetext', /Top|Middle/);
+  await page.locator('#cam-pos').fill('100'); await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.__tm.cam.cy)).toBe(1);
+  await expect(page.locator('#cam-pos')).toHaveAttribute('aria-valuetext', 'Bottom');
+  await page.locator('#cam-pos').fill('50'); await page.waitForTimeout(300);
   // dragging the photo picks which square of it to colour
   const before = await page.evaluate(() => document.getElementById('cam-cv').toDataURL());
   const b = await page.locator('#cam-cv').boundingBox();
@@ -198,17 +217,20 @@ test('@ipad the camera screen is one tidy column: the square fills the room, the
     const stage = await box('.cam-stage'), track = await box('#cam-lvl'), easy = await box('.cam-rng small >> nth=0'), hard = await box('.cam-rng small >> nth=1'), shot = await box('#cam-shot');
     // Easy, the track and Hard sit on one line
     for (const b of [easy, hard]) expect(Math.abs(b.y + b.height / 2 - (track.y + track.height / 2))).toBeLessThan(3);
-    // no big gap between the picture and the controls, and the shutter is near the bottom
-    expect(track.y - (stage.y + stage.height)).toBeLessThan(48);
+    // the picture sits in the middle of its room, close to the controls, and the shutter is near the bottom
+    const top = await box('.cam-top'), above = stage.y - (top.y + top.height), below = track.y - (stage.y + stage.height);
+    expect(below).toBeLessThan(80); expect(Math.abs(above - below)).toBeLessThan(40);
     expect(shot.y + shot.height).toBeGreaterThan(vh * 0.8);
     expect(shot.y + shot.height).toBeLessThanOrEqual(vh);
   }
 });
-test('Your pictures always starts with a way to make another, and moves up once there are photo pictures', async ({ page }) => {
+test('Your pictures always comes first, in one row that starts with a way to make another', async ({ page }) => {
   await fresh(page);
   const order = () => page.evaluate(() => [...document.querySelectorAll('#gal section h2')].map((h) => h.textContent));
-  expect((await order()).at(-1)).toBe('Your pictures');
-  await expect(page.locator('#gal section').last().locator('button').first()).toHaveAttribute('id', 'mk3');
+  // in the same place with no photo pictures yet, so it never moves when the first one is made
+  expect((await order())[0]).toBe('Your pictures');
+  await expect(page.locator('#gal section').first().locator('button')).toHaveCount(1);
+  await expect(page.locator('#gal section').first().locator('button').first()).toHaveAttribute('id', 'mk3');
   for (const n of [1, 2, 5]) {
     await page.evaluate((k) => { const T = window.__tm, d = new Uint8ClampedArray(20 * 20 * 4).map((v, i) => (i % 4 === 3 ? 255 : (i * 37) % 255)); for (let j = 0; j < k; j++) T.saveUserPic(T.makeFromPixels(d, 20, 20, 6, 'Photo')); T.go(''); }, n - (await page.locator('#gal section').first().locator('[data-id^="my-"]').count()));
     await page.waitForTimeout(150);
@@ -216,6 +238,9 @@ test('Your pictures always starts with a way to make another, and moves up once 
     const sec = page.locator('#gal section').first();
     await expect(sec.locator('button').first()).toHaveAttribute('id', 'mk3');
     await expect(sec.locator('[data-id^="my-"]')).toHaveCount(n);
+    // one row, however many: the pictures below don't get pushed down
+    await expect(sec.locator('.row')).toHaveCount(1);
+    expect((await sec.boundingBox()).height).toBeLessThan(260);
   }
   // section lines say what sets them apart, never a time
   for (const t of await page.locator('#gal .tier span').allTextContents()) expect(t).not.toMatch(/minute|hour|or so/);
