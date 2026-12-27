@@ -12,7 +12,8 @@
     "name": "Sun hat",
     "tier": 0,
     "prompt": "a straw sun hat with a red ribbon",
-    "grid": 32
+    "grid": 32,
+    "used": "2026-12-30"
   },
   {
     "id": "hot-air-balloon",
@@ -146,13 +147,16 @@
     "id": "koala-nap",
     "name": "Koala nap",
     "tier": 1,
-    "prompt": "a sleepy koala hugging a eucalyptus branch"
+    "prompt": "a sleepy koala hugging a eucalyptus branch",
+    "grid": 48,
+    "tries": 1
   },
   {
     "id": "cat-in-a-box",
     "name": "Cat in a box",
     "tier": 1,
-    "prompt": "a ginger cat squeezed into a cardboard box that is too small"
+    "prompt": "a ginger cat squeezed into a cardboard box that is too small",
+    "grid": 48
   },
   {
     "id": "fox-in-the-snow",
