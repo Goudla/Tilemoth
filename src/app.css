@@ -50,7 +50,7 @@ svg.i .f{fill:currentColor;stroke:none}
 .top.edge{box-shadow:0 1px 0 var(--line)}
 .top-row{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:8px;height:48px}
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto}
-.brand img{width:36px;height:27px;image-rendering:pixelated}
+.brand img{width:36px;height:27px;image-rendering:pixelated;padding:9px 4px;margin:-9px -4px;box-sizing:content-box;cursor:pointer;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .brand b{font-size:24px;font-weight:900;letter-spacing:-.01em}
 .hbtn{width:44px;height:44px;border-radius:22px;--capbg:var(--surface);background:var(--surface);color:var(--accent);box-shadow:var(--shadow);display:grid;place-items:center;flex:none}
 .hbtn svg{width:22px;height:22px}
@@ -391,10 +391,20 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .jar svg{width:22px;height:22px}
 .comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;will-change:transform}
 .comp.on{opacity:1}
+/* a 44pt tap area round the companion while it sits in the top bar, inside the gaps beside Back and the Moondust count */
+.comp.on:not(.fly){pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.comp::before{content:'';position:absolute;inset:-7px -4px}
 .comp.fly{transition:transform .55s cubic-bezier(.45,0,.3,1),opacity .25s}
 .comp img{display:block;width:36px;height:27px;image-rendering:pixelated;transform-origin:50% 100%}
 .comp.fly img{animation:flap .14s ease-in-out infinite alternate}
 .comp.hop img{animation:hop .9s ease-out}
+/* a tap on a moth: a little flight that lands back in place, flapping all the way (flight moves the moth with
+   translate and rotate, the flap squeezes it with scale, so the two run together) */
+img.mt{animation:var(--mt) 1.1s ease-in-out,mtFlap .11s ease-in-out 10 alternate}
+img.mt-loop{--mt:mtLoop}img.mt-dart{--mt:mtDart}img.mt-hop{animation:hop .9s ease-out}
+@keyframes mtFlap{to{scale:.68 1}}
+@keyframes mtLoop{25%{translate:9px -16px;rotate:16deg}50%{translate:0 -26px;rotate:0deg}75%{translate:-9px -15px;rotate:-16deg}}
+@keyframes mtDart{30%{translate:20px -12px;rotate:12deg}50%{translate:24px -16px;rotate:-6deg}80%{translate:-6px -6px;rotate:-10deg}}
 @keyframes hop{0%,100%{transform:none}20%{transform:translateY(-14px) scaleX(.7)}40%{transform:translateY(-4px) rotate(-12deg)}60%{transform:translateY(-12px) scaleX(.75) rotate(10deg)}80%{transform:translateY(-2px)}}
 .flyer{position:fixed;z-index:45;width:48px;height:36px;image-rendering:pixelated;pointer-events:none;animation:fly 1.8s ease-in forwards}
 @keyframes fly{0%{transform:scale(.4)}20%{transform:scale(1.2) translateY(-20px)}100%{transform:translate(60px,-260px) scale(.8);opacity:0}}

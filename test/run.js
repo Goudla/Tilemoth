@@ -95,6 +95,29 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const before = G.order.length;
   ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
   ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
+  // ---- tapping a moth makes it take a little flight and land back, a different move each time
+  {
+    const logo = doc.getElementById('logo'), c = doc.getElementById('comp'), img = c.querySelector('img'), M = T.mothTaps;
+    const moves = (el) => [...el.classList].filter((x) => x.startsWith('mt-'));
+    logo.click(); const first = moves(logo);
+    logo.click(); logo.click(); logo.click(); // quick repeat taps: one waits for the landing, the rest are dropped
+    ok(first.length === 1 && moves(logo)[0] === first[0] && M.logo.queued, 'a tap flies the logo moth (' + first + '); repeat taps wait for it to land');
+    await wait(1250);
+    const second = moves(logo);
+    ok(second.length === 1 && second[0] !== first[0], 'after landing it flies once more, with another move (' + second + ')');
+    await wait(1250);
+    ok(!logo.classList.contains('mt') && !M.logo.on && !M.logo.queued, 'then it lands and stays put: never stuck mid-flight');
+    T.settings.calm = true; logo.click(); ok(!logo.classList.contains('mt'), 'with Calm on, a tap leaves the moth still'); T.settings.calm = false;
+    // the companion in the top bar answers taps while it sits in its place
+    c.classList.add('on'); c.click();
+    ok(img.classList.contains('mt'), 'a tap flies the companion moth');
+    T.compFly(100, 300, 0);
+    ok(!img.classList.contains('mt') && !M.comp.on, 'a Find takes it straight off its tap flight to fly to the square');
+    c.click(); ok(!img.classList.contains('mt'), 'a tap while it flies for a Find is ignored');
+    await wait(1400); c.classList.add('on'); c.click(); ok(img.classList.contains('mt'), 'once it is back in place, a tap flies it again');
+    await wait(1250); ok(!img.classList.contains('mt'), 'and it lands');
+    ok(c.getAttribute('aria-hidden') === 'true' && logo.getAttribute('alt') === '', 'both moths stay decorative for screen readers');
+  }
   // ---- drag painting. Zoomed in (squares big enough to aim at), a drag that starts on an unpainted
   // square of the chosen colour paints straight away; anywhere else a drag moves the picture.
   const W = G.pic.w, at = (i) => ({ x: v.ox + (i % W + 0.5) * v.s, y: v.oy + (((i / W) | 0) + 0.5) * v.s });

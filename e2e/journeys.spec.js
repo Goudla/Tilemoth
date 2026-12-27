@@ -709,6 +709,31 @@ test('zoomed in, the picture fades out under the top buttons and the colour bar'
   await expect.poll(fades).toEqual(['1', '1']);
 });
 
+test('@ipad tapping either moth makes it fly and land back, and the companion has a 44pt tap area that takes no tap meant for a button or the picture', async ({ page }) => {
+  await fresh(page); await page.evaluate(() => { window.__tm.settings.calm = false; });
+  const logo = page.locator('#logo');
+  await logo.click(); await expect(logo).toHaveClass(/mt-/);
+  await expect(logo).not.toHaveClass(/mt/, { timeout: 3000 });
+  await openPic(page, 'lighthouse-bay');
+  await expect(page.locator('#comp')).toHaveClass(/on/);
+  const m = await rect(page, '#comp'), a = await page.evaluate(() => window.__tm.AREA()), cv = await rect(page, '#cv');
+  const hit = (x, y) => page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? (e.closest('#comp') ? 'comp' : (e.closest('[id]') || {}).id) : null; }, { x, y });
+  const cx = m.x + m.width / 2, cy = m.y + m.height / 2;
+  // about 44pt across and tall, all round its middle
+  for (const [dx, dy] of [[-21, 0], [21, 0], [0, -21], [0, 21], [0, 0]]) expect(await hit(cx + dx, cy + dy), `${dx},${dy}`).toBe('comp');
+  // and no further: Back, the Moondust count and the picture still get their own taps
+  for (const b of ['#back', '#jar2']) { const r = await rect(page, b); expect(await hit(r.x + r.width / 2, r.y + r.height / 2), b).not.toBe('comp'); }
+  expect(cy + 22).toBeLessThanOrEqual(cv.y + a.y);
+  await page.locator('#comp').click({ position: { x: m.width / 2, y: m.height / 2 } });
+  await expect(page.locator('#comp img')).toHaveClass(/mt-/);
+  await expect(page.locator('#comp img')).not.toHaveClass(/mt/, { timeout: 3000 });
+  // a tap while it flies to a Find does nothing, and it still lands back in its place
+  await page.locator('#find').click();
+  await page.evaluate(() => document.getElementById('comp').click());
+  await expect(page.locator('#comp img')).not.toHaveClass(/mt/);
+  await expect(page.locator('#comp')).not.toHaveClass(/fly/, { timeout: 4000 });
+});
+
 test('the moth stays off the picture and the buttons', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   for (const zoom of [false, true]) {
