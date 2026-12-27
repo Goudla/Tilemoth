@@ -376,11 +376,19 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 
 /* ---------- Moondust ---------- */
 .jar{display:flex;align-items:center;gap:6px;height:44px;padding:0 14px 0 10px;border-radius:22px;--capbg:var(--sun-soft);background:var(--sun-soft);font-weight:900;font-size:16px;color:var(--ink)}
+/* the count: each digit in its own window, so a new digit rolls in from below (earning) or above (spending) */
+.jar .dn{display:inline-flex;justify-content:flex-start;font-variant-numeric:tabular-nums}
+.jar .dn i{position:relative;display:inline-block;overflow:hidden;height:1.2em;line-height:1.2em;font-style:normal}
+.jar .dn b{display:block;font-weight:900}
+.jar .dn .ou,.jar .dn .od{position:absolute;left:0;top:0}
+.jar .dn .iu{animation:dnIU .2s ease-out}.jar .dn .ou{animation:dnOU .2s ease-out forwards}
+.jar .dn .id{animation:dnID .2s ease-out}.jar .dn .od{animation:dnOD .2s ease-out forwards}
+@keyframes dnIU{from{transform:translateY(100%)}}@keyframes dnOU{to{transform:translateY(-100%)}}
+@keyframes dnID{from{transform:translateY(-100%)}}@keyframes dnOD{to{transform:translateY(100%)}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .jar.glass{background:var(--glass);--capbg:var(--glass)}
 #jar .cbg,.who .cbg{filter:none}
 .jar svg{width:22px;height:22px}
-.jar.bump{animation:bump .5s}
-@keyframes bump{30%{transform:scale(1.18)}}
 .comp{position:absolute;left:0;top:0;width:36px;height:30px;pointer-events:none;z-index:3;opacity:0;transition:opacity .25s;will-change:transform}
 .comp.on{opacity:1}
 .comp.fly{transition:transform .55s cubic-bezier(.45,0,.3,1),opacity .25s}
@@ -388,10 +396,6 @@ textarea{height:96px;resize:none;font-size:13px;font-family:ui-monospace,monospa
 .comp.fly img{animation:flap .14s ease-in-out infinite alternate}
 .comp.hop img{animation:hop .9s ease-out}
 @keyframes hop{0%,100%{transform:none}20%{transform:translateY(-14px) scaleX(.7)}40%{transform:translateY(-4px) rotate(-12deg)}60%{transform:translateY(-12px) scaleX(.75) rotate(10deg)}80%{transform:translateY(-2px)}}
-.earn{position:fixed;z-index:45;pointer-events:none;background:var(--sun-soft);color:var(--ink);box-shadow:var(--sh);border-radius:14px;height:28px;padding:0 10px 0 6px;font-weight:900;font-size:15px;display:flex;align-items:center;gap:4px;animation:earn 1.6s ease-out forwards}
-.earn svg{width:20px;height:20px}
-.earn small{font-size:12px;margin-left:4px;opacity:.85}
-@keyframes earn{0%{opacity:0;transform:translateY(8px)}15%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 .flyer{position:fixed;z-index:45;width:48px;height:36px;image-rendering:pixelated;pointer-events:none;animation:fly 1.8s ease-in forwards}
 @keyframes fly{0%{transform:scale(.4)}20%{transform:scale(1.2) translateY(-20px)}100%{transform:translate(60px,-260px) scale(.8);opacity:0}}
 .dhead{display:flex;align-items:center;gap:14px;background:var(--surface);border-radius:20px;padding:18px 16px;min-height:84px}

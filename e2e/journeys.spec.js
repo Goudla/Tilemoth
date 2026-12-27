@@ -558,6 +558,21 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   expect((await state(page)).filled).toBeGreaterThan(b.filled);
 });
 
+test('the Moondust count rolls to its new number without changing width, and nothing floats over the screen', async ({ page }) => {
+  await fresh(page); await openPic(page, 'lift-off');
+  await page.evaluate(() => { const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')); w.dust = 10; T.earnFx(0); });
+  const widths = await page.evaluate(() => new Promise((r) => {
+    const T = window.__tm, w = T.eco.wallet(localStorage.getItem('tm:cur')), j = document.getElementById('jar2'), out = [];
+    w.dust = 19; T.earnFx(9);
+    const t0 = performance.now(); const f = () => { out.push([j.getBoundingClientRect().width, j.querySelector('.dn').dataset.v]); if (performance.now() - t0 < 900) requestAnimationFrame(f); else r(out); }; requestAnimationFrame(f);
+  }));
+  const seen = [...new Set(widths.map((x) => x[1]))];
+  expect(seen.length).toBeGreaterThan(2); // it rolled through numbers on the way
+  expect(seen.at(-1)).toBe('19');
+  expect(Math.max(...widths.map((x) => x[0])) - Math.min(...widths.map((x) => x[0]))).toBeLessThan(0.5);
+  await expect(page.locator('.earn')).toHaveCount(0);
+});
+
 test('Find puts the square in the middle of the free area from three zooms, even at the picture edge', async ({ page }) => {
   await fresh(page); await openPic(page, 'lighthouse-bay');
   // leave only the bottom-right square's colour, with one square left in the last row
