@@ -77,33 +77,104 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
   const before = G.order.length;
   ptr(win, 'pointerdown', wx, wy); ptr(win, 'pointerup', wx, wy);
   ok(!G.filled[wrong] && (G.order.length === before || G.order.length === before + 1), 'wrong tap does not fill that cell (snap may fill a neighbour)');
-  // a plain drag pans, even when it starts on a square of the chosen colour, and paints nothing
-  const d0 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
-  const cy2 = v.oy + (((d0 / G.pic.w) | 0) + 0.5) * v.s, cx2 = v.ox + (d0 % G.pic.w + 0.5) * v.s;
-  let n0 = G.order.length; const ox0 = v.ox;
-  ptr(win, 'pointerdown', cx2, cy2); for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', cx2 + k * 6, cy2); ptr(win, 'pointerup', cx2 + 36, cy2);
-  ok(G.order.length === n0 && v.ox !== ox0, 'a quick drag pans and paints nothing');
-  v.ox = ox0; T.clampView();
-  // press and hold, then drag across the row: paints the matching squares the finger passes over
-  n0 = G.order.length;
-  ptr(win, 'pointerdown', cx2, cy2); await wait(460);
-  ok(G.brush && !G.brush.up, 'holding starts drag painting');
-  for (let x = 0; x < G.pic.w; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy2);
-  ok(Math.abs(G.brush.x - (v.ox + (G.pic.w - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
-  ptr(win, 'pointerup', v.ox + (G.pic.w - 0.5) * v.s, cy2);
-  ok(G.order.length > n0 + 1, 'hold then drag paints more cells: +' + (G.order.length - n0));
-  ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
+  // ---- drag painting. Zoomed in (squares big enough to aim at), a drag that starts on an unpainted
+  // square of the chosen colour paints straight away; anywhere else a drag moves the picture.
+  const W = G.pic.w, at = (i) => ({ x: v.ox + (i % W + 0.5) * v.s, y: v.oy + (((i / W) | 0) + 0.5) * v.s });
+  // an unpainted square of the chosen colour with another to its right, put in view at scale sc
+  const runAt = (sc) => { const i = [...G.pic.cells].findIndex((k, j) => k === G.sel && !G.filled[j] && j % W < W - 1 && G.pic.cells[j + 1] === G.sel && !G.filled[j + 1]); if (i >= 0) { T.centreOn(i % W, (i / W) | 0, sc, false); } return i; };
+  const drag = async (a, b, steps, pause) => { ptr(win, 'pointerdown', a.x, a.y); for (let k = 1; k <= steps; k++) { ptr(win, 'pointermove', a.x + ((b.x - a.x) * k) / steps, a.y + ((b.y - a.y) * k) / steps); if (pause && k === 1) await wait(pause); } ptr(win, 'pointerup', b.x, b.y); };
+  const newSince = (n) => G.order.slice(n);
+  let n0, ox0;
+  {
+    const i = runAt(24); const a = at(i), b = { x: a.x + v.s * 3, y: a.y };
+    n0 = G.order.length; ox0 = v.ox; await wait(20);
+    ptr(win, 'pointerdown', a.x, a.y); await wait(220);
+    ok(!G.hold, 'no hold ring on a square of the chosen colour: painting needs no hold there');
+    ptr(win, 'pointermove', a.x + 4, a.y); ptr(win, 'pointermove', a.x + 10, a.y);
+    for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', a.x + (b.x - a.x) * k / 6, a.y);
+    ptr(win, 'pointerup', b.x, b.y);
+    ok(G.order.length >= n0 + 2 && v.ox === ox0, 'a drag from a square of the chosen colour paints straight away and does not move the picture: +' + (G.order.length - n0));
+    ok(newSince(n0).every((k) => G.pic.cells[k] === G.sel), 'drag painting paints only the chosen colour');
+  }
+  {
+    // a quick swipe, lifted before the pinch wait is up, still paints
+    const i = runAt(24); const a = at(i), b = { x: a.x + v.s * 2, y: a.y };
+    n0 = G.order.length; ox0 = v.ox; await wait(20);
+    await drag(a, b, 5, 0);
+    ok(G.order.length >= n0 + 2 && v.ox === ox0, 'a quick swipe across the chosen colour paints: +' + (G.order.length - n0));
+  }
+  {
+    // a drag across the whole row only paints squares of the chosen colour, and stays clear of other colours
+    const i = runAt(24); const a = at(i);
+    n0 = G.order.length; await wait(20);
+    await drag(a, { x: a.x - v.s * 8, y: a.y }, 16, 180);
+    ok(newSince(n0).every((k) => G.pic.cells[k] === G.sel), 'a long drag over other colours paints only the chosen colour (+' + (G.order.length - n0) + ')');
+  }
+  {
+    // a drag from another colour, or from a square already painted, moves the picture and paints nothing
+    const wi = [...G.pic.cells].findIndex((k, j) => k >= 0 && k !== G.sel && !G.filled[j]); T.centreOn(wi % W, (wi / W) | 0, 24, false); await wait(20);
+    const a = at(wi); n0 = G.order.length; ox0 = v.ox;
+    await drag(a, { x: a.x + 40, y: a.y }, 6, 0);
+    ok(G.order.length === n0 && v.ox !== ox0, 'a drag from another colour moves the picture and paints nothing');
+    const pi = G.order[0]; T.centreOn(pi % W, (pi / W) | 0, 24, false); await wait(20);
+    const c = at(pi); n0 = G.order.length; ox0 = v.ox;
+    await drag(c, { x: c.x + 40, y: c.y }, 6, 0);
+    ok(G.order.length === n0 && v.ox !== ox0, 'a drag from a painted square moves the picture and paints nothing');
+  }
+  {
+    // the first finger of a pinch, landing on the chosen colour and moving a little, leaves no paint
+    const i = runAt(24); const a = at(i); n0 = G.order.length; const s1 = v.s; await wait(20);
+    ptr(win, 'pointerdown', a.x, a.y, 1); ptr(win, 'pointermove', a.x + 12, a.y, 1); ptr(win, 'pointermove', a.x + 20, a.y, 1);
+    await wait(40); ptr(win, 'pointerdown', a.x + 120, a.y + 60, 2);
+    ptr(win, 'pointermove', a.x + 160, a.y + 80, 2); ptr(win, 'pointermove', a.x - 10, a.y, 1); await wait(200);
+    ptr(win, 'pointerup', a.x + 160, a.y + 80, 2); ptr(win, 'pointerup', a.x - 10, a.y, 1);
+    ok(G.order.length === n0 && v.s !== s1, 'a pinch that starts on the chosen colour zooms and leaves no paint');
+    // two fingers moving together move the picture, wherever they start
+    const b = at(runAt(24)); n0 = G.order.length; ox0 = v.ox; const oy0 = v.oy; await wait(20);
+    ptr(win, 'pointerdown', b.x, b.y, 1); ptr(win, 'pointerdown', b.x + 60, b.y, 2);
+    for (let k = 1; k <= 5; k++) { ptr(win, 'pointermove', b.x + k * 8, b.y + k * 8, 1); ptr(win, 'pointermove', b.x + 60 + k * 8, b.y + k * 8, 2); }
+    ptr(win, 'pointerup', b.x + 100, b.y + 40, 2); ptr(win, 'pointerup', b.x + 40, b.y + 40, 1); await wait(20);
+    ok(G.order.length === n0 && (v.ox !== ox0 || v.oy !== oy0), 'two fingers move the picture and paint nothing');
+  }
+  {
+    // press and hold still starts painting from anywhere else, like another colour
+    const i = runAt(24); const wi = i - W >= 0 && G.pic.cells[i - W] !== G.sel ? i - W : [...G.pic.cells].findIndex((k, j) => k >= 0 && k !== G.sel);
+    const a = at(wi), b = at(i); n0 = G.order.length; await wait(20);
+    ptr(win, 'pointerdown', a.x, a.y); await wait(460);
+    ok(G.brush && !G.brush.up, 'holding on another colour starts drag painting');
+    for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', a.x + (b.x - a.x) * k / 6, a.y + (b.y - a.y) * k / 6);
+    ptr(win, 'pointermove', b.x + v.s, b.y); ptr(win, 'pointerup', b.x + v.s, b.y);
+    ok(G.order.length > n0, 'hold then drag onto the chosen colour paints it: +' + (G.order.length - n0));
+  }
+  // ---- zoomed right out, squares are too small to aim at, so a drag moves the picture and a hold starts painting
+  {
+    const i = runAt(10); const a = at(i), cx2 = a.x, cy2 = a.y;
+    n0 = G.order.length; ox0 = v.ox;
+    ptr(win, 'pointerdown', cx2, cy2); for (let k = 1; k <= 6; k++) ptr(win, 'pointermove', cx2 + k * 6, cy2); ptr(win, 'pointerup', cx2 + 36, cy2);
+    ok(G.order.length === n0 && v.ox !== ox0, 'zoomed out, a quick drag moves the picture and paints nothing (squares ' + v.s.toFixed(0) + 'px)');
+  }
+  {
+    const i = runAt(10); const { y: cy2 } = at(i);
+    n0 = G.order.length;
+    ptr(win, 'pointerdown', at(i).x, cy2); await wait(460);
+    ok(G.brush && !G.brush.up, 'zoomed out, holding starts drag painting');
+    for (let x = 0; x < W; x++) ptr(win, 'pointermove', v.ox + (x + 0.5) * v.s, cy2);
+    ok(Math.abs(G.brush.x - (v.ox + (W - 0.5) * v.s)) < 1, 'brush ring follows the finger while painting');
+    ptr(win, 'pointerup', v.ox + (W - 0.5) * v.s, cy2);
+    ok(G.order.length > n0 + 1, 'hold then drag paints more cells: +' + (G.order.length - n0));
+    ok(G.brush && G.brush.up > 0 && G.sparks.length > 0, 'ring fades out and sparkles appear after a stroke');
+  }
   // holding without moving paints just the square under the finger (it never fills a patch for free)
-  const t2 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  const t2 = runAt(10);
   if (t2 >= 0) {
-    const hx = v.ox + (t2 % G.pic.w + 0.5) * v.s, hy = v.oy + (((t2 / G.pic.w) | 0) + 0.5) * v.s;
+    const { x: hx, y: hy } = at(t2);
     n0 = G.order.length; ptr(win, 'pointerdown', hx, hy); await wait(520); ptr(win, 'pointerup', hx, hy);
     ok(G.order.length - n0 === 1, 'hold paints one square: +' + (G.order.length - n0));
   }
   // a busy phone can run the hold timer late: once the finger has been down long enough, a drag paints, not pans
-  const t4 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  const t4 = runAt(10);
   if (t4 >= 0) {
-    const lx = v.ox + (t4 % G.pic.w + 0.5) * v.s, ly = v.oy + (((t4 / G.pic.w) | 0) + 0.5) * v.s, real = win.performance.now.bind(win.performance), ox1 = v.ox;
+    const { x: lx, y: ly } = at(t4), real = win.performance.now.bind(win.performance), ox1 = v.ox;
     n0 = G.order.length; ptr(win, 'pointerdown', lx, ly);
     win.performance.now = () => real() + 600; // the timer hasn't run yet, but 0.6s have passed
     for (let k = 1; k <= 4; k++) ptr(win, 'pointermove', lx + k * 6, ly);
@@ -111,19 +182,20 @@ let fails = 0; const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); 
     ok(G.order.length > n0 && v.ox === ox1, 'a hold whose timer runs late still paints when the drag starts: +' + (G.order.length - n0));
   }
   // a tap that lasts longer than 0.1s (the hold ring shows) but lifts before the hold leaves no ring behind
-  const t5 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  const t5 = runAt(10);
   if (t5 >= 0) {
-    const rx = v.ox + (t5 % G.pic.w + 0.5) * v.s, ry = v.oy + (((t5 / G.pic.w) | 0) + 0.5) * v.s;
+    const { x: rx, y: ry } = at(t5);
     ptr(win, 'pointerdown', rx, ry); await wait(220);
     const showing = !!(G.hold && G.hold.show);
     ptr(win, 'pointerup', rx, ry); const gone = !G.hold; await wait(300);
     ok(showing && gone && !G.hold, 'the hold ring shows during a slow tap and goes when the finger lifts (showing ' + showing + ', after ' + !G.hold + ')');
   }
+  T.fitView(); T.requestDraw(); await wait(20);
   // bucket fills a whole patch in one tap
   doc.getElementById('bucket').click();
-  const t3 = [...G.pic.cells].findIndex((k, i) => k === G.sel && !G.filled[i]);
+  const t3 = runAt(24);
   if (t3 >= 0) {
-    const bx = v.ox + (t3 % G.pic.w + 0.5) * v.s, by = v.oy + (((t3 / G.pic.w) | 0) + 0.5) * v.s;
+    const { x: bx, y: by } = at(t3);
     n0 = G.order.length; ptr(win, 'pointerdown', bx, by); ptr(win, 'pointerup', bx, by);
     ok(G.order.length - n0 > 1, 'bucket fills patch: +' + (G.order.length - n0));
   }
