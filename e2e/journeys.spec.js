@@ -283,6 +283,18 @@ test('a 128 x 128 photo picture pans, paints and finds quickly', async ({ page }
   }, scale);
   const whole = await frames(0), zoomed = await frames(30);
   console.log('128 x 128 frame gaps in ms (CI software WebKit): whole', JSON.stringify(whole), 'zoomed', JSON.stringify(zoomed));
+  // zoomed out to where the numbers are smallest (8pt, about 2,000 on screen) and where they fade (5pt),
+  // panning and then pinching between the two
+  const small = await frames(8), faint = await frames(5);
+  const pinch = await page.evaluate(async () => {
+    const T = window.__tm; T.centreOn(64, 64, 5, false);
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const times = []; let last = performance.now();
+    for (let k = 0; k < 30; k++) { const f = 5 + 5 * Math.sin((k / 29) * Math.PI); T.centreOn(64, 64, f, false); T.requestDraw(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))); const t = performance.now(); times.push(t - last); last = t; }
+    times.sort((a, b) => a - b); return { median: Math.round(times[15]), worst: Math.round(times[29]) };
+  });
+  console.log('128 x 128 frame gaps in ms: 8pt', JSON.stringify(small), '5pt', JSON.stringify(faint), 'pinch 5 to 10pt', JSON.stringify(pinch));
+  expect(small.median).toBeLessThan(1000); expect(faint.median).toBeLessThan(1000); expect(pinch.median).toBeLessThan(1000);
   // the same measure on a built-in picture (the lighthouse, 60 x 76), for comparison
   await page.evaluate(() => window.__tm.go('lighthouse-bay')); await page.waitForTimeout(600);
   const lw = await frames(0), lz = await frames(30);
@@ -695,6 +707,23 @@ test('the moth stays off the picture and the buttons', async ({ page }) => {
       expect(overlaps({ ...m, x: m.x - cv.x, y: m.y - cv.y }, pic)).toBeFalsy();
     }
   }
+});
+
+// numbers on squares down to 8pt, with the same white wash and grid, then fading out over the grey picture
+test('zoomed out, numbers read from 8pt squares and fade out below that', async ({ page }) => {
+  await fresh(page);
+  const id = await page.evaluate(() => {
+    const T = window.__tm, w = 96, h = 96, d = new Uint8ClampedArray(w * h * 4);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const inC = Math.hypot(x - 48, y - 52) < 26, sky = y < 40; d.set(inC ? [235, 190 - y, 60, 255] : sky ? [90 + x, 150 + (y >> 1), 230, 255] : [40 + (x >> 1), 120 - (y >> 2), 50 + ((x * y) % 40), 255], (y * w + x) * 4); }
+    const p = T.makeFromPixels(d, w, h, 20, 'Garden'); T.saveUserPic(p); return p.id;
+  });
+  await openPic(page, id);
+  const at = (sc) => page.evaluate(async (s) => { const T = window.__tm, G = T.G; T.centreOn(G.pic.w / 2, G.pic.h / 2, s, false); T.requestDraw(); await new Promise((r) => setTimeout(r, 400)); }, sc);
+  for (const sc of [9, 6]) { await at(sc); await expect(page).toHaveScreenshot(`numbers-photo-${sc}.png`); }
+  await openPic(page, 'lighthouse-bay'); await at(9);
+  await expect(page).toHaveScreenshot('numbers-lighthouse-9.png');
+  await page.emulateMedia({ colorScheme: 'dark' }); await at(9);
+  await expect(page).toHaveScreenshot('numbers-dark-9.png');
 });
 
 test('two-digit numbers fit their squares at the smallest size they show', async ({ page }) => {
