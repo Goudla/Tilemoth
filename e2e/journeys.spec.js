@@ -456,7 +456,8 @@ test('the press and hold ring is centred on the finger and bigger than a thumb, 
   const touch = (type, x, y) => page.evaluate(({ type, x, y }) => document.getElementById('cv').dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: 9, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, bubbles: true, cancelable: true })), { type, x, y });
   const cv = await page.locator('#cv').boundingBox();
   for (const [fx, fy] of [[cv.x + cv.width / 2, cv.y + cv.height * 0.6], [cv.x + 12, cv.y + 20]]) {
-    await page.evaluate(() => { window.__tm.G.cueAt = null; });
+    // a hold on a square that isn't the chosen colour (on the chosen colour a drag paints with no hold)
+    await page.evaluate(({ x, y }) => { const T = window.__tm, G = T.G, v = T.view, r = document.getElementById('cv').getBoundingClientRect(), cx = Math.floor((x - r.left - v.ox) / v.s), cy = Math.floor((y - r.top - v.oy) / v.s), k = cx >= 0 && cy >= 0 && cx < G.pic.w && cy < G.pic.h ? G.pic.cells[cy * G.pic.w + cx] : -1; if (k === G.sel) { G.sel = (k + 1) % G.pic.colors.length; T.updateSwatches(true); } G.cueAt = null; }, { x: fx, y: fy });
     await touch('pointerdown', fx, fy); await page.waitForTimeout(300);
     const cue = await page.evaluate(() => window.__tm.G.cueAt);
     await touch('pointerup', fx, fy); await page.waitForTimeout(200);
@@ -514,19 +515,28 @@ test('@ipad a drag from your colour paints straight away, a drag from another co
   // a pinch whose first finger lands on the chosen colour zooms and leaves no paint
   i = await centre(30); p = await cellXY(page, i); b = await state(page);
   const s0 = await page.evaluate(() => window.__tm.view.s);
-  await touch('pointerdown', p.x, p.y, 8); await touch('pointermove', p.x + 10, p.y, 8); await touch('pointermove', p.x + 18, p.y, 8);
-  await touch('pointerdown', p.x + 120, p.y + 40, 9);
+  // a real pinch: the second finger lands about 40ms after the first, which has already moved a little
+  await page.evaluate(({ x, y }) => new Promise((r) => {
+    const cv = document.getElementById('cv'), ev = (type, x, y, id) => cv.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType: 'touch', isPrimary: id === 8, button: 0, buttons: 1, bubbles: true, cancelable: true }));
+    ev('pointerdown', x, y, 8); ev('pointermove', x + 10, y, 8); ev('pointermove', x + 18, y, 8);
+    setTimeout(() => { ev('pointerdown', x + 120, y + 40, 9); r(); }, 40);
+  }), p);
   for (let k = 1; k <= 5; k++) { await touch('pointermove', p.x + 120 + k * 12, p.y + 40 + k * 6, 9); await page.waitForTimeout(20); }
   await touch('pointerup', p.x + 180, p.y + 70, 9); await touch('pointerup', p.x + 18, p.y, 8); await page.waitForTimeout(250);
   expect((await state(page)).filled).toBe(b.filled);
   expect(await page.evaluate(() => window.__tm.view.s)).not.toBe(s0);
   // zoomed right out the squares are too small to aim at: a quick drag moves the picture, a hold then drag paints
   i = await centre(10); p = await cellXY(page, i); b = await state(page); o = await ox();
-  await touch('pointerdown', p.x, p.y);
-  for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 8, p.y); await page.waitForTimeout(16); }
-  await touch('pointerup', p.x + 48, p.y); await page.waitForTimeout(200);
+  // (on a big screen the whole picture fits, so it may only have room to move one way)
+  let moved = false;
+  for (const dx of [8, -8]) {
+    p = await cellXY(page, i); await touch('pointerdown', p.x, p.y);
+    for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * dx, p.y); await page.waitForTimeout(16); }
+    await touch('pointerup', p.x + 6 * dx, p.y); await page.waitForTimeout(200);
+    if (await ox() !== o) { moved = true; break; }
+  }
   expect((await state(page)).filled).toBe(b.filled);
-  expect(await ox()).not.toBe(o);
+  expect(moved).toBe(true);
   i = await centre(10); p = await cellXY(page, i); b = await state(page);
   await touch('pointerdown', p.x, p.y); await page.waitForTimeout(500);
   for (let k = 1; k <= 6; k++) { await touch('pointermove', p.x + k * 5, p.y); await page.waitForTimeout(20); }
