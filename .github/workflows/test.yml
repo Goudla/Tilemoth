@@ -43,7 +43,7 @@ jobs:
           echo "::warning::New screenshots were committed to $HEAD_REF; review them, then push again to run the tests against them."
       - name: Keep the report and any new screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: e2e
           path: |
