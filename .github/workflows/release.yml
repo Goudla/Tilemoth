@@ -30,7 +30,7 @@ jobs:
     outputs:
       sha: ${{ steps.move.outputs.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: Move live to the tested commit
         id: move
@@ -63,7 +63,7 @@ jobs:
       options: --user 1001
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { ref: "${{ needs.promote.outputs.sha || 'live' }}" }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
