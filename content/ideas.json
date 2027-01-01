@@ -12,7 +12,8 @@
     "name": "Sun hat",
     "tier": 0,
     "prompt": "a straw sun hat with a red ribbon",
-    "grid": 32
+    "grid": 32,
+    "used": "2027-01-03"
   },
   {
     "id": "hot-air-balloon",
@@ -320,13 +321,15 @@
     "id": "dragon-hoard",
     "name": "Dragon hoard",
     "tier": 3,
-    "prompt": "a small dragon curled around a pile of gold coins in a cave"
+    "prompt": "a small dragon curled around a pile of gold coins in a cave",
+    "grid": 80
   },
   {
     "id": "autumn-forest",
     "name": "Autumn forest",
     "tier": 3,
-    "prompt": "a deer in an autumn forest with falling orange leaves"
+    "prompt": "a deer in an autumn forest with falling orange leaves",
+    "grid": 80
   },
   {
     "id": "space-station",
